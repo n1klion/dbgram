@@ -1,0 +1,18 @@
+[
+  {
+    "diagnostics": [
+      {
+        "code": "unknown-statement",
+        "col": 1,
+        "line": 1,
+        "message": "unknown statement `widget`; expected `project`, `postgres`, `mongodb`, `clickhouse`, `ref`, `group` or `diagram`",
+        "severity": "error",
+        "span": {
+          "end": 6,
+          "start": 0
+        }
+      }
+    ],
+    "file": "unknown-statement-top-level.schm"
+  }
+]

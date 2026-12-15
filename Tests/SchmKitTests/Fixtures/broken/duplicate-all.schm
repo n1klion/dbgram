@@ -1,0 +1,16 @@
+postgres main {
+  table users {
+    id int
+    id int
+  }
+  table users { id int }
+  enum s { a, a }
+  enum s { b }
+}
+postgres main {
+  table x { id int }
+}
+group g { main.users }
+group g { main.users }
+diagram "d" { main.users }
+diagram "d" { main.users }

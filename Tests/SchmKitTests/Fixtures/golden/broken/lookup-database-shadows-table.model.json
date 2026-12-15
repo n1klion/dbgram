@@ -1,0 +1,163 @@
+{
+  "databases": [
+    {
+      "engine": "postgres",
+      "name": "main",
+      "name_span": {
+        "end": 13,
+        "start": 9
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 89,
+        "start": 0
+      }
+    }
+  ],
+  "diagnostics": [],
+  "diagrams": [],
+  "enums": [],
+  "groups": [],
+  "project": null,
+  "refs": [
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "many",
+        "columns": [
+          0
+        ],
+        "table": 1
+      },
+      "kind": "reference",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": true,
+      "span": {
+        "end": 82,
+        "start": 68
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [
+          0
+        ],
+        "table": 0
+      }
+    }
+  ],
+  "tables": [
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 33,
+            "start": 31
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 42,
+            "start": 31
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 37,
+              "start": 34
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.main",
+      "indexes": [],
+      "kind": "table",
+      "name": "main",
+      "name_span": {
+        "end": 28,
+        "start": 24
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 44,
+        "start": 18
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": true,
+          "increment": false,
+          "name": "m",
+          "name_span": {
+            "end": 62,
+            "start": 61
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 83,
+            "start": 61
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 66,
+              "start": 63
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.x",
+      "indexes": [],
+      "kind": "table",
+      "name": "x",
+      "name_span": {
+        "end": 54,
+        "start": 53
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 87,
+        "start": 47
+      }
+    }
+  ]
+}

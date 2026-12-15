@@ -1,0 +1,40 @@
+[
+  {
+    "diagnostics": [
+      {
+        "code": "not-supported",
+        "col": 14,
+        "line": 2,
+        "message": "`collection` is not available in a postgres database",
+        "severity": "error",
+        "span": {
+          "end": 34,
+          "start": 29
+        }
+      },
+      {
+        "code": "not-supported",
+        "col": 9,
+        "line": 5,
+        "message": "`embed` is not available in a postgres database",
+        "severity": "error",
+        "span": {
+          "end": 61,
+          "start": 60
+        }
+      },
+      {
+        "code": "not-supported",
+        "col": 14,
+        "line": 6,
+        "message": "`dictionary` is not available in a postgres database",
+        "severity": "error",
+        "span": {
+          "end": 86,
+          "start": 85
+        }
+      }
+    ],
+    "file": "not-supported-collection-in-postgres.schm"
+  }
+]

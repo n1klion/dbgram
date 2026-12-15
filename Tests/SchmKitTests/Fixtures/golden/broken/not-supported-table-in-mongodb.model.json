@@ -1,0 +1,178 @@
+{
+  "databases": [
+    {
+      "engine": "mongodb",
+      "name": "app",
+      "name_span": {
+        "end": 11,
+        "start": 8
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 95,
+        "start": 0
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "not-supported",
+      "col": 9,
+      "line": 2,
+      "message": "`table` is not available in a mongodb database",
+      "severity": "error",
+      "span": {
+        "end": 27,
+        "start": 22
+      }
+    },
+    {
+      "code": "not-supported",
+      "col": 21,
+      "line": 6,
+      "message": "`materialized view` is not available in a mongodb database",
+      "severity": "error",
+      "span": {
+        "end": 82,
+        "start": 80
+      }
+    }
+  ],
+  "diagrams": [],
+  "enums": [
+    {
+      "database": 0,
+      "id": "app.e",
+      "name": "e",
+      "note": null,
+      "span": {
+        "end": 59,
+        "start": 47
+      },
+      "values": [
+        {
+          "name": "a",
+          "note": null,
+          "span": {
+            "end": 57,
+            "start": 56
+          }
+        }
+      ]
+    }
+  ],
+  "groups": [],
+  "project": null,
+  "refs": [],
+  "tables": [
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 36,
+            "start": 34
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 40,
+            "start": 34
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 40,
+              "start": 37
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "app.users",
+      "indexes": [],
+      "kind": "table",
+      "name": "users",
+      "name_span": {
+        "end": 27,
+        "start": 22
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 44,
+        "start": 16
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 87,
+            "start": 85
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 91,
+            "start": 85
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 91,
+              "start": 88
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "app.mv",
+      "indexes": [],
+      "kind": "materialized_view",
+      "name": "mv",
+      "name_span": {
+        "end": 82,
+        "start": 80
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 93,
+        "start": 62
+      }
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+mongodb app {
+  collection orders [note: 'One checkout'] {
+    _id ObjectId [pk]
+    customerId ObjectId [not null, ref: > customers]
+    status String [not null, note: 'pending | paid | shipped']
+    items OrderItem[] [not null]
+    shipping {
+      city String [not null]
+      zip String
+      geo { lat Double, lng Double }
+    }
+    history object[] {
+      at Date [not null]
+      status String
+    }
+    indexes {
+      (customerId, status)
+      (shipping, _id)
+    }
+  }
+
+  embed OrderItem {
+    sku String [not null]
+    qty Int [not null]
+    price Decimal128 [not null]
+  }
+
+  collection customers {
+    _id ObjectId [pk]
+    email String [not null]
+  }
+}

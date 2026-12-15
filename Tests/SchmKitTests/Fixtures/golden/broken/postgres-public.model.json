@@ -1,0 +1,319 @@
+{
+  "databases": [
+    {
+      "engine": "postgres",
+      "name": "main",
+      "name_span": {
+        "end": 13,
+        "start": 9
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 194,
+        "start": 0
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "duplicate",
+      "col": 9,
+      "line": 8,
+      "message": "table `main.users` is defined twice",
+      "severity": "error",
+      "span": {
+        "end": 181,
+        "start": 176
+      }
+    }
+  ],
+  "diagrams": [],
+  "enums": [],
+  "groups": [],
+  "project": null,
+  "refs": [
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "many",
+        "columns": [
+          1
+        ],
+        "table": 1
+      },
+      "kind": "reference",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": true,
+      "span": {
+        "end": 124,
+        "start": 109
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [
+          0
+        ],
+        "table": 0
+      }
+    },
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "many",
+        "columns": [
+          2
+        ],
+        "table": 1
+      },
+      "kind": "reference",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": true,
+      "span": {
+        "end": 162,
+        "start": 140
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [
+          0
+        ],
+        "table": 0
+      }
+    }
+  ],
+  "tables": [
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 41,
+            "start": 39
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 50,
+            "start": 39
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 45,
+              "start": 42
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.users",
+      "indexes": [],
+      "kind": "table",
+      "name": "users",
+      "name_span": {
+        "end": 36,
+        "start": 24
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 52,
+        "start": 18
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 86,
+            "start": 84
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 95,
+            "start": 84
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 90,
+              "start": 87
+            },
+            "text": "int"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": true,
+          "increment": false,
+          "name": "uid",
+          "name_span": {
+            "end": 103,
+            "start": 100
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 125,
+            "start": 100
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 107,
+              "start": 104
+            },
+            "text": "int"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": true,
+          "increment": false,
+          "name": "uid2",
+          "name_span": {
+            "end": 134,
+            "start": 130
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 163,
+            "start": 130
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 138,
+              "start": 135
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.billing.invoices",
+      "indexes": [],
+      "kind": "table",
+      "name": "invoices",
+      "name_span": {
+        "end": 77,
+        "start": 61
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": "billing",
+      "span": {
+        "end": 167,
+        "start": 55
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 186,
+            "start": 184
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 190,
+            "start": 184
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 190,
+              "start": 187
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.users",
+      "indexes": [],
+      "kind": "table",
+      "name": "users",
+      "name_span": {
+        "end": 181,
+        "start": 176
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 192,
+        "start": 170
+      }
+    }
+  ]
+}

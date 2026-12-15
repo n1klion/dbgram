@@ -1,0 +1,6 @@
+postgres main {
+  table main { id int [pk] }
+  table x {
+    m int [ref: > main.id]
+  }
+}

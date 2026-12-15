@@ -1,0 +1,29 @@
+[
+  {
+    "diagnostics": [
+      {
+        "code": "unresolved",
+        "col": 30,
+        "line": 5,
+        "message": "no table `nothere`",
+        "severity": "error",
+        "span": {
+          "end": 234,
+          "start": 227
+        }
+      },
+      {
+        "code": "unresolved",
+        "col": 56,
+        "line": 5,
+        "message": "no table `ghost`",
+        "severity": "error",
+        "span": {
+          "end": 258,
+          "start": 253
+        }
+      }
+    ],
+    "file": "lineage.schm"
+  }
+]

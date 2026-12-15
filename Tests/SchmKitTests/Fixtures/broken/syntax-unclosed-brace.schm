@@ -1,0 +1,3 @@
+postgres main {
+  table users {
+    id int [pk]

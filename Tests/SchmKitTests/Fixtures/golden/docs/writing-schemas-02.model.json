@@ -1,0 +1,307 @@
+{
+  "databases": [
+    {
+      "engine": "postgres",
+      "name": "main",
+      "name_span": {
+        "end": 13,
+        "start": 9
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 343,
+        "start": 0
+      }
+    }
+  ],
+  "diagnostics": [],
+  "diagrams": [],
+  "enums": [],
+  "groups": [],
+  "project": null,
+  "refs": [
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "many",
+        "columns": [
+          1
+        ],
+        "table": 1
+      },
+      "kind": "reference",
+      "name": "session_user",
+      "note": null,
+      "on_delete": "cascade",
+      "on_update": null,
+      "optional": false,
+      "span": {
+        "end": 264,
+        "start": 201
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [
+          0
+        ],
+        "table": 0
+      }
+    },
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "many",
+        "columns": [
+          2
+        ],
+        "table": 1
+      },
+      "kind": "reference",
+      "name": null,
+      "note": null,
+      "on_delete": "set null",
+      "on_update": "no action",
+      "optional": true,
+      "span": {
+        "end": 341,
+        "start": 267
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [
+          0
+        ],
+        "table": 2
+      }
+    }
+  ],
+  "tables": [
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 38,
+            "start": 36
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 53,
+            "start": 36
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "bigserial",
+            "span": {
+              "end": 48,
+              "start": 39
+            },
+            "text": "bigserial"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.users",
+      "indexes": [],
+      "kind": "table",
+      "name": "users",
+      "name_span": {
+        "end": 29,
+        "start": 24
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 57,
+        "start": 18
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "token",
+          "name_span": {
+            "end": 87,
+            "start": 82
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 97,
+            "start": 82
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "text",
+            "span": {
+              "end": 92,
+              "start": 88
+            },
+            "text": "text"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": true,
+          "increment": false,
+          "name": "user_id",
+          "name_span": {
+            "end": 109,
+            "start": 102
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 127,
+            "start": 102
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "bigint",
+            "span": {
+              "end": 116,
+              "start": 110
+            },
+            "text": "bigint"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": true,
+          "increment": false,
+          "name": "device_id",
+          "name_span": {
+            "end": 141,
+            "start": 132
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 148,
+            "start": 132
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "bigint",
+            "span": {
+              "end": 148,
+              "start": 142
+            },
+            "text": "bigint"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.sessions",
+      "indexes": [],
+      "kind": "table",
+      "name": "sessions",
+      "name_span": {
+        "end": 75,
+        "start": 67
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 152,
+        "start": 61
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 178,
+            "start": 176
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 193,
+            "start": 176
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "bigserial",
+            "span": {
+              "end": 188,
+              "start": 179
+            },
+            "text": "bigserial"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.devices",
+      "indexes": [],
+      "kind": "table",
+      "name": "devices",
+      "name_span": {
+        "end": 169,
+        "start": 162
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 197,
+        "start": 156
+      }
+    }
+  ]
+}

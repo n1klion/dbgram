@@ -1,0 +1,230 @@
+{
+  "databases": [
+    {
+      "engine": "postgres",
+      "name": "main",
+      "name_span": {
+        "end": 13,
+        "start": 9
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 181,
+        "start": 0
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "invalid-value",
+      "col": 16,
+      "line": 2,
+      "message": "`color` expects a color like `#3b82f6`",
+      "severity": "error",
+      "span": {
+        "end": 47,
+        "start": 31
+      }
+    },
+    {
+      "code": "syntax",
+      "col": 32,
+      "line": 4,
+      "message": "expected `,` or `]`, found `[`",
+      "severity": "error",
+      "span": {
+        "end": 99,
+        "start": 98
+      }
+    },
+    {
+      "code": "invalid-value",
+      "col": 27,
+      "line": 8,
+      "message": "`color` expects a color like `#3b82f6`",
+      "severity": "error",
+      "span": {
+        "end": 217,
+        "start": 208
+      }
+    }
+  ],
+  "diagrams": [],
+  "enums": [],
+  "groups": [],
+  "project": null,
+  "refs": [
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "many",
+        "columns": [
+          1
+        ],
+        "table": 0
+      },
+      "kind": "reference",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": true,
+      "span": {
+        "end": 97,
+        "start": 82
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [
+          0
+        ],
+        "table": 0
+      }
+    },
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "many",
+        "columns": [
+          0
+        ],
+        "table": 0
+      },
+      "kind": "reference",
+      "name": null,
+      "note": null,
+      "on_delete": "explode",
+      "on_update": "nope",
+      "optional": false,
+      "span": {
+        "end": 179,
+        "start": 123
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [
+          0
+        ],
+        "table": 0
+      }
+    },
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "one",
+        "columns": [
+          0
+        ],
+        "table": 0
+      },
+      "kind": "reference",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": false,
+      "span": {
+        "end": 218,
+        "start": 182
+      },
+      "to": {
+        "cardinality": "many",
+        "columns": [
+          0
+        ],
+        "table": 0
+      }
+    }
+  ],
+  "tables": [
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": true,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 57,
+            "start": 55
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 66,
+            "start": 55
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 61,
+              "start": 58
+            },
+            "text": "int"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": true,
+          "increment": false,
+          "name": "other",
+          "name_span": {
+            "end": 76,
+            "start": 71
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 116,
+            "start": 71
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 80,
+              "start": 77
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.users",
+      "indexes": [],
+      "kind": "table",
+      "name": "users",
+      "name_span": {
+        "end": 29,
+        "start": 24
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 120,
+        "start": 18
+      }
+    }
+  ]
+}

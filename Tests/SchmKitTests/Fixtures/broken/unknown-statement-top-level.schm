@@ -1,0 +1,5 @@
+widget foo {
+}
+postgres main {
+  table t { id int }
+}

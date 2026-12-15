@@ -1,0 +1,51 @@
+[
+  {
+    "diagnostics": [
+      {
+        "code": "syntax",
+        "col": 1,
+        "line": 6,
+        "message": "unexpected `}` without a matching `{`",
+        "severity": "error",
+        "span": {
+          "end": 50,
+          "start": 49
+        }
+      },
+      {
+        "code": "syntax",
+        "col": 1,
+        "line": 7,
+        "message": "expected a statement, found `)`",
+        "severity": "error",
+        "span": {
+          "end": 52,
+          "start": 51
+        }
+      },
+      {
+        "code": "syntax",
+        "col": 2,
+        "line": 7,
+        "message": "expected a statement, found `)`",
+        "severity": "error",
+        "span": {
+          "end": 53,
+          "start": 52
+        }
+      },
+      {
+        "code": "syntax",
+        "col": 3,
+        "line": 7,
+        "message": "expected a statement, found `)`",
+        "severity": "error",
+        "span": {
+          "end": 54,
+          "start": 53
+        }
+      }
+    ],
+    "file": "syntax-stray-token.schm"
+  }
+]

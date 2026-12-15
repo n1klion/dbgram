@@ -1,0 +1,73 @@
+[
+  {
+    "diagnostics": [
+      {
+        "code": "unknown-setting",
+        "col": 16,
+        "line": 2,
+        "message": "unknown setting `shade` for a postgres table",
+        "severity": "warning",
+        "span": {
+          "end": 52,
+          "start": 42
+        }
+      },
+      {
+        "code": "unknown-setting",
+        "col": 17,
+        "line": 3,
+        "message": "unknown column setting `sparkle` for postgres",
+        "severity": "warning",
+        "span": {
+          "end": 85,
+          "start": 72
+        }
+      },
+      {
+        "code": "unknown-setting",
+        "col": 11,
+        "line": 5,
+        "message": "unknown index setting `glitter` for postgres",
+        "severity": "warning",
+        "span": {
+          "end": 118,
+          "start": 111
+        }
+      },
+      {
+        "code": "unknown-setting",
+        "col": 11,
+        "line": 8,
+        "message": "unknown enum setting `foo`",
+        "severity": "warning",
+        "span": {
+          "end": 143,
+          "start": 140
+        }
+      },
+      {
+        "code": "unknown-setting",
+        "col": 8,
+        "line": 9,
+        "message": "unknown enum value setting `bar`",
+        "severity": "warning",
+        "span": {
+          "end": 160,
+          "start": 157
+        }
+      },
+      {
+        "code": "unknown-setting",
+        "col": 27,
+        "line": 12,
+        "message": "unknown relationship setting `spin`",
+        "severity": "warning",
+        "span": {
+          "end": 201,
+          "start": 197
+        }
+      }
+    ],
+    "file": "unknown-setting.schm"
+  }
+]

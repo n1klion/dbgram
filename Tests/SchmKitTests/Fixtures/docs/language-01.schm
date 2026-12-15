@@ -1,0 +1,46 @@
+project shop {
+  note: 'Online shop'
+}
+
+postgres main {
+  table users [color: #3b82f6] {
+    id bigserial [pk]
+    email varchar(255) [unique, not null]
+    status user_status [not null, default: 'active']
+    created_at timestamp with time zone [not null, default: `now()`]
+    note: 'Registered shoppers'
+  }
+
+  enum user_status { active, banned }
+}
+
+mongodb app {
+  collection orders {
+    _id ObjectId [pk]
+    customerId ObjectId [not null, ref: > main.users.id]   // crosses databases
+    items OrderItem[] [not null]                           // array of a named embedded document
+    shipping {                                             // inline embedded document
+      city string [not null]
+      zip string
+    }
+    indexes {
+      (customerId, _id desc)
+    }
+  }
+
+  embed OrderItem {
+    sku string [not null]
+    qty int [not null]
+  }
+}
+
+clickhouse events {
+  table page_views [engine: MergeTree, order_by: `(user_id, ts)`, partition_by: `toYYYYMM(ts)`] {
+    ts DateTime64(3)
+    user_id UInt64 [ref: > main.users.id]
+    url LowCardinality(String)
+  }
+}
+
+group checkout [color: #d6409f] { main.users, app.orders }
+diagram "Checkout" { main.users, app.* }

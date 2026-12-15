@@ -1,0 +1,15 @@
+postgres main {
+  table a { id int }
+  table b { id int }
+}
+mongodb app { collection c { id int } }
+group g1 [color: #0e9f8e, note: 'x'] {
+  main.a
+  app.*
+}
+group g2 { * }
+diagram "One" {
+  main.a, app.c
+  main.*
+  note: 'n'
+}

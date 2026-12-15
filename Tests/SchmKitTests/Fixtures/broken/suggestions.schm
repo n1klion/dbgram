@@ -1,0 +1,9 @@
+postgres main {
+  table customers { id int [pk] }
+  table orders {
+    id int [pk]
+    cid int [ref: > customres.id]
+    c2 int [ref: > customers.idd]
+  }
+}
+ref: ordrs.id > customers.id

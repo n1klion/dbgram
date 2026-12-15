@@ -1,0 +1,73 @@
+[
+  {
+    "diagnostics": [
+      {
+        "code": "unresolved",
+        "col": 24,
+        "line": 4,
+        "message": "no table `orgs`",
+        "severity": "error",
+        "span": {
+          "end": 78,
+          "start": 71
+        }
+      },
+      {
+        "code": "unresolved",
+        "col": 21,
+        "line": 5,
+        "message": "table `main.users` has no column `nope`",
+        "severity": "error",
+        "span": {
+          "end": 110,
+          "start": 100
+        }
+      },
+      {
+        "code": "unresolved",
+        "col": 17,
+        "line": 8,
+        "message": "no table `ghost`",
+        "severity": "error",
+        "span": {
+          "end": 142,
+          "start": 134
+        }
+      },
+      {
+        "code": "unresolved",
+        "col": 6,
+        "line": 9,
+        "message": "no table `nodb.users`",
+        "severity": "error",
+        "span": {
+          "end": 161,
+          "start": 148
+        }
+      },
+      {
+        "code": "unresolved",
+        "col": 11,
+        "line": 10,
+        "message": "no table `main.missing`",
+        "severity": "error",
+        "span": {
+          "end": 195,
+          "start": 183
+        }
+      },
+      {
+        "code": "unresolved",
+        "col": 15,
+        "line": 11,
+        "message": "no database `nowhere`",
+        "severity": "error",
+        "span": {
+          "end": 221,
+          "start": 212
+        }
+      }
+    ],
+    "file": "unresolved-paths.schm"
+  }
+]

@@ -1,0 +1,805 @@
+{
+  "databases": [
+    {
+      "engine": "clickhouse",
+      "name": "ch",
+      "name_span": {
+        "end": 13,
+        "start": 11
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 311,
+        "start": 0
+      }
+    },
+    {
+      "engine": "postgres",
+      "name": "pg",
+      "name_span": {
+        "end": 323,
+        "start": 321
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 443,
+        "start": 312
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "unresolved",
+      "col": 30,
+      "line": 5,
+      "message": "no table `nothere`",
+      "severity": "error",
+      "span": {
+        "end": 234,
+        "start": 227
+      }
+    },
+    {
+      "code": "unresolved",
+      "col": 56,
+      "line": 5,
+      "message": "no table `ghost`",
+      "severity": "error",
+      "span": {
+        "end": 258,
+        "start": 253
+      }
+    }
+  ],
+  "diagrams": [],
+  "enums": [],
+  "groups": [],
+  "project": null,
+  "refs": [
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "one",
+        "columns": [],
+        "table": 0
+      },
+      "kind": "lineage",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": false,
+      "span": {
+        "end": 182,
+        "start": 179
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [],
+        "table": 2
+      }
+    },
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "one",
+        "columns": [],
+        "table": 2
+      },
+      "kind": "lineage",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": false,
+      "span": {
+        "end": 171,
+        "start": 168
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [],
+        "table": 1
+      }
+    },
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "one",
+        "columns": [],
+        "table": 0
+      },
+      "kind": "lineage",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": false,
+      "span": {
+        "end": 246,
+        "start": 243
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [],
+        "table": 3
+      }
+    },
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "one",
+        "columns": [],
+        "table": 1
+      },
+      "kind": "lineage",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": false,
+      "span": {
+        "end": 251,
+        "start": 248
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [],
+        "table": 3
+      }
+    },
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "one",
+        "columns": [],
+        "table": 0
+      },
+      "kind": "lineage",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": false,
+      "span": {
+        "end": 294,
+        "start": 291
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [],
+        "table": 4
+      }
+    },
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "one",
+        "columns": [],
+        "table": 5
+      },
+      "kind": "lineage",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": false,
+      "span": {
+        "end": 365,
+        "start": 364
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [],
+        "table": 6
+      }
+    },
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "one",
+        "columns": [],
+        "table": 5
+      },
+      "kind": "lineage",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": false,
+      "span": {
+        "end": 409,
+        "start": 408
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [],
+        "table": 7
+      }
+    }
+  ],
+  "tables": [
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 68,
+            "start": 66
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 75,
+            "start": 66
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "UInt64",
+            "span": {
+              "end": 75,
+              "start": 69
+            },
+            "text": "UInt64"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "ch.src",
+      "indexes": [],
+      "kind": "table",
+      "name": "src",
+      "name_span": {
+        "end": 27,
+        "start": 24
+      },
+      "note": null,
+      "options": [
+        {
+          "key": "engine",
+          "span": {
+            "end": 46,
+            "start": 29
+          },
+          "value": {
+            "kind": "name",
+            "value": "MergeTree"
+          }
+        },
+        {
+          "key": "order_by",
+          "span": {
+            "end": 62,
+            "start": 48
+          },
+          "value": {
+            "kind": "expr",
+            "value": "id"
+          }
+        }
+      ],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 77,
+        "start": 18
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 130,
+            "start": 128
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 137,
+            "start": 128
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "UInt64",
+            "span": {
+              "end": 137,
+              "start": 131
+            },
+            "text": "UInt64"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "ch.dst",
+      "indexes": [],
+      "kind": "table",
+      "name": "dst",
+      "name_span": {
+        "end": 89,
+        "start": 86
+      },
+      "note": null,
+      "options": [
+        {
+          "key": "engine",
+          "span": {
+            "end": 108,
+            "start": 91
+          },
+          "value": {
+            "kind": "name",
+            "value": "MergeTree"
+          }
+        },
+        {
+          "key": "order_by",
+          "span": {
+            "end": 124,
+            "start": 110
+          },
+          "value": {
+            "kind": "expr",
+            "value": "id"
+          }
+        }
+      ],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 139,
+        "start": 80
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 188,
+            "start": 186
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 195,
+            "start": 186
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "UInt64",
+            "span": {
+              "end": 195,
+              "start": 189
+            },
+            "text": "UInt64"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "ch.mv",
+      "indexes": [],
+      "kind": "materialized_view",
+      "name": "mv",
+      "name_span": {
+        "end": 162,
+        "start": 160
+      },
+      "note": null,
+      "options": [
+        {
+          "key": "to",
+          "span": {
+            "end": 171,
+            "start": 164
+          },
+          "value": {
+            "kind": "name",
+            "value": "dst"
+          }
+        },
+        {
+          "key": "from",
+          "span": {
+            "end": 182,
+            "start": 173
+          },
+          "value": {
+            "kind": "name",
+            "value": "src"
+          }
+        }
+      ],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 197,
+        "start": 142
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 265,
+            "start": 263
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 272,
+            "start": 263
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "UInt64",
+            "span": {
+              "end": 272,
+              "start": 266
+            },
+            "text": "UInt64"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "ch.mv2",
+      "indexes": [],
+      "kind": "materialized_view",
+      "name": "mv2",
+      "name_span": {
+        "end": 221,
+        "start": 218
+      },
+      "note": null,
+      "options": [
+        {
+          "key": "to",
+          "span": {
+            "end": 234,
+            "start": 223
+          },
+          "value": {
+            "kind": "name",
+            "value": "nothere"
+          }
+        },
+        {
+          "key": "from",
+          "span": {
+            "end": 259,
+            "start": 236
+          },
+          "value": {
+            "kind": "list",
+            "value": [
+              {
+                "kind": "name",
+                "value": "src"
+              },
+              {
+                "kind": "name",
+                "value": "dst"
+              },
+              {
+                "kind": "name",
+                "value": "ghost"
+              }
+            ]
+          }
+        }
+      ],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 274,
+        "start": 200
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 300,
+            "start": 298
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 307,
+            "start": 298
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "UInt64",
+            "span": {
+              "end": 307,
+              "start": 301
+            },
+            "text": "UInt64"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "ch.v",
+      "indexes": [],
+      "kind": "view",
+      "name": "v",
+      "name_span": {
+        "end": 283,
+        "start": 282
+      },
+      "note": null,
+      "options": [
+        {
+          "key": "from",
+          "span": {
+            "end": 294,
+            "start": 285
+          },
+          "value": {
+            "kind": "name",
+            "value": "src"
+          }
+        }
+      ],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 309,
+        "start": 277
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 340,
+            "start": 338
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 344,
+            "start": 338
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 344,
+              "start": 341
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 1,
+      "id": "pg.t",
+      "indexes": [],
+      "kind": "table",
+      "name": "t",
+      "name_span": {
+        "end": 335,
+        "start": 334
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 346,
+        "start": 328
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 371,
+            "start": 369
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 375,
+            "start": 369
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 375,
+              "start": 372
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 1,
+      "id": "pg.pv",
+      "indexes": [],
+      "kind": "view",
+      "name": "pv",
+      "name_span": {
+        "end": 356,
+        "start": 354
+      },
+      "note": null,
+      "options": [
+        {
+          "key": "from",
+          "span": {
+            "end": 365,
+            "start": 358
+          },
+          "value": {
+            "kind": "name",
+            "value": "t"
+          }
+        }
+      ],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 377,
+        "start": 349
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 415,
+            "start": 413
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 419,
+            "start": 413
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 419,
+              "start": 416
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 1,
+      "id": "pg.pm",
+      "indexes": [],
+      "kind": "materialized_view",
+      "name": "pm",
+      "name_span": {
+        "end": 400,
+        "start": 398
+      },
+      "note": null,
+      "options": [
+        {
+          "key": "from",
+          "span": {
+            "end": 409,
+            "start": 402
+          },
+          "value": {
+            "kind": "name",
+            "value": "t"
+          }
+        }
+      ],
+      "owner": null,
+      "query": "SELECT 1",
+      "schema": null,
+      "span": {
+        "end": 441,
+        "start": 380
+      }
+    }
+  ]
+}

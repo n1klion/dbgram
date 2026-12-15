@@ -1,0 +1,7 @@
+postgres main {
+  table a { x int, y int }
+  table b { x int, y int, z int }
+}
+ref: a.(x, y) > b.x
+ref: a.x > b.(x, y, z)
+ref: a.(x, y) > b.(x, y, z)

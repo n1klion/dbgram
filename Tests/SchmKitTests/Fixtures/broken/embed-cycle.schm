@@ -1,0 +1,10 @@
+mongodb app {
+  collection c {
+    _id ObjectId [pk]
+    a A
+    self c
+  }
+  embed A { b B }
+  embed B { a A, c C[] }
+  embed C { c C }
+}

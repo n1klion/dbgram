@@ -1,0 +1,183 @@
+{
+  "databases": [
+    {
+      "engine": "postgres",
+      "name": "main",
+      "name_span": {
+        "end": 13,
+        "start": 9
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 187,
+        "start": 0
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "unknown-type",
+      "col": 7,
+      "line": 9,
+      "message": "unknown postgres type `missing_enum`",
+      "severity": "warning",
+      "span": {
+        "end": 131,
+        "start": 119
+      }
+    }
+  ],
+  "diagrams": [],
+  "enums": [
+    {
+      "database": 0,
+      "id": "main.status",
+      "name": "status",
+      "note": null,
+      "span": {
+        "end": 69,
+        "start": 18
+      },
+      "values": [
+        {
+          "name": "pending",
+          "note": null,
+          "span": {
+            "end": 43,
+            "start": 36
+          }
+        },
+        {
+          "name": "paid",
+          "note": "ok",
+          "span": {
+            "end": 65,
+            "start": 48
+          }
+        }
+      ]
+    }
+  ],
+  "groups": [],
+  "project": null,
+  "refs": [],
+  "tables": [
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": 0,
+          "fk": false,
+          "increment": false,
+          "name": "s",
+          "name_span": {
+            "end": 87,
+            "start": 86
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 94,
+            "start": 86
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "status",
+            "span": {
+              "end": 94,
+              "start": 88
+            },
+            "text": "status"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": 0,
+          "fk": false,
+          "increment": false,
+          "name": "t",
+          "name_span": {
+            "end": 100,
+            "start": 99
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 112,
+            "start": 99
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "main.status",
+            "span": {
+              "end": 112,
+              "start": 101
+            },
+            "text": "main.status"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "u",
+          "name_span": {
+            "end": 118,
+            "start": 117
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 131,
+            "start": 117
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "missing_enum",
+            "span": {
+              "end": 131,
+              "start": 119
+            },
+            "text": "missing_enum"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.t",
+      "indexes": [],
+      "kind": "table",
+      "name": "t",
+      "name_span": {
+        "end": 79,
+        "start": 78
+      },
+      "note": "Long\n  indented",
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 185,
+        "start": 72
+      }
+    }
+  ]
+}

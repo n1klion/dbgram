@@ -1,0 +1,40 @@
+[
+  {
+    "diagnostics": [
+      {
+        "code": "unresolved",
+        "col": 21,
+        "line": 5,
+        "message": "no table `customres`; did you mean `customers`?",
+        "severity": "error",
+        "span": {
+          "end": 115,
+          "start": 103
+        }
+      },
+      {
+        "code": "unresolved",
+        "col": 20,
+        "line": 6,
+        "message": "table `main.customers` has no column `idd`; did you mean `id`?",
+        "severity": "error",
+        "span": {
+          "end": 149,
+          "start": 136
+        }
+      },
+      {
+        "code": "unresolved",
+        "col": 6,
+        "line": 9,
+        "message": "no table `ordrs`; did you mean `orders`?",
+        "severity": "error",
+        "span": {
+          "end": 170,
+          "start": 162
+        }
+      }
+    ],
+    "file": "suggestions.schm"
+  }
+]

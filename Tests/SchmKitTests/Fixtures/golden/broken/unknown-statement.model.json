@@ -1,0 +1,92 @@
+{
+  "databases": [
+    {
+      "engine": "postgres",
+      "name": "main",
+      "name_span": {
+        "end": 13,
+        "start": 9
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 80,
+        "start": 0
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "unknown-statement",
+      "col": 3,
+      "line": 2,
+      "message": "unknown statement `frobnicate` in a postgres database; expected `table`, `view`, `materialized view`, `enum` or `ref`",
+      "severity": "error",
+      "span": {
+        "end": 28,
+        "start": 18
+      }
+    }
+  ],
+  "diagrams": [],
+  "enums": [],
+  "groups": [],
+  "project": null,
+  "refs": [],
+  "tables": [
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 70,
+            "start": 68
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 74,
+            "start": 68
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 74,
+              "start": 71
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.t",
+      "indexes": [],
+      "kind": "table",
+      "name": "t",
+      "name_span": {
+        "end": 61,
+        "start": 60
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 78,
+        "start": 54
+      }
+    }
+  ]
+}

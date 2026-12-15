@@ -1,0 +1,18 @@
+[
+  {
+    "diagnostics": [
+      {
+        "code": "unknown-type",
+        "col": 7,
+        "line": 9,
+        "message": "unknown postgres type `missing_enum`",
+        "severity": "warning",
+        "span": {
+          "end": 131,
+          "start": 119
+        }
+      }
+    ],
+    "file": "enums-and-notes.schm"
+  }
+]

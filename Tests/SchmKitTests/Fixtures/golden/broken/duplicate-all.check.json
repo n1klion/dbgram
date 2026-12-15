@@ -1,0 +1,84 @@
+[
+  {
+    "diagnostics": [
+      {
+        "code": "duplicate",
+        "col": 5,
+        "line": 4,
+        "message": "column `id` is defined twice in `main.users`",
+        "severity": "error",
+        "span": {
+          "end": 49,
+          "start": 47
+        }
+      },
+      {
+        "code": "duplicate",
+        "col": 9,
+        "line": 6,
+        "message": "table `main.users` is defined twice",
+        "severity": "error",
+        "span": {
+          "end": 71,
+          "start": 66
+        }
+      },
+      {
+        "code": "duplicate",
+        "col": 15,
+        "line": 7,
+        "message": "value `a` is listed twice in `main.s`",
+        "severity": "error",
+        "span": {
+          "end": 98,
+          "start": 97
+        }
+      },
+      {
+        "code": "duplicate",
+        "col": 3,
+        "line": 8,
+        "message": "enum `main.s` is defined twice",
+        "severity": "error",
+        "span": {
+          "end": 115,
+          "start": 103
+        }
+      },
+      {
+        "code": "duplicate",
+        "col": 10,
+        "line": 10,
+        "message": "database `main` is defined twice",
+        "severity": "error",
+        "span": {
+          "end": 131,
+          "start": 127
+        }
+      },
+      {
+        "code": "duplicate",
+        "col": 1,
+        "line": 14,
+        "message": "group `g` is defined twice",
+        "severity": "error",
+        "span": {
+          "end": 202,
+          "start": 180
+        }
+      },
+      {
+        "code": "duplicate",
+        "col": 1,
+        "line": 16,
+        "message": "diagram `d` is defined twice",
+        "severity": "error",
+        "span": {
+          "end": 256,
+          "start": 230
+        }
+      }
+    ],
+    "file": "duplicate-all.schm"
+  }
+]

@@ -1,0 +1,92 @@
+{
+  "databases": [
+    {
+      "engine": "postgres",
+      "name": "main",
+      "name_span": {
+        "end": 28,
+        "start": 24
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 53,
+        "start": 15
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "unknown-statement",
+      "col": 1,
+      "line": 1,
+      "message": "unknown statement `widget`; expected `project`, `postgres`, `mongodb`, `clickhouse`, `ref`, `group` or `diagram`",
+      "severity": "error",
+      "span": {
+        "end": 6,
+        "start": 0
+      }
+    }
+  ],
+  "diagrams": [],
+  "enums": [],
+  "groups": [],
+  "project": null,
+  "refs": [],
+  "tables": [
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 45,
+            "start": 43
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 49,
+            "start": 43
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 49,
+              "start": 46
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.t",
+      "indexes": [],
+      "kind": "table",
+      "name": "t",
+      "name_span": {
+        "end": 40,
+        "start": 39
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 51,
+        "start": 33
+      }
+    }
+  ]
+}
