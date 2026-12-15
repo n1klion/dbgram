@@ -91,7 +91,8 @@ The app updates itself with Sparkle 2 from GitHub Releases.
   (without the file it warns and builds without updater keys; the updater then stays off). The private key is the
   repository secret `SPARKLE_PRIVATE_KEY`. One-time setup, run locally by the maintainer:
   `scripts/sparkle-keys.sh` (runs Sparkle's `generate_keys`, which keeps the private key in the login Keychain,
-  writes the public key file and prints the `gh secret set SPARKLE_PRIVATE_KEY` command). Back the key up:
+  and writes the public key file), then `scripts/sparkle-keys.sh --upload` (exports the private key to a temporary
+  directory, runs `gh secret set SPARKLE_PRIVATE_KEY` and deletes it; never prints the key). Back the key up:
   if it is lost, installed apps can only be updated by hand.
 - **Feed.** `SUFeedURL` is `https://github.com/n1klion/dbgram/releases/latest/download/appcast.xml`, the
   `appcast.xml` asset of the latest stable release. One appcast lists all releases; pre-release items carry
