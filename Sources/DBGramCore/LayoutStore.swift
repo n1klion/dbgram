@@ -22,6 +22,9 @@ public struct LayoutFile: Codable, Equatable, Sendable {
     /// A `LayoutStyle` raw value. A plain string so an unknown value never fails decoding
     /// (which would lose the saved positions).
     public var style: String?
+    /// Style of each diagram's layout, by layout key (`DiagramView.layoutKey`). Missing for files saved before
+    /// diagrams had their own style; `style` is the fallback then.
+    public var styles: [String: String]?
     /// The view shown last (`DiagramView.storageKey`).
     public var view: String?
 
@@ -67,7 +70,13 @@ public final class LayoutStore {
 
     public func viewport(for viewKey: String) -> Viewport? { data.viewports[viewKey] }
 
+    /// The file's last-used style (the fallback for a layout that has none of its own).
     public var style: LayoutStyle? { data.style.flatMap(LayoutStyle.init(rawValue:)) }
+
+    /// The style of one layout (`DiagramView.layoutKey`), else the file's last-used style.
+    public func style(for layoutKey: String) -> LayoutStyle? {
+        data.styles?[layoutKey].flatMap(LayoutStyle.init(rawValue:)) ?? style
+    }
 
     public var lastView: DiagramView? { data.view.flatMap(DiagramView.init(storageKey:)) }
 
@@ -81,8 +90,9 @@ public final class LayoutStore {
         scheduleWrite()
     }
 
-    public func save(style: LayoutStyle) {
+    public func save(style: LayoutStyle, for layoutKey: String) {
         data.style = style.rawValue
+        data.styles = (data.styles ?? [:]).merging([layoutKey: style.rawValue]) { _, new in new }
         scheduleWrite()
     }
 

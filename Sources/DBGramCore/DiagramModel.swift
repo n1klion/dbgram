@@ -79,11 +79,13 @@ public struct DiagramRef: Equatable, Sendable {
     /// The side holding the foreign key.
     public var child: RefEnd { fromIsParent ? to : from }
 
-    /// The edge for layout: left side first.
-    public var layoutEdge: LayeredLayout.Edge {
+    /// The edge for layout: left side first. Lineage pulls harder than a reference and must keep its direction
+    /// (source, view, target from left to right). Embedding is not an edge: embeds are placed beside their parent.
+    public var layoutEdge: LayeredLayout.Edge? {
         switch kind {
-        case .reference: .init(parent: parent.table, child: child.table)
-        case .embedding, .lineage: .init(parent: from.table, child: to.table)
+        case .reference: .init(parent: parent.table, child: child.table, weight: 1)
+        case .lineage: .init(parent: from.table, child: to.table, weight: 2, strict: true)
+        case .embedding: nil
         }
     }
 }
@@ -297,8 +299,19 @@ public struct DiagramModel: Sendable {
     public var layoutGraph: LayoutGraph {
         LayoutGraph(
             tableIDs: tables.map(\.id),
-            edges: refs.map(\.layoutEdge),
-            groups: groups.map { .init(name: $0.name, tableIDs: $0.tableIDs) })
+            edges: refs.compactMap(\.layoutEdge),
+            groups: groups.map { .init(name: $0.name, tableIDs: $0.tableIDs) },
+            embedParents: embedParents)
+    }
+
+    /// Embed id -> the table it is drawn beside: the first table holding it (file order, the owner rule of the
+    /// colours) that is on this diagram. A named embed used by several collections sits beside the first one.
+    var embedParents: [String: String] {
+        var result: [String: String] = [:]
+        for t in tables where t.kind == .embed {
+            if let p = uses[t.id]?.first(where: { $0.parent != t.id && index[$0.parent] != nil }) { result[t.id] = p.parent }
+        }
+        return result
     }
 
     // MARK: find
