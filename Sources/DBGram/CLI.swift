@@ -1,5 +1,6 @@
 import AppKit
 import DBGramCore
+import SchmConvert
 import SchmKit
 
 /// `dbgram <command> …`: lets scripts and agents open, check and render schemas.
@@ -12,6 +13,7 @@ enum CLI {
         "check": check,
         "render": render,
         "guide": guide,
+        "convert": { ConvertCommand.run(arguments: $0) },
         "help": { _ in print(usage); return 0 },
         "--help": { _ in print(usage); return 0 },
         "-h": { _ in print(usage); return 0 },
@@ -51,6 +53,8 @@ enum CLI {
           Render a diagram to a PNG without opening a window (scale defaults to 2).
       dbgram guide [--path]
           Print the guide to writing .schm files (for AI agents); --path prints where the file is.
+      dbgram convert IN.dbml|IN.dmm [-o OUT.schm] [--db NAME] [--keep-layout|--no-keep-layout] [--force]
+          Convert a DBML (DBGram 1.x) or Moon Modeler (.dmm) file to .schm; notes go to stderr.
       dbgram help | --version
 
     exit status: 0 ok, 1 errors in the schema or an unknown name, 2 wrong command line.

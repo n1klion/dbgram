@@ -1,0 +1,52 @@
+project "My Shop" {
+  note: '''
+    Everything in one file.
+    Second line.
+  '''
+}
+
+postgres My_Shop {
+  enum invoice_status {
+    draft
+    "past due" [note: 'Overdue by 30 days']
+  }
+
+  table billing.invoices [color: #ff8800] {
+    id bigint [not null, increment]
+    "order id" integer [not null]
+    region varchar(2) [not null]
+    status invoice_status [default: 'draft']
+    memo text [default: 'say "hi"', note: 'line 1']
+    score numeric(5,2) [default: -1.5]
+    created_at timestamptz [not null, default: `now()`]
+    updated_at timestamptz
+
+    indexes {
+      (id, region) [pk]
+      `lower(memo)` [name: 'memo_lower', type: btree, note: 'search']
+      (region, score) [unique]
+    }
+
+    note: 'Invoices'
+  }
+
+  table users {
+    id integer [pk, ref: - billing.invoices.id]
+    region varchar(2) [pk]
+    "note" text
+    "indexes" text
+  }
+
+  table "odd name" {
+    2fa boolean
+    "note" varchar
+  }
+
+  ref fk_inv: billing.invoices.(id, region) > users.(id, region) [delete: set null, update: no action]
+  ref: billing.invoices."order id" < "odd name".2fa
+}
+
+group money [color: #00aa00, note: 'Billing stuff'] {
+  billing.invoices
+  users
+}

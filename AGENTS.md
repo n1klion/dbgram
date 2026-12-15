@@ -59,6 +59,7 @@ The app binary is also the `dbgram` CLI (`dbgram help`). Use `dbgram check` to v
 ## Layout
 
 - `Sources/DBMLKit`: DBML parser, model and auto layout (pure Swift). In 2.0 it is only used by `dbgram convert`.
+- `Sources/SchmConvert`: `dbgram convert` (DBML and Moon Modeler `.dmm` to `.schm`, with stored positions); tested by `SchmConvertTests`.
 - `Sources/SchmKit` (2.0): Swift port of [schematic-core](https://github.com/n1klion/schematic/tree/main/crates/core),
   pinned to a schematic commit and checked against it by golden tests.
 - `Sources/DBGramCore`: app logic without UI (diagram model on SchmKit, auto layout, layout storage, diagnostics formatting); tested by `DBGramCoreTests`.
