@@ -5,6 +5,12 @@ import SwiftUI
 struct DBGramApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @FocusedValue(\.windowActions) private var actions
+    @StateObject private var updater = Updater.shared
+
+    init() {
+        // GUI only: `dbgram <command>` exits in main.swift before DBGramApp is created.
+        Updater.shared.start()
+    }
 
     var body: some Scene {
         WindowGroup(for: URL.self) { $url in
@@ -15,6 +21,9 @@ struct DBGramApp: App {
         // File-open events are routed by AppDelegate/Opener; without this SwiftUI adds an extra empty window.
         .handlesExternalEvents(matching: [])
         .commands {
+            CommandGroup(after: .appInfo) {
+                if updater.isAvailable { CheckForUpdatesCommand(updater: updater) }
+            }
             CommandGroup(replacing: .newItem) {
                 Button("Open…") { actions?.open() }.keyboardShortcut("o")
                 Button("Paste Schema from Clipboard") { actions?.paste() }.keyboardShortcut("v", modifiers: [.command, .shift])
@@ -50,6 +59,8 @@ struct DBGramApp: App {
         }
         .defaultSize(width: 1400, height: 900)
         .handlesExternalEvents(matching: [])
+
+        Settings { SettingsView(updater: updater) }
     }
 }
 
