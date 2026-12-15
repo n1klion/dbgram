@@ -60,6 +60,16 @@ xattr -dr com.apple.quarantine /Applications/DBGram.app
 
 Requires macOS 14 or later, on Apple Silicon or Intel.
 
+### Updates
+
+From 2.0 on, DBGram updates itself with [Sparkle](https://sparkle-project.org): it checks GitHub Releases once a
+day, and **DBGram → Check for Updates…** checks right away. **DBGram → Settings** (⌘,) lets you turn automatic
+checks and automatic download and install on or off. Updates are signed with an EdDSA key, so a download that
+was not built by this project is refused.
+
+If you have 1.x, install 2.0 by hand once, as above; it cannot update itself because 1.x has no updater.
+Pre-releases (betas) are skipped unless you turn on **Include pre-releases** in Settings.
+
 ## Try it
 
 Open one of the sample schemas in [`samples/`](samples):
@@ -173,13 +183,19 @@ Versions starting with `0.` and versions with a suffix (`v1.0.0-beta.1`) are pub
 **pre-releases**. Pushing a tag by hand (`git tag v0.2.0 && git push origin v0.2.0`) also publishes
 a release.
 
+### Updates and signing
+
+Releases are signed for Sparkle and published with an `appcast.xml`; see "Releases and updates" in
+[AGENTS.md](AGENTS.md). Test the update path locally with `scripts/test-update.sh`.
+
 ### Project layout
 
 - `Sources/DBMLKit`: DBML lexer, parser and model, plus the layered auto-layout. Pure Swift, no UI.
 - `Sources/DBGram`: the app. It contains the AppKit canvas (`DiagramCanvas`), table drawing, file
   watching and the SwiftUI window.
 - `samples/`: example schemas, also parsed by the tests.
-- `scripts/`: app bundling, screenshots, and `gen-stress.py` for big synthetic schemas.
+- `Sources/UpdateKit`: update channel and feed rules, unit-tested without Sparkle or UI.
+- `scripts/`: app bundling, Sparkle helpers, screenshots, and `gen-stress.py` for big synthetic schemas.
 
 ## Contributing
 

@@ -30,6 +30,9 @@ jobs:
       - name: Test
         run: swift test
 
+      - name: Test release scripts
+        run: scripts/test-appcast.sh
+
       - name: Version
         id: version
         run: |
@@ -43,6 +46,9 @@ jobs:
       - name: Build universal app
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          # CFBundleVersion, the number Sparkle compares. The run number only ever goes up (every run of this
+          # workflow gets the next one, branch builds and re-runs of old tags included), so a newer release
+          # always has a higher build number than the one before it.
           BUILD_NUMBER: ${{ github.run_number }}
         run: scripts/build-app.sh --universal
 
@@ -65,9 +71,53 @@ jobs:
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
+          # Private key of the Sparkle EdDSA pair (scripts/sparkle-keys.sh). Not available to forks.
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          BUILD_NUMBER: ${{ github.run_number }}
+          VERSION: ${{ steps.version.outputs.version }}
+          ZIP: ${{ steps.zip.outputs.zip }}
         run: |
           # v0.x.y and suffixed tags (v1.0.0-beta.1) are pre-releases: shown with a badge, never "Latest".
           FLAGS=()
           if [[ "$GITHUB_REF_NAME" == v0.* || "$GITHUB_REF_NAME" == *-* ]]; then FLAGS+=(--prerelease); fi
-          gh release create "$GITHUB_REF_NAME" "${{ steps.zip.outputs.zip }}" \
-            --title "DBGram $GITHUB_REF_NAME" --generate-notes "${FLAGS[@]}"
+
+          # The feed is https://github.com/OWNER/REPO/releases/latest/download/appcast.xml, i.e. the appcast
+          # asset of the latest stable release. It lists every release; pre-releases carry
+          # <sparkle:channel>beta</sparkle:channel>, so only users who opted in see them.
+          ASSETS=("$ZIP")
+          STABLE_TAG="$(gh release view --json tagName --jq .tagName 2>/dev/null || true)"
+          if [[ -z "$SPARKLE_PRIVATE_KEY" ]]; then
+            echo "::warning::SPARKLE_PRIVATE_KEY is not set: publishing without an appcast, so this release will not reach installed apps."
+          else
+            TOOLS="$(scripts/sparkle-tools.sh)"
+            KEY_FILE="$(mktemp)"; trap 'rm -f "$KEY_FILE"' EXIT
+            printf '%s' "$SPARKLE_PRIVATE_KEY" > "$KEY_FILE"
+            SIGNATURE="$("$TOOLS/sign_update" --ed-key-file "$KEY_FILE" -p "$ZIP")"
+            rm -f "$KEY_FILE"
+            LENGTH="$(stat -f%z "$ZIP")"
+
+            mkdir -p previous
+            PREVIOUS=()
+            if [[ -n "$STABLE_TAG" ]] && gh release download "$STABLE_TAG" --pattern appcast.xml --dir previous 2>/dev/null; then
+              PREVIOUS=(--previous previous/appcast.xml)
+            fi
+            python3 scripts/make-appcast.py --output appcast.xml ${PREVIOUS[@]+"${PREVIOUS[@]}"} \
+              --tag "$GITHUB_REF_NAME" --build "$BUILD_NUMBER" \
+              --url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$ZIP" \
+              --notes-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME" \
+              --signature "$SIGNATURE" --length "$LENGTH"
+            xmllint --noout appcast.xml
+            ASSETS+=(appcast.xml)
+          fi
+
+          gh release create "$GITHUB_REF_NAME" "${ASSETS[@]}" \
+            --title "DBGram $GITHUB_REF_NAME" --generate-notes ${FLAGS[@]+"${FLAGS[@]}"}
+
+          # A pre-release is not "latest", so the feed would not see it: add it to the stable release's appcast.
+          if [[ ${#FLAGS[@]} -gt 0 && -f appcast.xml ]]; then
+            if [[ -n "$STABLE_TAG" ]]; then
+              gh release upload "$STABLE_TAG" appcast.xml --clobber
+            else
+              echo "::warning::There is no stable release yet, so the feed URL has nothing to serve until one is published."
+            fi
+          fi

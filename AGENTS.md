@@ -83,6 +83,45 @@ Add a new broken input by dropping a `.schm` file into `Fixtures/broken` and run
 The parse benchmark is skipped by default: `SCHMKIT_BENCH=1 swift test -c release --filter testParse2200TablesPerformance`
 (budget: 300 ms).
 
+## Releases and updates
+
+The app updates itself with Sparkle 2 from GitHub Releases.
+
+- **Keys.** Updates are signed with an EdDSA key pair. The public key is committed in
+  `sparkle/public-ed-key.txt` and `scripts/build-app.sh` writes it to Info.plist as `SUPublicEDKey`
+  (without the file it warns and builds without updater keys; the updater then stays off). The private key is the
+  repository secret `SPARKLE_PRIVATE_KEY`. One-time setup, run locally by the maintainer:
+  `scripts/sparkle-keys.sh` (runs Sparkle's `generate_keys`, which keeps the private key in the login Keychain,
+  writes the public key file and prints the `gh secret set SPARKLE_PRIVATE_KEY` command). Back the key up:
+  if it is lost, installed apps can only be updated by hand.
+- **Feed.** `SUFeedURL` is `https://github.com/n1klion/dbgram/releases/latest/download/appcast.xml`, the
+  `appcast.xml` asset of the latest stable release. One appcast lists all releases; pre-release items carry
+  `<sparkle:channel>beta</sparkle:channel>` and only reach users who turned on "Include pre-releases" (the updater
+  delegate returns `["beta"]` from `allowedChannels(for:)`, see `Sources/DBGram/Updater.swift`, rules in
+  `Sources/UpdateKit`).
+- **Release workflow** (`build.yml`, tag path): zips the app, signs the zip with Sparkle's `sign_update`
+  (tools from `scripts/sparkle-tools.sh`: pinned version, SHA-256 checked; key passed via a temp file, never
+  printed), adds an item with `scripts/make-appcast.py` to the appcast taken from the latest stable release,
+  and uploads `appcast.xml` to the new release. A pre-release also overwrites `appcast.xml` on the latest stable
+  release, so beta users see it. Without the secret (forks) the release is published without an appcast, with a warning.
+  There must be at least one stable release for the feed URL to resolve.
+- **Versions.** `CFBundleVersion` is `github.run_number`, which only grows, and Sparkle compares it;
+  `CFBundleShortVersionString` is the tag. When bumping Sparkle, change both `Package.swift` and
+  `scripts/sparkle-tools.sh` (version and checksum).
+- **Bundle.** `build-app.sh` embeds `Sparkle.framework` (XPC services removed: the app is not sandboxed), adds the
+  `@executable_path/../Frameworks` rpath and signs ad-hoc inside out: Autoupdate, Updater.app, the framework, the app.
+  The updater starts only in GUI mode; `dbgram <command>` exits before it exists.
+
+### Testing updates
+
+- `scripts/test-appcast.sh` tests appcast generation (needs `xmllint`). CI runs it.
+- `scripts/test-update.sh` builds 1.0.0 and 1.0.1 with a throwaway key pair, serves a local appcast on
+  `127.0.0.1` and checks that the old build installs the new one. It uses the `DBGRAM_FEED_URL` override, which
+  only builds made with `DEV_BUILD=1` (or debug builds) honour.
+- By hand: build with `DEV_BUILD=1 SU_FEED_URL=http://127.0.0.1:8000/appcast.xml SPARKLE_PUBLIC_KEY_FILE=…`,
+  sign the zip with `sign_update --ed-key-file`, build the item with `scripts/make-appcast.py`, serve with
+  `python3 -m http.server`, and use Check for Updates….
+
 ## Style
 
 - Match the surrounding code; keep changes focused on the issue.

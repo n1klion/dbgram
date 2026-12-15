@@ -4,6 +4,13 @@
 #   --universal  Apple Silicon + Intel binary (used by CI)
 #   --install    copy to /Applications, register .schm files, link the `dbgram` CLI into $CLI_DIR (/usr/local/bin)
 #   VERSION=1.2.3 sets the app version (CI passes the git tag)
+#   BUILD_NUMBER=42 sets CFBundleVersion, which Sparkle compares (CI passes the run number)
+#   SU_FEED_URL=… overrides the appcast URL baked into Info.plist (scripts/test-update.sh)
+#   DEV_BUILD=1 lets the app honour DBGRAM_FEED_URL (development builds only)
+#   BUNDLE_ID=… overrides the bundle identifier (scripts/test-update.sh uses its own, to keep preferences apart)
+#   SPARKLE_PUBLIC_KEY_FILE=… reads the public key from another file (scripts/test-update.sh)
+#   sparkle/public-ed-key.txt holds the Sparkle EdDSA public key (scripts/sparkle-keys.sh); without it
+#   the app is built with no updater keys and its updater stays off.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -18,6 +25,24 @@ for arg in "$@"; do
 done
 VERSION="${VERSION:-1.0}"
 BUILD_NUMBER="${BUILD_NUMBER:-1}"
+SU_FEED_URL="${SU_FEED_URL:-https://github.com/n1klion/dbgram/releases/latest/download/appcast.xml}"
+DEV_BUILD="${DEV_BUILD:-0}"
+BUNDLE_ID="${BUNDLE_ID:-dev.n1klion.dbgram}"
+KEY_FILE="${SPARKLE_PUBLIC_KEY_FILE:-sparkle/public-ed-key.txt}"
+
+# Sparkle updater keys for Info.plist.
+SPARKLE_PLIST=""
+if [[ -s "$KEY_FILE" ]]; then
+  SU_PUBLIC_KEY="$(tr -d '[:space:]' < "$KEY_FILE")"
+  SPARKLE_PLIST="  <key>SUFeedURL</key><string>${SU_FEED_URL}</string>
+  <key>SUPublicEDKey</key><string>${SU_PUBLIC_KEY}</string>
+  <key>SUEnableAutomaticChecks</key><true/>
+  <key>SUScheduledCheckInterval</key><integer>86400</integer>"
+else
+  echo "warning: $KEY_FILE is missing (run scripts/sparkle-keys.sh): building without updater keys, the app will not update itself" >&2
+fi
+if [[ $DEV_BUILD == 1 ]]; then SPARKLE_PLIST="$SPARKLE_PLIST
+  <key>DBGramDevBuild</key><true/>"; fi
 
 ARCH_FLAGS=()
 if [[ $UNIVERSAL == 1 ]]; then ARCH_FLAGS=(--arch arm64 --arch x86_64); fi
@@ -30,6 +55,17 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/DBGram"
 # `dbgram guide` prints this file
 cp docs/writing-schemas.md "$APP/Contents/Resources/writing-schemas.md"
+
+# Sparkle.framework (a SwiftPM binary artifact; the xcframework slice holds both architectures).
+SPARKLE_FW="$(find .build/artifacts -type d -name Sparkle.framework -path '*macos-*' | head -n1)"
+[[ -n "$SPARKLE_FW" ]] || { echo "Sparkle.framework not found in .build/artifacts" >&2; exit 1; }
+mkdir -p "$APP/Contents/Frameworks"
+ditto "$SPARKLE_FW" "$APP/Contents/Frameworks/Sparkle.framework"
+# The app is not sandboxed, so Sparkle's Installer and Downloader XPC services are not needed
+# (https://sparkle-project.org/documentation/sandboxing/); the framework talks to Autoupdate directly.
+rm -rf "$APP/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices" "$APP/Contents/Frameworks/Sparkle.framework/XPCServices"
+# SwiftPM links the binary against the build directory; point it at the bundled copy instead.
+install_name_tool -add_rpath "@executable_path/../Frameworks" "$APP/Contents/MacOS/DBGram"
 
 # Icon
 TMP=$(mktemp -d)
@@ -50,7 +86,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <dict>
   <key>CFBundleName</key><string>DBGram</string>
   <key>CFBundleDisplayName</key><string>DBGram</string>
-  <key>CFBundleIdentifier</key><string>dev.n1klion.dbgram</string>
+  <key>CFBundleIdentifier</key><string>${BUNDLE_ID}</string>
   <key>CFBundleExecutable</key><string>DBGram</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${VERSION}</string>
@@ -59,6 +95,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSPrincipalClass</key><string>NSApplication</string>
+${SPARKLE_PLIST}
   <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
   <key>CFBundleURLTypes</key>
   <array>
@@ -90,7 +127,12 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-codesign --force --sign - "$APP" >/dev/null 2>&1 || true
+# Ad-hoc signing, inside out: Sparkle's helpers, then the framework, then the app.
+# No --deep: Sparkle recommends signing each piece explicitly.
+FW="$APP/Contents/Frameworks/Sparkle.framework/Versions/B"
+for code in "$FW/Autoupdate" "$FW/Updater.app" "$APP/Contents/Frameworks/Sparkle.framework" "$APP"; do
+  codesign --force --sign - "$code" 2> >(grep -v "replacing existing signature" >&2)
+done
 echo "Built $APP"
 
 if [[ $INSTALL == 1 ]]; then
