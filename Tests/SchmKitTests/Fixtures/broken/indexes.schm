@@ -1,0 +1,22 @@
+postgres main {
+  table t {
+    a int
+    b text
+    indexes {
+      a [unique]
+      (a, b desc) [name: 'ix', type: btree, where: `a > 0`]
+      `lower(b)`
+      nope
+    }
+  }
+}
+mongodb m {
+  collection c {
+    a int
+    loc string
+    indexes {
+      loc 2dsphere
+      (a, loc hashed) [sparse, ttl: 60]
+    }
+  }
+}

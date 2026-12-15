@@ -1,0 +1,40 @@
+[
+  {
+    "diagnostics": [
+      {
+        "code": "invalid-value",
+        "col": 16,
+        "line": 2,
+        "message": "`color` expects a color like `#3b82f6`",
+        "severity": "error",
+        "span": {
+          "end": 47,
+          "start": 31
+        }
+      },
+      {
+        "code": "syntax",
+        "col": 32,
+        "line": 4,
+        "message": "expected `,` or `]`, found `[`",
+        "severity": "error",
+        "span": {
+          "end": 99,
+          "start": 98
+        }
+      },
+      {
+        "code": "invalid-value",
+        "col": 27,
+        "line": 8,
+        "message": "`color` expects a color like `#3b82f6`",
+        "severity": "error",
+        "span": {
+          "end": 217,
+          "start": 208
+        }
+      }
+    ],
+    "file": "invalid-value.schm"
+  }
+]

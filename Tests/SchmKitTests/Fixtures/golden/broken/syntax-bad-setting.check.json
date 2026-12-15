@@ -1,0 +1,40 @@
+[
+  {
+    "diagnostics": [
+      {
+        "code": "syntax",
+        "col": 12,
+        "line": 3,
+        "message": "unclosed `[`",
+        "severity": "error",
+        "span": {
+          "end": 44,
+          "start": 43
+        }
+      },
+      {
+        "code": "syntax",
+        "col": 16,
+        "line": 3,
+        "message": "empty setting",
+        "severity": "error",
+        "span": {
+          "end": 48,
+          "start": 47
+        }
+      },
+      {
+        "code": "syntax",
+        "col": 5,
+        "line": 4,
+        "message": "expected `,` or `]`, found a name",
+        "severity": "error",
+        "span": {
+          "end": 66,
+          "start": 62
+        }
+      }
+    ],
+    "file": "syntax-bad-setting.schm"
+  }
+]

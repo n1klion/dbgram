@@ -1,0 +1,29 @@
+[
+  {
+    "diagnostics": [
+      {
+        "code": "engine",
+        "col": 9,
+        "line": 2,
+        "message": "clickhouse table `ch.no_engine` has no `engine`",
+        "severity": "warning",
+        "span": {
+          "end": 33,
+          "start": 24
+        }
+      },
+      {
+        "code": "engine",
+        "col": 19,
+        "line": 5,
+        "message": "a MergeTree table needs `order_by` (use `order_by: tuple()` for no sorting)",
+        "severity": "warning",
+        "span": {
+          "end": 89,
+          "start": 72
+        }
+      }
+    ],
+    "file": "engine-clickhouse.schm"
+  }
+]

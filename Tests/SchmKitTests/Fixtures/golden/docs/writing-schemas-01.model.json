@@ -1,0 +1,430 @@
+{
+  "databases": [
+    {
+      "engine": "postgres",
+      "name": "main",
+      "name_span": {
+        "end": 67,
+        "start": 63
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 544,
+        "start": 54
+      }
+    }
+  ],
+  "diagnostics": [],
+  "diagrams": [],
+  "enums": [
+    {
+      "database": 0,
+      "id": "main.user_role",
+      "name": "user_role",
+      "note": null,
+      "span": {
+        "end": 377,
+        "start": 345
+      },
+      "values": [
+        {
+          "name": "admin",
+          "note": null,
+          "span": {
+            "end": 367,
+            "start": 362
+          }
+        },
+        {
+          "name": "member",
+          "note": null,
+          "span": {
+            "end": 375,
+            "start": 369
+          }
+        }
+      ]
+    }
+  ],
+  "groups": [],
+  "project": {
+    "name": "demo",
+    "note": "What this schema is about",
+    "options": [],
+    "span": {
+      "end": 52,
+      "start": 0
+    }
+  },
+  "refs": [
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "many",
+        "columns": [
+          1
+        ],
+        "table": 1
+      },
+      "kind": "reference",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": false,
+      "span": {
+        "end": 464,
+        "start": 449
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [
+          0
+        ],
+        "table": 0
+      }
+    }
+  ],
+  "tables": [
+    {
+      "color": "#3b82f6",
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 135,
+            "start": 133
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 150,
+            "start": 133
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "bigserial",
+            "span": {
+              "end": 145,
+              "start": 136
+            },
+            "text": "bigserial"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "email",
+          "name_span": {
+            "end": 160,
+            "start": 155
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 192,
+            "start": 155
+          },
+          "ty": {
+            "args": [
+              {
+                "kind": "literal",
+                "value": "255"
+              }
+            ],
+            "array_dims": 0,
+            "name": "varchar",
+            "span": {
+              "end": 173,
+              "start": 161
+            },
+            "text": "varchar(255)"
+          },
+          "unique": true
+        },
+        {
+          "default": {
+            "kind": "str",
+            "value": "member"
+          },
+          "embed": null,
+          "enum_type": 0,
+          "fk": false,
+          "increment": false,
+          "name": "role",
+          "name_span": {
+            "end": 201,
+            "start": 197
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 241,
+            "start": 197
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "user_role",
+            "span": {
+              "end": 211,
+              "start": 202
+            },
+            "text": "user_role"
+          },
+          "unique": false
+        },
+        {
+          "default": {
+            "kind": "expr",
+            "value": "now()"
+          },
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "created_at",
+          "name_span": {
+            "end": 256,
+            "start": 246
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 310,
+            "start": 246
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "timestamp with time zone",
+            "span": {
+              "end": 281,
+              "start": 257
+            },
+            "text": "timestamp with time zone"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "deleted_at",
+          "name_span": {
+            "end": 325,
+            "start": 315
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 337,
+            "start": 315
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "timestamptz",
+            "span": {
+              "end": 337,
+              "start": 326
+            },
+            "text": "timestamptz"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.users",
+      "indexes": [],
+      "kind": "table",
+      "name": "users",
+      "name_span": {
+        "end": 83,
+        "start": 78
+      },
+      "note": "Registered users",
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 341,
+        "start": 72
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 401,
+            "start": 399
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 416,
+            "start": 399
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "bigserial",
+            "span": {
+              "end": 411,
+              "start": 402
+            },
+            "text": "bigserial"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": true,
+          "increment": false,
+          "name": "author_id",
+          "name_span": {
+            "end": 430,
+            "start": 421
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 465,
+            "start": 421
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "bigint",
+            "span": {
+              "end": 437,
+              "start": 431
+            },
+            "text": "bigint"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "title",
+          "name_span": {
+            "end": 475,
+            "start": 470
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 491,
+            "start": 470
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "text",
+            "span": {
+              "end": 480,
+              "start": 476
+            },
+            "text": "text"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.posts",
+      "indexes": [
+        {
+          "columns": [
+            {
+              "expr": "author_id",
+              "is_expression": false,
+              "order": null,
+              "span": {
+                "end": 522,
+                "start": 513
+              }
+            },
+            {
+              "expr": "id",
+              "is_expression": false,
+              "order": "desc",
+              "span": {
+                "end": 531,
+                "start": 524
+              }
+            }
+          ],
+          "kind": null,
+          "name": null,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 532,
+            "start": 512
+          },
+          "unique": false
+        }
+      ],
+      "kind": "table",
+      "name": "posts",
+      "name_span": {
+        "end": 392,
+        "start": 387
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 542,
+        "start": 381
+      }
+    }
+  ]
+}

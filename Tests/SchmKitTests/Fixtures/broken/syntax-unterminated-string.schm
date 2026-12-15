@@ -1,0 +1,6 @@
+postgres main {
+  table users {
+    id int [note: 'oops]
+    name text
+  }
+}

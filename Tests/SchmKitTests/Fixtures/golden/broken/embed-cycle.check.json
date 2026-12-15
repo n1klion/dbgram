@@ -1,0 +1,18 @@
+[
+  {
+    "diagnostics": [
+      {
+        "code": "unknown-type",
+        "col": 10,
+        "line": 5,
+        "message": "unknown mongodb type `c`",
+        "severity": "warning",
+        "span": {
+          "end": 71,
+          "start": 70
+        }
+      }
+    ],
+    "file": "embed-cycle.schm"
+  }
+]

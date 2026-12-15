@@ -1,0 +1,8 @@
+postgres main { table users { id int [pk] } }
+mongodb app {
+  collection orders { uid int [ref: > main.users.id] }
+}
+clickhouse ch {
+  table ev [engine: Log] { uid int [ref: > main.users.id], oid int [ref: > app.orders] }
+}
+ref: app.orders.uid <> main.users.id [note: 'x']

@@ -12,6 +12,8 @@ shot() {  # shot <output> <schema> [ENV=value ...]
   echo "docs/images/$out"
 }
 
-shot overview-dark.png      samples/shop.dbml   DBGRAM_APPEARANCE=dark  DBGRAM_SELECT_TABLE=orders
-shot relationship-light.png samples/shop.dbml   DBGRAM_APPEARANCE=light DBGRAM_SELECT_REF=orders.customer_id
-shot social-light.png       samples/social.dbml DBGRAM_APPEARANCE=light DBGRAM_SELECT_TABLE=posts
+shot overview-dark.png        samples/shop-postgres.schm DBGRAM_VIEW=main DBGRAM_APPEARANCE=dark  DBGRAM_SELECT_TABLE=shop.orders
+shot relationship-light.png   samples/shop-postgres.schm DBGRAM_VIEW=main DBGRAM_APPEARANCE=light DBGRAM_SELECT_REF=shop.orders.customer_id
+shot mongo-embeds-light.png   samples/shop-mongo.schm    DBGRAM_APPEARANCE=light DBGRAM_VIEW=Checkout DBGRAM_SELECT_TABLE=shop.orders
+shot clickhouse-lineage.png   samples/analytics.schm     DBGRAM_APPEARANCE=light DBGRAM_VIEW=Events DBGRAM_SELECT_REF=events.page_views\>events.daily_views_mv
+shot cross-db-light.png       samples/analytics.schm     DBGRAM_VIEW=main DBGRAM_APPEARANCE=light DBGRAM_SELECT_REF=app.orders.userId

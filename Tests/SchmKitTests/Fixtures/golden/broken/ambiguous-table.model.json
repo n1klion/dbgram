@@ -1,0 +1,293 @@
+{
+  "databases": [
+    {
+      "engine": "postgres",
+      "name": "a",
+      "name_span": {
+        "end": 10,
+        "start": 9
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 75,
+        "start": 0
+      }
+    },
+    {
+      "engine": "postgres",
+      "name": "b",
+      "name_span": {
+        "end": 86,
+        "start": 85
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 120,
+        "start": 76
+      }
+    },
+    {
+      "engine": "mongodb",
+      "name": "c",
+      "name_span": {
+        "end": 130,
+        "start": 129
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 190,
+        "start": 121
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "ambiguous",
+      "col": 21,
+      "line": 10,
+      "message": "`users` matches several tables: `a.users`, `b.users`; write the database name",
+      "severity": "error",
+      "span": {
+        "end": 183,
+        "start": 175
+      }
+    },
+    {
+      "code": "ambiguous",
+      "col": 18,
+      "line": 13,
+      "message": "`users` matches several tables: `a.users`, `b.users`; write the database name",
+      "severity": "error",
+      "span": {
+        "end": 216,
+        "start": 208
+      }
+    }
+  ],
+  "diagrams": [],
+  "enums": [],
+  "groups": [],
+  "project": null,
+  "refs": [],
+  "tables": [
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 31,
+            "start": 29
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 40,
+            "start": 29
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 35,
+              "start": 32
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "a.users",
+      "indexes": [],
+      "kind": "table",
+      "name": "users",
+      "name_span": {
+        "end": 26,
+        "start": 21
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 42,
+        "start": 15
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 62,
+            "start": 60
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 71,
+            "start": 60
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 66,
+              "start": 63
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "a.orders",
+      "indexes": [],
+      "kind": "table",
+      "name": "orders",
+      "name_span": {
+        "end": 57,
+        "start": 51
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 73,
+        "start": 45
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 107,
+            "start": 105
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 116,
+            "start": 105
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 111,
+              "start": 108
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 1,
+      "id": "b.users",
+      "indexes": [],
+      "kind": "table",
+      "name": "users",
+      "name_span": {
+        "end": 102,
+        "start": 97
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 118,
+        "start": 91
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "uid",
+          "name_span": {
+            "end": 162,
+            "start": 159
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 184,
+            "start": 159
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 166,
+              "start": 163
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 2,
+      "id": "c.events",
+      "indexes": [],
+      "kind": "collection",
+      "name": "events",
+      "name_span": {
+        "end": 152,
+        "start": 146
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 188,
+        "start": 135
+      }
+    }
+  ]
+}

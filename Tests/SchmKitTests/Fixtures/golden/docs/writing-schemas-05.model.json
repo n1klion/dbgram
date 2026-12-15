@@ -1,0 +1,929 @@
+{
+  "databases": [
+    {
+      "engine": "mongodb",
+      "name": "app",
+      "name_span": {
+        "end": 11,
+        "start": 8
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 668,
+        "start": 0
+      }
+    }
+  ],
+  "diagnostics": [],
+  "diagrams": [],
+  "enums": [],
+  "groups": [],
+  "project": null,
+  "refs": [
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "many",
+        "columns": [
+          1
+        ],
+        "table": 0
+      },
+      "kind": "reference",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": false,
+      "span": {
+        "end": 132,
+        "start": 116
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [
+          0
+        ],
+        "table": 5
+      }
+    },
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "one",
+        "columns": [
+          3
+        ],
+        "table": 0
+      },
+      "kind": "embedding",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": false,
+      "span": {
+        "end": 218,
+        "start": 207
+      },
+      "to": {
+        "cardinality": "many",
+        "columns": [],
+        "table": 4
+      }
+    },
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "one",
+        "columns": [
+          4
+        ],
+        "table": 0
+      },
+      "kind": "embedding",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": true,
+      "span": {
+        "end": 242,
+        "start": 234
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [],
+        "table": 1
+      }
+    },
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "one",
+        "columns": [
+          5
+        ],
+        "table": 0
+      },
+      "kind": "embedding",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": true,
+      "span": {
+        "end": 354,
+        "start": 346
+      },
+      "to": {
+        "cardinality": "many",
+        "columns": [],
+        "table": 3
+      }
+    },
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "one",
+        "columns": [
+          2
+        ],
+        "table": 1
+      },
+      "kind": "embedding",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": true,
+      "span": {
+        "end": 300,
+        "start": 297
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [],
+        "table": 2
+      }
+    }
+  ],
+  "tables": [
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "_id",
+          "name_span": {
+            "end": 66,
+            "start": 63
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 80,
+            "start": 63
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "ObjectId",
+            "span": {
+              "end": 75,
+              "start": 67
+            },
+            "text": "ObjectId"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": true,
+          "increment": false,
+          "name": "customerId",
+          "name_span": {
+            "end": 95,
+            "start": 85
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 133,
+            "start": 85
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "ObjectId",
+            "span": {
+              "end": 104,
+              "start": 96
+            },
+            "text": "ObjectId"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "status",
+          "name_span": {
+            "end": 144,
+            "start": 138
+          },
+          "not_null": true,
+          "note": "pending | paid | shipped",
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 196,
+            "start": 138
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "String",
+            "span": {
+              "end": 151,
+              "start": 145
+            },
+            "text": "String"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": 4,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "items",
+          "name_span": {
+            "end": 206,
+            "start": 201
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 229,
+            "start": 201
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 1,
+            "name": "OrderItem",
+            "span": {
+              "end": 218,
+              "start": 207
+            },
+            "text": "OrderItem[]"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": 1,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "shipping",
+          "name_span": {
+            "end": 242,
+            "start": 234
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 333,
+            "start": 234
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "object",
+            "span": {
+              "end": 242,
+              "start": 234
+            },
+            "text": "object"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": 3,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "history",
+          "name_span": {
+            "end": 345,
+            "start": 338
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 407,
+            "start": 338
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 1,
+            "name": "object",
+            "span": {
+              "end": 354,
+              "start": 346
+            },
+            "text": "object[]"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "app.orders",
+      "indexes": [
+        {
+          "columns": [
+            {
+              "expr": "customerId",
+              "is_expression": false,
+              "order": null,
+              "span": {
+                "end": 439,
+                "start": 429
+              }
+            },
+            {
+              "expr": "status",
+              "is_expression": false,
+              "order": null,
+              "span": {
+                "end": 447,
+                "start": 441
+              }
+            }
+          ],
+          "kind": null,
+          "name": null,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 448,
+            "start": 428
+          },
+          "unique": false
+        },
+        {
+          "columns": [
+            {
+              "expr": "shipping",
+              "is_expression": false,
+              "order": null,
+              "span": {
+                "end": 464,
+                "start": 456
+              }
+            },
+            {
+              "expr": "_id",
+              "is_expression": false,
+              "order": null,
+              "span": {
+                "end": 469,
+                "start": 466
+              }
+            }
+          ],
+          "kind": null,
+          "name": null,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 470,
+            "start": 455
+          },
+          "unique": false
+        }
+      ],
+      "kind": "collection",
+      "name": "orders",
+      "name_span": {
+        "end": 33,
+        "start": 27
+      },
+      "note": "One checkout",
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 480,
+        "start": 16
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "city",
+          "name_span": {
+            "end": 255,
+            "start": 251
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 273,
+            "start": 251
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "String",
+            "span": {
+              "end": 262,
+              "start": 256
+            },
+            "text": "String"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "zip",
+          "name_span": {
+            "end": 283,
+            "start": 280
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 290,
+            "start": 280
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "String",
+            "span": {
+              "end": 290,
+              "start": 284
+            },
+            "text": "String"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": 2,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "geo",
+          "name_span": {
+            "end": 300,
+            "start": 297
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 327,
+            "start": 297
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "object",
+            "span": {
+              "end": 300,
+              "start": 297
+            },
+            "text": "object"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "app.orders.shipping",
+      "indexes": [],
+      "kind": "embed",
+      "name": "orders.shipping",
+      "name_span": {
+        "end": 242,
+        "start": 234
+      },
+      "note": null,
+      "options": [],
+      "owner": [
+        0,
+        4
+      ],
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 333,
+        "start": 234
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "lat",
+          "name_span": {
+            "end": 306,
+            "start": 303
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 313,
+            "start": 303
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "Double",
+            "span": {
+              "end": 313,
+              "start": 307
+            },
+            "text": "Double"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "lng",
+          "name_span": {
+            "end": 318,
+            "start": 315
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 325,
+            "start": 315
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "Double",
+            "span": {
+              "end": 325,
+              "start": 319
+            },
+            "text": "Double"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "app.orders.shipping.geo",
+      "indexes": [],
+      "kind": "embed",
+      "name": "orders.shipping.geo",
+      "name_span": {
+        "end": 300,
+        "start": 297
+      },
+      "note": null,
+      "options": [],
+      "owner": [
+        1,
+        2
+      ],
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 327,
+        "start": 297
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "at",
+          "name_span": {
+            "end": 365,
+            "start": 363
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 381,
+            "start": 363
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "Date",
+            "span": {
+              "end": 370,
+              "start": 366
+            },
+            "text": "Date"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "status",
+          "name_span": {
+            "end": 394,
+            "start": 388
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 401,
+            "start": 388
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "String",
+            "span": {
+              "end": 401,
+              "start": 395
+            },
+            "text": "String"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "app.orders.history",
+      "indexes": [],
+      "kind": "embed",
+      "name": "orders.history",
+      "name_span": {
+        "end": 345,
+        "start": 338
+      },
+      "note": null,
+      "options": [],
+      "owner": [
+        0,
+        5
+      ],
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 407,
+        "start": 338
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "sku",
+          "name_span": {
+            "end": 509,
+            "start": 506
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 527,
+            "start": 506
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "String",
+            "span": {
+              "end": 516,
+              "start": 510
+            },
+            "text": "String"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "qty",
+          "name_span": {
+            "end": 535,
+            "start": 532
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 550,
+            "start": 532
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "Int",
+            "span": {
+              "end": 539,
+              "start": 536
+            },
+            "text": "Int"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "price",
+          "name_span": {
+            "end": 560,
+            "start": 555
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 582,
+            "start": 555
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "Decimal128",
+            "span": {
+              "end": 571,
+              "start": 561
+            },
+            "text": "Decimal128"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "app.OrderItem",
+      "indexes": [],
+      "kind": "embed",
+      "name": "OrderItem",
+      "name_span": {
+        "end": 499,
+        "start": 490
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 586,
+        "start": 484
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "_id",
+          "name_span": {
+            "end": 620,
+            "start": 617
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 634,
+            "start": 617
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "ObjectId",
+            "span": {
+              "end": 629,
+              "start": 621
+            },
+            "text": "ObjectId"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "email",
+          "name_span": {
+            "end": 644,
+            "start": 639
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 662,
+            "start": 639
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "String",
+            "span": {
+              "end": 651,
+              "start": 645
+            },
+            "text": "String"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "app.customers",
+      "indexes": [],
+      "kind": "collection",
+      "name": "customers",
+      "name_span": {
+        "end": 610,
+        "start": 601
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 666,
+        "start": 590
+      }
+    }
+  ]
+}

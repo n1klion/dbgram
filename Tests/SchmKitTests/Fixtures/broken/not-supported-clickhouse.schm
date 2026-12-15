@@ -1,0 +1,5 @@
+clickhouse ch {
+  collection c { id int }
+  enum e { a, b }
+  embed E { a int }
+}

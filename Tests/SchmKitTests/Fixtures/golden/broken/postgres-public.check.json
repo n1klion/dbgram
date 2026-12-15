@@ -1,0 +1,18 @@
+[
+  {
+    "diagnostics": [
+      {
+        "code": "duplicate",
+        "col": 9,
+        "line": 8,
+        "message": "table `main.users` is defined twice",
+        "severity": "error",
+        "span": {
+          "end": 181,
+          "start": 176
+        }
+      }
+    ],
+    "file": "postgres-public.schm"
+  }
+]

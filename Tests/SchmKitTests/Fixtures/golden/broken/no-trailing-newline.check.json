@@ -1,0 +1,18 @@
+[
+  {
+    "diagnostics": [
+      {
+        "code": "unresolved",
+        "col": 46,
+        "line": 1,
+        "message": "no table `nope`",
+        "severity": "error",
+        "span": {
+          "end": 52,
+          "start": 45
+        }
+      }
+    ],
+    "file": "no-trailing-newline.schm"
+  }
+]

@@ -1,0 +1,123 @@
+{
+  "databases": [
+    {
+      "engine": "postgres",
+      "name": "main",
+      "name_span": {
+        "end": 13,
+        "start": 9
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 137,
+        "start": 0
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "unresolved",
+      "col": 21,
+      "line": 8,
+      "message": "no table `ghost`",
+      "severity": "error",
+      "span": {
+        "end": 128,
+        "start": 120
+      }
+    }
+  ],
+  "diagrams": [],
+  "enums": [],
+  "groups": [],
+  "project": null,
+  "refs": [],
+  "tables": [
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 40,
+            "start": 38
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 49,
+            "start": 38
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 44,
+              "start": 41
+            },
+            "text": "int"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "bad",
+          "name_span": {
+            "end": 107,
+            "start": 104
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 129,
+            "start": 104
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 111,
+              "start": 108
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.users",
+      "indexes": [],
+      "kind": "table",
+      "name": "users",
+      "name_span": {
+        "end": 30,
+        "start": 25
+      },
+      "note": "multi\nline",
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 134,
+        "start": 19
+      }
+    }
+  ]
+}

@@ -1,0 +1,387 @@
+{
+  "databases": [
+    {
+      "engine": "postgres",
+      "name": "main",
+      "name_span": {
+        "end": 13,
+        "start": 9
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 91,
+        "start": 0
+      }
+    },
+    {
+      "engine": "clickhouse",
+      "name": "ch",
+      "name_span": {
+        "end": 105,
+        "start": 103
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 174,
+        "start": 92
+      }
+    },
+    {
+      "engine": "mongodb",
+      "name": "m",
+      "name_span": {
+        "end": 184,
+        "start": 183
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 224,
+        "start": 175
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "unknown-type",
+      "col": 8,
+      "line": 3,
+      "message": "unknown postgres type `bigintt`",
+      "severity": "warning",
+      "span": {
+        "end": 46,
+        "start": 39
+      }
+    },
+    {
+      "code": "unknown-type",
+      "col": 7,
+      "line": 4,
+      "message": "unknown postgres type `frobnicate`",
+      "severity": "warning",
+      "span": {
+        "end": 66,
+        "start": 53
+      }
+    },
+    {
+      "code": "unknown-type",
+      "col": 8,
+      "line": 10,
+      "message": "unknown clickhouse type `Strin`",
+      "severity": "warning",
+      "span": {
+        "end": 168,
+        "start": 163
+      }
+    },
+    {
+      "code": "unknown-type",
+      "col": 20,
+      "line": 14,
+      "message": "unknown mongodb type `Strng`",
+      "severity": "warning",
+      "span": {
+        "end": 211,
+        "start": 206
+      }
+    }
+  ],
+  "diagrams": [],
+  "enums": [],
+  "groups": [],
+  "project": null,
+  "refs": [],
+  "tables": [
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 38,
+            "start": 36
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 46,
+            "start": 36
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "bigintt",
+            "span": {
+              "end": 46,
+              "start": 39
+            },
+            "text": "bigintt"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "n",
+          "name_span": {
+            "end": 52,
+            "start": 51
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 66,
+            "start": 51
+          },
+          "ty": {
+            "args": [
+              {
+                "kind": "literal",
+                "value": "3"
+              }
+            ],
+            "array_dims": 0,
+            "name": "frobnicate",
+            "span": {
+              "end": 66,
+              "start": 53
+            },
+            "text": "frobnicate(3)"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "ok",
+          "name_span": {
+            "end": 73,
+            "start": 71
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 85,
+            "start": 71
+          },
+          "ty": {
+            "args": [
+              {
+                "kind": "literal",
+                "value": "10"
+              }
+            ],
+            "array_dims": 0,
+            "name": "varchar",
+            "span": {
+              "end": 85,
+              "start": 74
+            },
+            "text": "varchar(10)"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.users",
+      "indexes": [],
+      "kind": "table",
+      "name": "users",
+      "name_span": {
+        "end": 29,
+        "start": 24
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 89,
+        "start": 18
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 162,
+            "start": 160
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 168,
+            "start": 160
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "Strin",
+            "span": {
+              "end": 168,
+              "start": 163
+            },
+            "text": "Strin"
+          },
+          "unique": false
+        }
+      ],
+      "database": 1,
+      "id": "ch.t",
+      "indexes": [],
+      "kind": "table",
+      "name": "t",
+      "name_span": {
+        "end": 117,
+        "start": 116
+      },
+      "note": null,
+      "options": [
+        {
+          "key": "engine",
+          "span": {
+            "end": 136,
+            "start": 119
+          },
+          "value": {
+            "kind": "name",
+            "value": "MergeTree"
+          }
+        },
+        {
+          "key": "order_by",
+          "span": {
+            "end": 152,
+            "start": 138
+          },
+          "value": {
+            "kind": "expr",
+            "value": "id"
+          }
+        }
+      ],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 172,
+        "start": 110
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "a",
+          "name_span": {
+            "end": 205,
+            "start": 204
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 211,
+            "start": 204
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "Strng",
+            "span": {
+              "end": 211,
+              "start": 206
+            },
+            "text": "Strng"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "b",
+          "name_span": {
+            "end": 214,
+            "start": 213
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 220,
+            "start": 213
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 1,
+            "name": "int",
+            "span": {
+              "end": 220,
+              "start": 215
+            },
+            "text": "int[]"
+          },
+          "unique": false
+        }
+      ],
+      "database": 2,
+      "id": "m.c",
+      "indexes": [],
+      "kind": "collection",
+      "name": "c",
+      "name_span": {
+        "end": 201,
+        "start": 200
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 222,
+        "start": 189
+      }
+    }
+  ]
+}

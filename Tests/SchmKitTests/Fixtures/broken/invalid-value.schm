@@ -1,0 +1,8 @@
+postgres main {
+  table users [color: notacolor] {
+    id int [pk]
+    other int [ref: > users.id [delete: explode]]
+  }
+  ref: users.id > users.id [delete: explode, update: nope]
+}
+ref: users.id < users.id [color: 12]

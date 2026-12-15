@@ -1,0 +1,2113 @@
+{
+  "databases": [
+    {
+      "engine": "mongodb",
+      "name": "shop",
+      "name_span": {
+        "end": 174,
+        "start": 170
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 2143,
+        "start": 162
+      }
+    }
+  ],
+  "diagnostics": [],
+  "diagrams": [
+    {
+      "name": "Catalog",
+      "note": null,
+      "span": {
+        "end": 2196,
+        "start": 2145
+      },
+      "tables": [
+        2,
+        3,
+        9,
+        4
+      ]
+    },
+    {
+      "name": "Checkout",
+      "note": null,
+      "span": {
+        "end": 2256,
+        "start": 2197
+      },
+      "tables": [
+        0,
+        5,
+        8,
+        3,
+        1,
+        6,
+        7,
+        4
+      ]
+    }
+  ],
+  "enums": [],
+  "groups": [],
+  "project": null,
+  "refs": [
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "many",
+        "columns": [
+          2
+        ],
+        "table": 2
+      },
+      "kind": "reference",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": true,
+      "span": {
+        "end": 698,
+        "start": 681
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [
+          0
+        ],
+        "table": 2
+      }
+    },
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "many",
+        "columns": [
+          3
+        ],
+        "table": 3
+      },
+      "kind": "reference",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": false,
+      "span": {
+        "end": 882,
+        "start": 865
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [
+          0
+        ],
+        "table": 2
+      }
+    },
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "many",
+        "columns": [
+          1
+        ],
+        "table": 5
+      },
+      "kind": "reference",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": false,
+      "span": {
+        "end": 1219,
+        "start": 1203
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [
+          0
+        ],
+        "table": 0
+      }
+    },
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "many",
+        "columns": [
+          0
+        ],
+        "table": 6
+      },
+      "kind": "reference",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": false,
+      "span": {
+        "end": 1304,
+        "start": 1289
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [
+          0
+        ],
+        "table": 3
+      }
+    },
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "many",
+        "columns": [
+          6
+        ],
+        "table": 5
+      },
+      "kind": "reference",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": true,
+      "span": {
+        "end": 1631,
+        "start": 1617
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [
+          0
+        ],
+        "table": 8
+      }
+    },
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "many",
+        "columns": [
+          1
+        ],
+        "table": 9
+      },
+      "kind": "reference",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": false,
+      "span": {
+        "end": 1994,
+        "start": 1979
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [
+          0
+        ],
+        "table": 3
+      }
+    },
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "many",
+        "columns": [
+          2
+        ],
+        "table": 9
+      },
+      "kind": "reference",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": false,
+      "span": {
+        "end": 2047,
+        "start": 2031
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [
+          0
+        ],
+        "table": 0
+      }
+    },
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "one",
+        "columns": [
+          3
+        ],
+        "table": 0
+      },
+      "kind": "embedding",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": true,
+      "span": {
+        "end": 333,
+        "start": 324
+      },
+      "to": {
+        "cardinality": "many",
+        "columns": [],
+        "table": 1
+      }
+    },
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "one",
+        "columns": [
+          4
+        ],
+        "table": 3
+      },
+      "kind": "embedding",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": false,
+      "span": {
+        "end": 893,
+        "start": 888
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [],
+        "table": 4
+      }
+    },
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "one",
+        "columns": [
+          2
+        ],
+        "table": 5
+      },
+      "kind": "embedding",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": false,
+      "span": {
+        "end": 1239,
+        "start": 1231
+      },
+      "to": {
+        "cardinality": "many",
+        "columns": [],
+        "table": 6
+      }
+    },
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "one",
+        "columns": [
+          3
+        ],
+        "table": 5
+      },
+      "kind": "embedding",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": true,
+      "span": {
+        "end": 1391,
+        "start": 1383
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [],
+        "table": 7
+      }
+    }
+  ],
+  "tables": [
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "_id",
+          "name_span": {
+            "end": 240,
+            "start": 237
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 254,
+            "start": 237
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "ObjectId",
+            "span": {
+              "end": 249,
+              "start": 241
+            },
+            "text": "ObjectId"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "email",
+          "name_span": {
+            "end": 264,
+            "start": 259
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 282,
+            "start": 259
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "String",
+            "span": {
+              "end": 271,
+              "start": 265
+            },
+            "text": "String"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "name",
+          "name_span": {
+            "end": 291,
+            "start": 287
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 309,
+            "start": 287
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "String",
+            "span": {
+              "end": 298,
+              "start": 292
+            },
+            "text": "String"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": 1,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "addresses",
+          "name_span": {
+            "end": 323,
+            "start": 314
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 333,
+            "start": 314
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 1,
+            "name": "Address",
+            "span": {
+              "end": 333,
+              "start": 324
+            },
+            "text": "Address[]"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "marketingOptIn",
+          "name_span": {
+            "end": 352,
+            "start": 338
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 371,
+            "start": 338
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "Boolean",
+            "span": {
+              "end": 360,
+              "start": 353
+            },
+            "text": "Boolean"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "created",
+          "name_span": {
+            "end": 383,
+            "start": 376
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 399,
+            "start": 376
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "Date",
+            "span": {
+              "end": 388,
+              "start": 384
+            },
+            "text": "Date"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "shop.customers",
+      "indexes": [],
+      "kind": "collection",
+      "name": "customers",
+      "name_span": {
+        "end": 199,
+        "start": 190
+      },
+      "note": "Registered shoppers.",
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 403,
+        "start": 179
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "label",
+          "name_span": {
+            "end": 432,
+            "start": 427
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 439,
+            "start": 427
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "String",
+            "span": {
+              "end": 439,
+              "start": 433
+            },
+            "text": "String"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "line1",
+          "name_span": {
+            "end": 449,
+            "start": 444
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 467,
+            "start": 444
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "String",
+            "span": {
+              "end": 456,
+              "start": 450
+            },
+            "text": "String"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "city",
+          "name_span": {
+            "end": 476,
+            "start": 472
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 494,
+            "start": 472
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "String",
+            "span": {
+              "end": 483,
+              "start": 477
+            },
+            "text": "String"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "country",
+          "name_span": {
+            "end": 506,
+            "start": 499
+          },
+          "not_null": true,
+          "note": "ISO 3166-1 alpha-2",
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 552,
+            "start": 499
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "String",
+            "span": {
+              "end": 513,
+              "start": 507
+            },
+            "text": "String"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "shop.Address",
+      "indexes": [],
+      "kind": "embed",
+      "name": "Address",
+      "name_span": {
+        "end": 420,
+        "start": 413
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 556,
+        "start": 407
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "_id",
+          "name_span": {
+            "end": 616,
+            "start": 613
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 630,
+            "start": 613
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "ObjectId",
+            "span": {
+              "end": 625,
+              "start": 617
+            },
+            "text": "ObjectId"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "name",
+          "name_span": {
+            "end": 639,
+            "start": 635
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 657,
+            "start": 635
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "String",
+            "span": {
+              "end": 646,
+              "start": 640
+            },
+            "text": "String"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": true,
+          "increment": false,
+          "name": "parentId",
+          "name_span": {
+            "end": 670,
+            "start": 662
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 699,
+            "start": 662
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "ObjectId",
+            "span": {
+              "end": 679,
+              "start": 671
+            },
+            "text": "ObjectId"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "shop.categories",
+      "indexes": [],
+      "kind": "collection",
+      "name": "categories",
+      "name_span": {
+        "end": 581,
+        "start": 571
+      },
+      "note": "Category tree.",
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 703,
+        "start": 560
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "_id",
+          "name_span": {
+            "end": 762,
+            "start": 759
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 776,
+            "start": 759
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "ObjectId",
+            "span": {
+              "end": 771,
+              "start": 763
+            },
+            "text": "ObjectId"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "sku",
+          "name_span": {
+            "end": 784,
+            "start": 781
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 802,
+            "start": 781
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "String",
+            "span": {
+              "end": 791,
+              "start": 785
+            },
+            "text": "String"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "name",
+          "name_span": {
+            "end": 811,
+            "start": 807
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 829,
+            "start": 807
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "String",
+            "span": {
+              "end": 818,
+              "start": 812
+            },
+            "text": "String"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": true,
+          "increment": false,
+          "name": "categoryId",
+          "name_span": {
+            "end": 844,
+            "start": 834
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 883,
+            "start": 834
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "ObjectId",
+            "span": {
+              "end": 853,
+              "start": 845
+            },
+            "text": "ObjectId"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": 4,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "price",
+          "name_span": {
+            "end": 893,
+            "start": 888
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 976,
+            "start": 888
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "object",
+            "span": {
+              "end": 893,
+              "start": 888
+            },
+            "text": "object"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "images",
+          "name_span": {
+            "end": 987,
+            "start": 981
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 996,
+            "start": 981
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 1,
+            "name": "String",
+            "span": {
+              "end": 996,
+              "start": 988
+            },
+            "text": "String[]"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "stock",
+          "name_span": {
+            "end": 1006,
+            "start": 1001
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 1024,
+            "start": 1001
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "Number",
+            "span": {
+              "end": 1013,
+              "start": 1007
+            },
+            "text": "Number"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "active",
+          "name_span": {
+            "end": 1035,
+            "start": 1029
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 1054,
+            "start": 1029
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "Boolean",
+            "span": {
+              "end": 1043,
+              "start": 1036
+            },
+            "text": "Boolean"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "shop.products",
+      "indexes": [
+        {
+          "columns": [
+            {
+              "expr": "sku",
+              "is_expression": false,
+              "order": null,
+              "span": {
+                "end": 1079,
+                "start": 1076
+              }
+            }
+          ],
+          "kind": null,
+          "name": null,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 1088,
+            "start": 1076
+          },
+          "unique": true
+        }
+      ],
+      "kind": "collection",
+      "name": "products",
+      "name_span": {
+        "end": 726,
+        "start": 718
+      },
+      "note": "Things we sell.",
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 1098,
+        "start": 707
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "amount",
+          "name_span": {
+            "end": 919,
+            "start": 913
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 937,
+            "start": 913
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "Number",
+            "span": {
+              "end": 926,
+              "start": 920
+            },
+            "text": "Number"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "currency",
+          "name_span": {
+            "end": 952,
+            "start": 944
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 970,
+            "start": 944
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "String",
+            "span": {
+              "end": 959,
+              "start": 953
+            },
+            "text": "String"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "shop.products.price",
+      "indexes": [],
+      "kind": "embed",
+      "name": "products.price",
+      "name_span": {
+        "end": 893,
+        "start": 888
+      },
+      "note": null,
+      "options": [],
+      "owner": [
+        3,
+        4
+      ],
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 976,
+        "start": 888
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "_id",
+          "name_span": {
+            "end": 1153,
+            "start": 1150
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 1167,
+            "start": 1150
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "ObjectId",
+            "span": {
+              "end": 1162,
+              "start": 1154
+            },
+            "text": "ObjectId"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": true,
+          "increment": false,
+          "name": "customerId",
+          "name_span": {
+            "end": 1182,
+            "start": 1172
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 1220,
+            "start": 1172
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "ObjectId",
+            "span": {
+              "end": 1191,
+              "start": 1183
+            },
+            "text": "ObjectId"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": 6,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "items",
+          "name_span": {
+            "end": 1230,
+            "start": 1225
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 1378,
+            "start": 1225
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 1,
+            "name": "object",
+            "span": {
+              "end": 1239,
+              "start": 1231
+            },
+            "text": "object[]"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": 7,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "shipping",
+          "name_span": {
+            "end": 1391,
+            "start": 1383
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 1490,
+            "start": 1383
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "object",
+            "span": {
+              "end": 1391,
+              "start": 1383
+            },
+            "text": "object"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "total",
+          "name_span": {
+            "end": 1500,
+            "start": 1495
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 1518,
+            "start": 1495
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "Number",
+            "span": {
+              "end": 1507,
+              "start": 1501
+            },
+            "text": "Number"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "status",
+          "name_span": {
+            "end": 1529,
+            "start": 1523
+          },
+          "not_null": true,
+          "note": "pending | paid | shipped | cancelled",
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 1593,
+            "start": 1523
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "String",
+            "span": {
+              "end": 1536,
+              "start": 1530
+            },
+            "text": "String"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": true,
+          "increment": false,
+          "name": "couponId",
+          "name_span": {
+            "end": 1606,
+            "start": 1598
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 1632,
+            "start": 1598
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "ObjectId",
+            "span": {
+              "end": 1615,
+              "start": 1607
+            },
+            "text": "ObjectId"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "created",
+          "name_span": {
+            "end": 1644,
+            "start": 1637
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 1660,
+            "start": 1637
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "Date",
+            "span": {
+              "end": 1649,
+              "start": 1645
+            },
+            "text": "Date"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "shop.orders",
+      "indexes": [
+        {
+          "columns": [
+            {
+              "expr": "customerId",
+              "is_expression": false,
+              "order": null,
+              "span": {
+                "end": 1693,
+                "start": 1683
+              }
+            },
+            {
+              "expr": "created",
+              "is_expression": false,
+              "order": "desc",
+              "span": {
+                "end": 1707,
+                "start": 1695
+              }
+            }
+          ],
+          "kind": null,
+          "name": null,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 1708,
+            "start": 1682
+          },
+          "unique": false
+        }
+      ],
+      "kind": "collection",
+      "name": "orders",
+      "name_span": {
+        "end": 1119,
+        "start": 1113
+      },
+      "note": "One checkout.",
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 1718,
+        "start": 1102
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": true,
+          "increment": false,
+          "name": "productId",
+          "name_span": {
+            "end": 1268,
+            "start": 1259
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 1305,
+            "start": 1259
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "ObjectId",
+            "span": {
+              "end": 1277,
+              "start": 1269
+            },
+            "text": "ObjectId"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "quantity",
+          "name_span": {
+            "end": 1320,
+            "start": 1312
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 1338,
+            "start": 1312
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "Number",
+            "span": {
+              "end": 1327,
+              "start": 1321
+            },
+            "text": "Number"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "unitPrice",
+          "name_span": {
+            "end": 1354,
+            "start": 1345
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 1372,
+            "start": 1345
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "Number",
+            "span": {
+              "end": 1361,
+              "start": 1355
+            },
+            "text": "Number"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "shop.orders.items",
+      "indexes": [],
+      "kind": "embed",
+      "name": "orders.items",
+      "name_span": {
+        "end": 1230,
+        "start": 1225
+      },
+      "note": null,
+      "options": [],
+      "owner": [
+        5,
+        2
+      ],
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 1378,
+        "start": 1225
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "line1",
+          "name_span": {
+            "end": 1405,
+            "start": 1400
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 1423,
+            "start": 1400
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "String",
+            "span": {
+              "end": 1412,
+              "start": 1406
+            },
+            "text": "String"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "city",
+          "name_span": {
+            "end": 1434,
+            "start": 1430
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 1452,
+            "start": 1430
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "String",
+            "span": {
+              "end": 1441,
+              "start": 1435
+            },
+            "text": "String"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "country",
+          "name_span": {
+            "end": 1466,
+            "start": 1459
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 1484,
+            "start": 1459
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "String",
+            "span": {
+              "end": 1473,
+              "start": 1467
+            },
+            "text": "String"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "shop.orders.shipping",
+      "indexes": [],
+      "kind": "embed",
+      "name": "orders.shipping",
+      "name_span": {
+        "end": 1391,
+        "start": 1383
+      },
+      "note": null,
+      "options": [],
+      "owner": [
+        5,
+        3
+      ],
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 1490,
+        "start": 1383
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "_id",
+          "name_span": {
+            "end": 1776,
+            "start": 1773
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 1790,
+            "start": 1773
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "ObjectId",
+            "span": {
+              "end": 1785,
+              "start": 1777
+            },
+            "text": "ObjectId"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "code",
+          "name_span": {
+            "end": 1799,
+            "start": 1795
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 1817,
+            "start": 1795
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "String",
+            "span": {
+              "end": 1806,
+              "start": 1800
+            },
+            "text": "String"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "percentOff",
+          "name_span": {
+            "end": 1832,
+            "start": 1822
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 1850,
+            "start": 1822
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "Number",
+            "span": {
+              "end": 1839,
+              "start": 1833
+            },
+            "text": "Number"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "expires",
+          "name_span": {
+            "end": 1862,
+            "start": 1855
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 1867,
+            "start": 1855
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "Date",
+            "span": {
+              "end": 1867,
+              "start": 1863
+            },
+            "text": "Date"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "shop.coupons",
+      "indexes": [],
+      "kind": "collection",
+      "name": "coupons",
+      "name_span": {
+        "end": 1740,
+        "start": 1733
+      },
+      "note": "Discount codes.",
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 1871,
+        "start": 1722
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "_id",
+          "name_span": {
+            "end": 1930,
+            "start": 1927
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 1944,
+            "start": 1927
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "ObjectId",
+            "span": {
+              "end": 1939,
+              "start": 1931
+            },
+            "text": "ObjectId"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": true,
+          "increment": false,
+          "name": "productId",
+          "name_span": {
+            "end": 1958,
+            "start": 1949
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 1995,
+            "start": 1949
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "ObjectId",
+            "span": {
+              "end": 1967,
+              "start": 1959
+            },
+            "text": "ObjectId"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": true,
+          "increment": false,
+          "name": "customerId",
+          "name_span": {
+            "end": 2010,
+            "start": 2000
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 2048,
+            "start": 2000
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "ObjectId",
+            "span": {
+              "end": 2019,
+              "start": 2011
+            },
+            "text": "ObjectId"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "rating",
+          "name_span": {
+            "end": 2059,
+            "start": 2053
+          },
+          "not_null": true,
+          "note": "1 to 5",
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 2093,
+            "start": 2053
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "Number",
+            "span": {
+              "end": 2066,
+              "start": 2060
+            },
+            "text": "Number"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "text",
+          "name_span": {
+            "end": 2102,
+            "start": 2098
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 2109,
+            "start": 2098
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "String",
+            "span": {
+              "end": 2109,
+              "start": 2103
+            },
+            "text": "String"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "created",
+          "name_span": {
+            "end": 2121,
+            "start": 2114
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 2137,
+            "start": 2114
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "Date",
+            "span": {
+              "end": 2126,
+              "start": 2122
+            },
+            "text": "Date"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "shop.reviews",
+      "indexes": [],
+      "kind": "collection",
+      "name": "reviews",
+      "name_span": {
+        "end": 1893,
+        "start": 1886
+      },
+      "note": "Product reviews.",
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 2141,
+        "start": 1875
+      }
+    }
+  ]
+}

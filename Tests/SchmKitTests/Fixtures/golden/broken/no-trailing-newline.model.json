@@ -1,0 +1,92 @@
+{
+  "databases": [
+    {
+      "engine": "postgres",
+      "name": "main",
+      "name_span": {
+        "end": 13,
+        "start": 9
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 57,
+        "start": 0
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "unresolved",
+      "col": 46,
+      "line": 1,
+      "message": "no table `nope`",
+      "severity": "error",
+      "span": {
+        "end": 52,
+        "start": 45
+      }
+    }
+  ],
+  "diagrams": [],
+  "enums": [],
+  "groups": [],
+  "project": null,
+  "refs": [],
+  "tables": [
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 28,
+            "start": 26
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 53,
+            "start": 26
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 32,
+              "start": 29
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.t",
+      "indexes": [],
+      "kind": "table",
+      "name": "t",
+      "name_span": {
+        "end": 23,
+        "start": 22
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 55,
+        "start": 16
+      }
+    }
+  ]
+}

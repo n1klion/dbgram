@@ -1,0 +1,414 @@
+{
+  "databases": [
+    {
+      "engine": "postgres",
+      "name": "main",
+      "name_span": {
+        "end": 13,
+        "start": 9
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 179,
+        "start": 0
+      }
+    },
+    {
+      "engine": "mongodb",
+      "name": "m",
+      "name_span": {
+        "end": 189,
+        "start": 188
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 318,
+        "start": 180
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "unresolved",
+      "col": 7,
+      "line": 9,
+      "message": "table `main.t` has no column `nope`",
+      "severity": "error",
+      "span": {
+        "end": 167,
+        "start": 163
+      }
+    }
+  ],
+  "diagrams": [],
+  "enums": [],
+  "groups": [],
+  "project": null,
+  "refs": [],
+  "tables": [
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "a",
+          "name_span": {
+            "end": 33,
+            "start": 32
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 37,
+            "start": 32
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 37,
+              "start": 34
+            },
+            "text": "int"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "b",
+          "name_span": {
+            "end": 43,
+            "start": 42
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 48,
+            "start": 42
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "text",
+            "span": {
+              "end": 48,
+              "start": 44
+            },
+            "text": "text"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.t",
+      "indexes": [
+        {
+          "columns": [
+            {
+              "expr": "a",
+              "is_expression": false,
+              "order": null,
+              "span": {
+                "end": 70,
+                "start": 69
+              }
+            }
+          ],
+          "kind": null,
+          "name": null,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 79,
+            "start": 69
+          },
+          "unique": true
+        },
+        {
+          "columns": [
+            {
+              "expr": "a",
+              "is_expression": false,
+              "order": null,
+              "span": {
+                "end": 88,
+                "start": 87
+              }
+            },
+            {
+              "expr": "b",
+              "is_expression": false,
+              "order": "desc",
+              "span": {
+                "end": 96,
+                "start": 90
+              }
+            }
+          ],
+          "kind": "btree",
+          "name": "ix",
+          "note": null,
+          "options": [
+            {
+              "key": "where",
+              "span": {
+                "end": 138,
+                "start": 124
+              },
+              "value": {
+                "kind": "expr",
+                "value": "a > 0"
+              }
+            }
+          ],
+          "pk": false,
+          "span": {
+            "end": 139,
+            "start": 86
+          },
+          "unique": false
+        },
+        {
+          "columns": [
+            {
+              "expr": "lower(b)",
+              "is_expression": true,
+              "order": null,
+              "span": {
+                "end": 156,
+                "start": 146
+              }
+            }
+          ],
+          "kind": null,
+          "name": null,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 156,
+            "start": 146
+          },
+          "unique": false
+        },
+        {
+          "columns": [
+            {
+              "expr": "nope",
+              "is_expression": false,
+              "order": null,
+              "span": {
+                "end": 167,
+                "start": 163
+              }
+            }
+          ],
+          "kind": null,
+          "name": null,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 167,
+            "start": 163
+          },
+          "unique": false
+        }
+      ],
+      "kind": "table",
+      "name": "t",
+      "name_span": {
+        "end": 25,
+        "start": 24
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 177,
+        "start": 18
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "a",
+          "name_span": {
+            "end": 214,
+            "start": 213
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 218,
+            "start": 213
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 218,
+              "start": 215
+            },
+            "text": "int"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "loc",
+          "name_span": {
+            "end": 226,
+            "start": 223
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 233,
+            "start": 223
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "string",
+            "span": {
+              "end": 233,
+              "start": 227
+            },
+            "text": "string"
+          },
+          "unique": false
+        }
+      ],
+      "database": 1,
+      "id": "m.c",
+      "indexes": [
+        {
+          "columns": [
+            {
+              "expr": "loc",
+              "is_expression": false,
+              "order": "2dsphere",
+              "span": {
+                "end": 266,
+                "start": 254
+              }
+            }
+          ],
+          "kind": null,
+          "name": null,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 266,
+            "start": 254
+          },
+          "unique": false
+        },
+        {
+          "columns": [
+            {
+              "expr": "a",
+              "is_expression": false,
+              "order": null,
+              "span": {
+                "end": 275,
+                "start": 274
+              }
+            },
+            {
+              "expr": "loc",
+              "is_expression": false,
+              "order": "hashed",
+              "span": {
+                "end": 287,
+                "start": 277
+              }
+            }
+          ],
+          "kind": null,
+          "name": null,
+          "note": null,
+          "options": [
+            {
+              "key": "sparse",
+              "span": {
+                "end": 296,
+                "start": 290
+              },
+              "value": {
+                "kind": "flag"
+              }
+            },
+            {
+              "key": "ttl",
+              "span": {
+                "end": 305,
+                "start": 298
+              },
+              "value": {
+                "kind": "num",
+                "value": "60"
+              }
+            }
+          ],
+          "pk": false,
+          "span": {
+            "end": 306,
+            "start": 273
+          },
+          "unique": false
+        }
+      ],
+      "kind": "collection",
+      "name": "c",
+      "name_span": {
+        "end": 206,
+        "start": 205
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 316,
+        "start": 194
+      }
+    }
+  ]
+}

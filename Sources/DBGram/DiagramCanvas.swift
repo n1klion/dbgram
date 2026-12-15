@@ -1,10 +1,11 @@
 import AppKit
-import DBMLKit
+import DBGramCore
+import SchmKit
 
 /// One cached bitmap per table. It is redrawn only when its content, theme or resolution changes,
 /// never while panning, zooming or dragging.
 final class TableLayer: CALayer {
-    var table: Table!
+    var card: TableCard!
     var header: NSColor = Palette.neutral
     var theme: Theme = .light
 
@@ -19,12 +20,12 @@ final class TableLayer: CALayer {
     required init?(coder: NSCoder) { fatalError() }
 
     override func draw(in ctx: CGContext) {
-        guard let table else { return }
+        guard let card else { return }
         if !contentsAreFlipped() {
             ctx.translateBy(x: 0, y: bounds.height)
             ctx.scaleBy(x: 1, y: -1)
         }
-        TableRenderer.draw(table, size: bounds.size, header: header, theme: theme, in: ctx)
+        TableRenderer.draw(card, size: bounds.size, header: header, theme: theme, in: ctx)
     }
 }
 
@@ -33,6 +34,8 @@ final class DiagramCanvas: NSView {
     /// The primary table (inspector, sidebar) and every selected table.
     var onSelect: ((String?, Set<String>) -> Void)?
     var onSelectRef: ((Int?) -> Void)?
+    /// The user cleared the selection (click on empty canvas, Esc), also when nothing was selected on the canvas.
+    var onClear: (() -> Void)?
     /// Tables were dragged or nudged: positions before and after, for the tables that moved.
     var onTablesMoved: ((_ old: [String: CGPoint], _ new: [String: CGPoint], _ isNudge: Bool) -> Void)?
     var onViewportChanged: ((CGFloat, CGPoint) -> Void)?
@@ -51,6 +54,8 @@ final class DiagramCanvas: NSView {
     private var tableLayers: [String: TableLayer] = [:]
     private var edgeLayers: [CAShapeLayer] = []
     private var edgeBaseColors: [CGColor] = []
+    /// The arrowheads of lineage lines, by edge index. A child of the edge layer, so opacity follows it.
+    private var edgeArrows: [Int: CAShapeLayer] = [:]
     /// World-space bounds of each edge path, for cheap hit-test rejection.
     private var edgeBoxes: [CGRect] = []
     private var edgesByTable: [String: [Int]] = [:]
@@ -155,7 +160,7 @@ final class DiagramCanvas: NSView {
     /// Installs a new scene. Table layers whose table didn't change are reused as-is.
     func load(_ newScene: DiagramScene) {
         stopSlide()
-        let oldTables = scene.map { Dictionary(uniqueKeysWithValues: $0.schema.tables.map { ($0.id, $0) }) } ?? [:]
+        let oldCards = scene.map { old in Dictionary(old.schema.tables.map { ($0.id, old.schema.card($0)) }, uniquingKeysWith: { a, _ in a }) } ?? [:]
         let oldStyle = scene?.style
         let oldRef = selectedRef.flatMap { i in scene.flatMap { i < $0.schema.refs.count ? $0.schema.refs[i] : nil } }
         scene = newScene
@@ -165,12 +170,13 @@ final class DiagramCanvas: NSView {
             for t in newScene.schema.tables {
                 let header = newScene.style.headerColors[t.id] ?? Palette.neutral
                 let layer: TableLayer
-                if let existing = tableLayers[t.id], oldTables[t.id] == t, oldStyle?.headerColors[t.id] == header {
+                let card = newScene.schema.card(t)
+                if let existing = tableLayers[t.id], oldCards[t.id] == card, oldStyle?.headerColors[t.id] == header {
                     layer = existing
                 } else {
                     tableLayers[t.id]?.removeFromSuperlayer()
                     layer = TableLayer()
-                    layer.table = t
+                    layer.card = card
                     layer.header = header
                     layer.theme = theme
                     layer.contentsScale = desiredContentsScale()
@@ -218,6 +224,7 @@ final class DiagramCanvas: NSView {
         edgeLayers.forEach { $0.removeFromSuperlayer() }
         edgeLayers = []
         edgeBoxes = []
+        edgeArrows = [:]
         edgesByTable = [:]
         guard let scene else { return }
         for (i, ref) in scene.schema.refs.enumerated() {
@@ -225,19 +232,43 @@ final class DiagramCanvas: NSView {
             l.fillColor = nil
             l.lineCap = .round
             l.lineJoin = .round
-            l.path = scene.edgePath(ref)
+            let dash = scene.edgeDash(ref)
+            l.lineDashPattern = dash.isEmpty ? nil : dash.map { NSNumber(value: Double($0)) }
             edgesLayer.addSublayer(l)
             edgeLayers.append(l)
-            edgeBoxes.append(l.path?.boundingBoxOfPath ?? .null)
-            edgesByTable[ref.from.tableID, default: []].append(i)
-            if ref.to.tableID != ref.from.tableID { edgesByTable[ref.to.tableID, default: []].append(i) }
+            edgeBoxes.append(.null)
+            setEdgeShape(i)
+            edgesByTable[ref.from.table, default: []].append(i)
+            if ref.to.table != ref.from.table { edgesByTable[ref.to.table, default: []].append(i) }
         }
         cacheEdgeColors()
         styleEdges()
     }
 
+    /// Paths edge `i` from the current table positions, with the arrowhead of a lineage line.
+    private func setEdgeShape(_ i: Int) {
+        guard let scene else { return }
+        let shape = scene.edgeShape(scene.schema.refs[i])
+        edgeLayers[i].path = shape?.path
+        edgeBoxes[i] = shape?.path.boundingBoxOfPath ?? .null
+        if let arrow = shape?.arrow {
+            let a = edgeArrows[i] ?? {
+                let layer = CAShapeLayer()
+                layer.strokeColor = nil
+                edgeLayers[i].addSublayer(layer)
+                edgeArrows[i] = layer
+                return layer
+            }()
+            a.path = arrow
+            a.fillColor = edgeLayers[i].strokeColor
+        } else if let a = edgeArrows.removeValue(forKey: i) {
+            a.removeFromSuperlayer()
+        }
+    }
+
     private func cacheEdgeColors() {
-        edgeBaseColors = (scene?.schema.refs ?? []).map { ($0.color.flatMap(NSColor.init(hex:)) ?? theme.edge).cgColor }
+        guard let scene else { edgeBaseColors = []; return }
+        edgeBaseColors = scene.schema.refs.map { scene.edgeColor($0, theme: theme).cgColor }
     }
 
     private func rebuildGroups() {
@@ -331,6 +362,7 @@ final class DiagramCanvas: NSView {
         let l = edgeLayers[i]
         let related = highlightedEdges.contains(i)
         l.strokeColor = related ? theme.accent.cgColor : edgeBaseColors[i]
+        edgeArrows[i]?.fillColor = l.strokeColor
         l.lineWidth = edgeWidth(i)
         l.opacity = highlightedFocus == nil || related ? 1 : 0.18
         l.zPosition = related ? 1 : 0
@@ -344,9 +376,8 @@ final class DiagramCanvas: NSView {
             guard let i = selectedRef, let scene, i < scene.schema.refs.count else { return }
             let ref = scene.schema.refs[i]
             for end in [ref.from, ref.to] {
-                guard let table = scene.schema.table(id: end.tableID), let layer = tableLayers[end.tableID] else { continue }
-                for name in end.columns {
-                    guard let row = table.columnIndex(named: name) else { continue }
+                guard let layer = tableLayers[end.table] else { continue }
+                for row in end.columnIndexes {
                     let h = CALayer()
                     h.frame = CGRect(x: 3, y: Metrics.headerHeight + CGFloat(row) * Metrics.rowHeight + 1,
                                      width: layer.bounds.width - 6, height: Metrics.rowHeight - 2)
@@ -387,13 +418,13 @@ final class DiagramCanvas: NSView {
             for id in ids {
                 for i in edgesByTable[id] ?? [] {
                     edges.insert(i)
-                    related.insert(scene.schema.refs[i].from.tableID)
-                    related.insert(scene.schema.refs[i].to.tableID)
+                    related.insert(scene.schema.refs[i].from.table)
+                    related.insert(scene.schema.refs[i].to.table)
                 }
             }
         case .ref(let i) where i < scene.schema.refs.count:
             edges.insert(i)
-            related = [scene.schema.refs[i].from.tableID, scene.schema.refs[i].to.tableID]
+            related = [scene.schema.refs[i].from.table, scene.schema.refs[i].to.table]
         default:
             break
         }
@@ -532,12 +563,13 @@ final class DiagramCanvas: NSView {
         }
         if reveal, let i {
             let ref = scene.schema.refs[i]
-            fit(scene.rect(ref.from.tableID).union(scene.rect(ref.to.tableID)), maxZoom: max(zoom, 1), animated: true)
+            fit(scene.rect(ref.from.table).union(scene.rect(ref.to.table)), maxZoom: max(zoom, 1), animated: true)
         }
     }
 
     func clearSelection() {
         select(nil)
+        onClear?()
     }
 
     private func toWorld(_ p: CGPoint) -> CGPoint {
@@ -610,7 +642,7 @@ final class DiagramCanvas: NSView {
         if let s = selection, scene.rect(s).contains(p) { return s }
         // Topmost first: later sublayers draw on top.
         for l in (tablesLayer.sublayers ?? []).reversed() {
-            if let t = l as? TableLayer, l.frame.contains(p) { return t.table.id }
+            if let t = l as? TableLayer, l.frame.contains(p) { return t.card.table.id }
         }
         return nil
     }
@@ -758,12 +790,9 @@ final class DiagramCanvas: NSView {
                 scene!.positions[id] = origin
                 tableLayers[id]?.position = origin
                 edges.formUnion(edgesByTable[id] ?? [])
-                if let g = scene!.style.groupOf[id] { groups.insert(g) }
+                groups.formUnion(scene!.style.groupsOf[id] ?? [])
             }
-            for i in edges {
-                edgeLayers[i].path = scene!.edgePath(scene!.schema.refs[i])
-                edgeBoxes[i] = edgeLayers[i].path?.boundingBoxOfPath ?? .null
-            }
+            for i in edges { setEdgeShape(i) }
             for g in groups { updateGroupFrames(only: g) }
         }
     }
@@ -864,23 +893,31 @@ final class DiagramCanvas: NSView {
         guard let row = TableRenderer.row(at: local.y, in: table) else { hideTooltip(); return }
         let text: NSAttributedString?
         if row == -1 {
-            text = table.note.map { Self.tooltipText(title: table.displayName, detail: nil, body: $0) }
+            let detail = table.kind == .embed ? "embedded document" : nil
+            text = table.note.map { Self.tooltipText(title: table.displayName, detail: detail, body: $0) }
         } else {
             let c = table.columns[row]
-            var details: [String] = [c.type]
-            if c.isPrimaryKey { details.append("PK") }
-            if c.isNotNull { details.append("not null") }
-            if c.isUnique { details.append("unique") }
-            if let d = c.defaultValue { details.append("default \(d)") }
-            text = c.note.map { Self.tooltipText(title: c.name, detail: details.joined(separator: " · "), body: $0) }
+            var details: [String] = [scene.schema.fieldType(c)]
+            if c.pk { details.append("PK") }
+            if c.ty.arrayDims > 0, c.embed == nil { details.append("array") }
+            if c.notNull { details.append("not null") }
+            if c.unique { details.append("unique") }
+            if let d = c.default { details.append("default \(d.text)") }
+            // The note, then the engine-specific options (`check`, `codec`, `ttl`…) and the values of an enum.
+            var lines = [c.note].compactMap { $0 }
+            lines += SchemaText.columnOptions(of: c).map(\.text)
+            if let e = scene.schema.enumType(of: c) { lines.append("enum \(e.name): " + e.values.map(\.name).joined(separator: " | ")) }
+            text = lines.isEmpty ? nil : Self.tooltipText(title: c.name, detail: details.joined(separator: " · "), body: lines.joined(separator: "\n"))
         }
         showTooltip(text, key: "\(id)#\(row)", at: p)
     }
 
     private func updateEdgeTooltip(at p: CGPoint, ref i: Int) {
         guard let scene, drag == nil, i < scene.schema.refs.count else { hideTooltip(); return }
-        let r = RelationText(scene.schema.refs[i])
-        showTooltip(Self.tooltipText(title: "\(r.from) → \(r.to)", detail: r.kind, body: "Click to inspect, double-click to show both tables"),
+        let r = RelationText(scene.schema.refs[i], model: scene.schema)
+        let hint = "Click to inspect, double-click to show both tables"
+        let body = r.ref.kind == .lineage ? r.sentence + "\n" + hint : hint
+        showTooltip(Self.tooltipText(title: "\(r.from) \(r.ref.kind == .lineage ? "⇢" : "→") \(r.to)", detail: r.kind, body: body),
                     key: "ref#\(i)", at: p)
     }
 

@@ -1,0 +1,268 @@
+{
+  "databases": [
+    {
+      "engine": "postgres",
+      "name": "main",
+      "name_span": {
+        "end": 13,
+        "start": 9
+      },
+      "note": null,
+      "options": [
+        {
+          "key": "weird",
+          "span": {
+            "end": 23,
+            "start": 15
+          },
+          "value": {
+            "kind": "num",
+            "value": "1"
+          }
+        }
+      ],
+      "span": {
+        "end": 170,
+        "start": 0
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "unknown-setting",
+      "col": 16,
+      "line": 2,
+      "message": "unknown setting `shade` for a postgres table",
+      "severity": "warning",
+      "span": {
+        "end": 52,
+        "start": 42
+      }
+    },
+    {
+      "code": "unknown-setting",
+      "col": 17,
+      "line": 3,
+      "message": "unknown column setting `sparkle` for postgres",
+      "severity": "warning",
+      "span": {
+        "end": 85,
+        "start": 72
+      }
+    },
+    {
+      "code": "unknown-setting",
+      "col": 11,
+      "line": 5,
+      "message": "unknown index setting `glitter` for postgres",
+      "severity": "warning",
+      "span": {
+        "end": 118,
+        "start": 111
+      }
+    },
+    {
+      "code": "unknown-setting",
+      "col": 11,
+      "line": 8,
+      "message": "unknown enum setting `foo`",
+      "severity": "warning",
+      "span": {
+        "end": 143,
+        "start": 140
+      }
+    },
+    {
+      "code": "unknown-setting",
+      "col": 8,
+      "line": 9,
+      "message": "unknown enum value setting `bar`",
+      "severity": "warning",
+      "span": {
+        "end": 160,
+        "start": 157
+      }
+    },
+    {
+      "code": "unknown-setting",
+      "col": 27,
+      "line": 12,
+      "message": "unknown relationship setting `spin`",
+      "severity": "warning",
+      "span": {
+        "end": 201,
+        "start": 197
+      }
+    }
+  ],
+  "diagrams": [],
+  "enums": [
+    {
+      "database": 0,
+      "id": "main.e",
+      "name": "e",
+      "note": null,
+      "span": {
+        "end": 168,
+        "start": 132
+      },
+      "values": [
+        {
+          "name": "a",
+          "note": null,
+          "span": {
+            "end": 164,
+            "start": 154
+          }
+        }
+      ]
+    }
+  ],
+  "groups": [],
+  "project": null,
+  "refs": [
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "many",
+        "columns": [
+          0
+        ],
+        "table": 0
+      },
+      "kind": "reference",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": false,
+      "span": {
+        "end": 208,
+        "start": 171
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [
+          0
+        ],
+        "table": 0
+      }
+    }
+  ],
+  "tables": [
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": true,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 62,
+            "start": 60
+          },
+          "not_null": false,
+          "note": null,
+          "options": [
+            {
+              "key": "sparkle",
+              "span": {
+                "end": 85,
+                "start": 72
+              },
+              "value": {
+                "kind": "bool",
+                "value": true
+              }
+            }
+          ],
+          "pk": true,
+          "span": {
+            "end": 86,
+            "start": 60
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 66,
+              "start": 63
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.users",
+      "indexes": [
+        {
+          "columns": [
+            {
+              "expr": "id",
+              "is_expression": false,
+              "order": null,
+              "span": {
+                "end": 109,
+                "start": 107
+              }
+            }
+          ],
+          "kind": null,
+          "name": null,
+          "note": null,
+          "options": [
+            {
+              "key": "glitter",
+              "span": {
+                "end": 118,
+                "start": 111
+              },
+              "value": {
+                "kind": "flag"
+              }
+            }
+          ],
+          "pk": false,
+          "span": {
+            "end": 119,
+            "start": 107
+          },
+          "unique": false
+        }
+      ],
+      "kind": "table",
+      "name": "users",
+      "name_span": {
+        "end": 40,
+        "start": 35
+      },
+      "note": null,
+      "options": [
+        {
+          "key": "shade",
+          "span": {
+            "end": 52,
+            "start": 42
+          },
+          "value": {
+            "kind": "name",
+            "value": "red"
+          }
+        }
+      ],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 129,
+        "start": 29
+      }
+    }
+  ]
+}

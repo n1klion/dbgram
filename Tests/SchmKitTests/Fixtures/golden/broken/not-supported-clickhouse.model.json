@@ -1,0 +1,197 @@
+{
+  "databases": [
+    {
+      "engine": "clickhouse",
+      "name": "ch",
+      "name_span": {
+        "end": 13,
+        "start": 11
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 81,
+        "start": 0
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "not-supported",
+      "col": 14,
+      "line": 2,
+      "message": "`collection` is not available in a clickhouse database",
+      "severity": "error",
+      "span": {
+        "end": 30,
+        "start": 29
+      }
+    },
+    {
+      "code": "not-supported",
+      "col": 3,
+      "line": 3,
+      "message": "`enum` is not available in a clickhouse database; use the `Enum8('a' = 1, ...)` type",
+      "severity": "error",
+      "span": {
+        "end": 59,
+        "start": 44
+      }
+    },
+    {
+      "code": "not-supported",
+      "col": 9,
+      "line": 4,
+      "message": "`embed` is not available in a clickhouse database",
+      "severity": "error",
+      "span": {
+        "end": 69,
+        "start": 68
+      }
+    }
+  ],
+  "diagrams": [],
+  "enums": [
+    {
+      "database": 0,
+      "id": "ch.e",
+      "name": "e",
+      "note": null,
+      "span": {
+        "end": 59,
+        "start": 44
+      },
+      "values": [
+        {
+          "name": "a",
+          "note": null,
+          "span": {
+            "end": 54,
+            "start": 53
+          }
+        },
+        {
+          "name": "b",
+          "note": null,
+          "span": {
+            "end": 57,
+            "start": 56
+          }
+        }
+      ]
+    }
+  ],
+  "groups": [],
+  "project": null,
+  "refs": [],
+  "tables": [
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 35,
+            "start": 33
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 39,
+            "start": 33
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 39,
+              "start": 36
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "ch.c",
+      "indexes": [],
+      "kind": "collection",
+      "name": "c",
+      "name_span": {
+        "end": 30,
+        "start": 29
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 41,
+        "start": 18
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "a",
+          "name_span": {
+            "end": 73,
+            "start": 72
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 77,
+            "start": 72
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 77,
+              "start": 74
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "ch.E",
+      "indexes": [],
+      "kind": "embed",
+      "name": "E",
+      "name_span": {
+        "end": 69,
+        "start": 68
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 79,
+        "start": 62
+      }
+    }
+  ]
+}

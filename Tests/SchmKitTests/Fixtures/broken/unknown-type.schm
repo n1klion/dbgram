@@ -1,0 +1,15 @@
+postgres main {
+  table users {
+    id bigintt
+    n frobnicate(3)
+    ok varchar(10)
+  }
+}
+clickhouse ch {
+  table t [engine: MergeTree, order_by: `id`] {
+    id Strin
+  }
+}
+mongodb m {
+  collection c { a Strng, b int[] }
+}

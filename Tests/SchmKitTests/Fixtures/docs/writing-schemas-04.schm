@@ -1,0 +1,28 @@
+postgres main {
+  table billing.invoices [partition_by: `RANGE (issued_at)`] {
+    id bigserial [pk]
+    customer_id bigint [not null, ref: > public.customers.id]
+    amount numeric(12, 2) [not null, check: `amount >= 0`]
+    lines jsonb [not null, default: `'[]'::jsonb`]
+    tags text[]
+    issued_at timestamptz [not null]
+    indexes {
+      customer_id
+      `lower(lines->>'sku')` [name: 'invoices_sku', type: btree]
+      issued_at [where: `amount > 0`]
+    }
+  }
+
+  table customers {
+    id bigserial [pk]
+    name text [not null]
+  }
+
+  view active_customers [from: customers] {
+    id bigint
+    name text
+    as: '''
+      SELECT id, name FROM customers WHERE NOT deleted
+    '''
+  }
+}

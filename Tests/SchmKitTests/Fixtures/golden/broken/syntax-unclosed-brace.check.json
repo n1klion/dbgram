@@ -1,0 +1,29 @@
+[
+  {
+    "diagnostics": [
+      {
+        "code": "syntax",
+        "col": 15,
+        "line": 1,
+        "message": "unclosed `{`",
+        "severity": "error",
+        "span": {
+          "end": 15,
+          "start": 14
+        }
+      },
+      {
+        "code": "syntax",
+        "col": 15,
+        "line": 2,
+        "message": "unclosed `{`",
+        "severity": "error",
+        "span": {
+          "end": 31,
+          "start": 30
+        }
+      }
+    ],
+    "file": "syntax-unclosed-brace.schm"
+  }
+]

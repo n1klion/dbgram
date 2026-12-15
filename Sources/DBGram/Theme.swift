@@ -1,5 +1,6 @@
 import AppKit
-import DBMLKit
+import DBGramCore
+import SchmKit
 
 struct Theme: Equatable {
     var isDark: Bool
@@ -10,9 +11,19 @@ struct Theme: Equatable {
     var secondaryText: NSColor
     var divider: NSColor
     var edge: NSColor
+    /// Relationships between databases.
+    var crossEdge: NSColor
+    /// Data flow of views: `from` -> view -> `to`.
+    var lineage: NSColor
+    /// Columns whose type is an enum.
+    var enumType: NSColor
     var accent: NSColor
     var pk: NSColor
     var fk: NSColor
+    /// Fields that hold an embedded document.
+    var embedded: NSColor
+    /// The required-field marker (MongoDB).
+    var required: NSColor
     var shadowOpacity: Float
 
     static let light = Theme(
@@ -24,9 +35,14 @@ struct Theme: Equatable {
         secondaryText: NSColor(hex: "#7A828E")!,
         divider: NSColor(hex: "#EEF0F3")!,
         edge: NSColor(hex: "#A3ABB7")!,
+        crossEdge: NSColor(hex: "#D9480F")!,
+        lineage: NSColor(hex: "#7C3AED")!,
+        enumType: NSColor(hex: "#C2255C")!,
         accent: NSColor(hex: "#2F6FEB")!,
         pk: NSColor(hex: "#D99A0B")!,
         fk: NSColor(hex: "#5B8DEF")!,
+        embedded: NSColor(hex: "#0E8F7E")!,
+        required: NSColor(hex: "#D9480F")!,
         shadowOpacity: 0.10)
 
     static let dark = Theme(
@@ -38,10 +54,46 @@ struct Theme: Equatable {
         secondaryText: NSColor(hex: "#8A92A0")!,
         divider: NSColor(hex: "#292D35")!,
         edge: NSColor(hex: "#58606E")!,
+        crossEdge: NSColor(hex: "#FF922B")!,
+        lineage: NSColor(hex: "#B197FC")!,
+        enumType: NSColor(hex: "#F783AC")!,
         accent: NSColor(hex: "#5B9BFF")!,
         pk: NSColor(hex: "#F2B84B")!,
         fk: NSColor(hex: "#7EA6F5")!,
+        embedded: NSColor(hex: "#3CC8B4")!,
+        required: NSColor(hex: "#FF8A5C")!,
         shadowOpacity: 0.45)
+
+    /// Dash pattern of relationships between databases.
+    static let crossDatabaseDash: [CGFloat] = [7, 5]
+
+    /// Dotted lines of data lineage (round caps make the dots).
+    static let lineageDash: [CGFloat] = [0.5, 6]
+
+    /// Dash pattern of embedding lines and embed borders.
+    static let embedDash: [CGFloat] = [5, 4]
+
+    /// The collection's color made readable as a line, border or label on this theme's background.
+    func embedAccent(_ header: NSColor) -> NSColor {
+        header.blended(withFraction: isDark ? 0.35 : 0.2, of: isDark ? .white : .black) ?? header
+    }
+
+    /// Fill of an embed: the body color with a light wash of the collection's color.
+    func embedFill(_ header: NSColor) -> NSColor {
+        tableBody.blended(withFraction: isDark ? 0.30 : 0.18, of: header) ?? header
+    }
+
+    /// Own color of the relationship, else the embed's accent for an embedding, else the cross-database color,
+    /// else the plain line color. `embedHeader` is the header color of the embedded document, for embedding lines.
+    func edgeColor(for ref: DiagramRef, embedHeader: NSColor?) -> NSColor {
+        if ref.kind == .embedding, ref.color == nil, let embedHeader { return embedAccent(embedHeader) }
+        return edgeColor(for: ref)
+    }
+
+    /// Own color of the relationship, else the cross-database color, else the plain line color.
+    func edgeColor(for ref: DiagramRef) -> NSColor {
+        ref.color.flatMap(NSColor.init(hex:)) ?? (ref.kind == .lineage ? lineage : ref.crossDatabase ? crossEdge : edge)
+    }
 
     static func current(_ appearance: NSAppearance) -> Theme {
         appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .dark : .light
@@ -62,6 +114,8 @@ enum Metrics {
     static let columnFont = NSFont.systemFont(ofSize: 12.5, weight: .regular)
     static let pkColumnFont = NSFont.systemFont(ofSize: 12.5, weight: .semibold)
     static let typeFont = NSFont.monospacedSystemFont(ofSize: 11.5, weight: .regular)
+    static let subtitleFont = NSFont.systemFont(ofSize: 10.5, weight: .regular)
+    static let badgeFont = NSFont.systemFont(ofSize: 10, weight: .bold)
     static let groupFont = NSFont.systemFont(ofSize: 15, weight: .bold)
 }
 
@@ -72,6 +126,15 @@ enum Palette {
     static let neutral = NSColor(hex: "#5E6B7D")!
 
     static func color(_ i: Int) -> NSColor { colors[i % colors.count] }
+
+    /// Header color of a table that has no `color` and is in no group: one hue per engine.
+    static func engine(_ engine: Engine) -> NSColor {
+        switch engine {
+        case .postgres: NSColor(hex: "#3E63DD")!
+        case .mongoDb: NSColor(hex: "#12805C")!
+        case .clickHouse: NSColor(hex: "#B86E00")!
+        }
+    }
 }
 
 extension NSColor {
@@ -94,32 +157,41 @@ extension NSColor {
     }
 }
 
-/// Resolved, render-ready view of a schema: colors per table and group, sizes measured once.
+/// Resolved, render-ready view of a diagram: colors per table and group.
 struct SceneStyle {
     var headerColors: [String: NSColor] = [:]
     var groupColors: [String: NSColor] = [:]
+    /// The first group a table is in (a table may be in several).
     var groupOf: [String: String] = [:]
+    var groupsOf: [String: [String]] = [:]
 
-    init(schema: Schema) {
-        for (i, g) in schema.groups.enumerated() {
-            let color = g.color.flatMap(NSColor.init(hex:))
-                ?? Self.dominantHeaderColor(g, schema)
-                ?? Palette.color(i)
-            groupColors[g.name] = color
-            for t in g.tableIDs { groupOf[t] = g.name }
+    init(model: DiagramModel) {
+        for (i, g) in model.groups.enumerated() {
+            groupColors[g.name] = g.color.flatMap(NSColor.init(hex:)) ?? Palette.color(i)
+            for t in g.tableIDs {
+                if groupOf[t] == nil { groupOf[t] = g.name }
+                groupsOf[t, default: []].append(g.name)
+            }
         }
-        for t in schema.tables {
-            headerColors[t.id] = t.headerColor.flatMap(NSColor.init(hex:))
+        for t in model.tables where t.kind != .embed {
+            headerColors[t.id] = t.color.flatMap(NSColor.init(hex:))
                 ?? groupOf[t.id].flatMap { groupColors[$0] }
-                ?? (schema.groups.isEmpty ? Palette.color(0) : Palette.neutral)
+                ?? Palette.engine(model.database(of: t)?.engine ?? .postgres)
+        }
+        // An embed has its own `color`, else the color of the collection it lives in (the first one that holds
+        // it, for a named embed used by several), else its group's, else a neutral grey.
+        for t in model.tables where t.kind == .embed {
+            headerColors[t.id] = t.color.flatMap(NSColor.init(hex:))
+                ?? model.ownerCollection(of: t.id).map { Self.color(ofCollection: $0, model: model, known: headerColors) }
+                ?? groupOf[t.id].flatMap { groupColors[$0] }
+                ?? Palette.neutral
         }
     }
 
-    private static func dominantHeaderColor(_ g: TableGroup, _ schema: Schema) -> NSColor? {
-        var counts: [String: Int] = [:]
-        for id in g.tableIDs {
-            if let c = schema.table(id: id)?.headerColor?.lowercased() { counts[c, default: 0] += 1 }
-        }
-        return counts.max { $0.value < $1.value }.flatMap { NSColor(hex: $0.key) }
+    /// Header color of a collection, also when the diagram doesn't show it.
+    private static func color(ofCollection id: String, model: DiagramModel, known: [String: NSColor]) -> NSColor {
+        if let c = known[id] { return c }
+        guard let t = model.file.table(id) else { return Palette.neutral }
+        return t.color.flatMap(NSColor.init(hex:)) ?? Palette.engine(model.database(of: t)?.engine ?? .postgres)
     }
 }

@@ -1,0 +1,18 @@
+[
+  {
+    "diagnostics": [
+      {
+        "code": "unresolved",
+        "col": 7,
+        "line": 9,
+        "message": "table `main.t` has no column `nope`",
+        "severity": "error",
+        "span": {
+          "end": 167,
+          "start": 163
+        }
+      }
+    ],
+    "file": "indexes.schm"
+  }
+]

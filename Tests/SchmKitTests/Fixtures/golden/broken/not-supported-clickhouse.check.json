@@ -1,0 +1,40 @@
+[
+  {
+    "diagnostics": [
+      {
+        "code": "not-supported",
+        "col": 14,
+        "line": 2,
+        "message": "`collection` is not available in a clickhouse database",
+        "severity": "error",
+        "span": {
+          "end": 30,
+          "start": 29
+        }
+      },
+      {
+        "code": "not-supported",
+        "col": 3,
+        "line": 3,
+        "message": "`enum` is not available in a clickhouse database; use the `Enum8('a' = 1, ...)` type",
+        "severity": "error",
+        "span": {
+          "end": 59,
+          "start": 44
+        }
+      },
+      {
+        "code": "not-supported",
+        "col": 9,
+        "line": 4,
+        "message": "`embed` is not available in a clickhouse database",
+        "severity": "error",
+        "span": {
+          "end": 69,
+          "start": 68
+        }
+      }
+    ],
+    "file": "not-supported-clickhouse.schm"
+  }
+]

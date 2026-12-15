@@ -1,0 +1,18 @@
+[
+  {
+    "diagnostics": [
+      {
+        "code": "unresolved",
+        "col": 21,
+        "line": 8,
+        "message": "no table `ghost`",
+        "severity": "error",
+        "span": {
+          "end": 128,
+          "start": 120
+        }
+      }
+    ],
+    "file": "crlf.schm"
+  }
+]

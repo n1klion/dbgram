@@ -1,0 +1,779 @@
+{
+  "databases": [
+    {
+      "engine": "clickhouse",
+      "name": "events",
+      "name_span": {
+        "end": 17,
+        "start": 11
+      },
+      "note": null,
+      "options": [
+        {
+          "key": "cluster",
+          "span": {
+            "end": 34,
+            "start": 19
+          },
+          "value": {
+            "kind": "str",
+            "value": "main"
+          }
+        }
+      ],
+      "span": {
+        "end": 924,
+        "start": 0
+      }
+    }
+  ],
+  "diagnostics": [],
+  "diagrams": [],
+  "enums": [],
+  "groups": [],
+  "project": null,
+  "refs": [
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "one",
+        "columns": [],
+        "table": 0
+      },
+      "kind": "lineage",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": false,
+      "span": {
+        "end": 634,
+        "start": 624
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [],
+        "table": 2
+      }
+    },
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "one",
+        "columns": [],
+        "table": 2
+      },
+      "kind": "lineage",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": false,
+      "span": {
+        "end": 645,
+        "start": 640
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [],
+        "table": 1
+      }
+    }
+  ],
+  "tables": [
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "ts",
+          "name_span": {
+            "end": 181,
+            "start": 179
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 213,
+            "start": 179
+          },
+          "ty": {
+            "args": [
+              {
+                "kind": "literal",
+                "value": "3"
+              },
+              {
+                "kind": "literal",
+                "value": "'UTC'"
+              }
+            ],
+            "array_dims": 0,
+            "name": "DateTime64",
+            "span": {
+              "end": 202,
+              "start": 182
+            },
+            "text": "DateTime64(3, 'UTC')"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "user_id",
+          "name_span": {
+            "end": 225,
+            "start": 218
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 232,
+            "start": 218
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "UInt64",
+            "span": {
+              "end": 232,
+              "start": 226
+            },
+            "text": "UInt64"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "url",
+          "name_span": {
+            "end": 240,
+            "start": 237
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 263,
+            "start": 237
+          },
+          "ty": {
+            "args": [
+              {
+                "kind": "type",
+                "value": {
+                  "args": [],
+                  "array_dims": 0,
+                  "name": "String",
+                  "span": {
+                    "end": 262,
+                    "start": 256
+                  },
+                  "text": "String"
+                }
+              }
+            ],
+            "array_dims": 0,
+            "name": "LowCardinality",
+            "span": {
+              "end": 263,
+              "start": 241
+            },
+            "text": "LowCardinality(String)"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "referrer",
+          "name_span": {
+            "end": 276,
+            "start": 268
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 293,
+            "start": 268
+          },
+          "ty": {
+            "args": [
+              {
+                "kind": "type",
+                "value": {
+                  "args": [],
+                  "array_dims": 0,
+                  "name": "String",
+                  "span": {
+                    "end": 292,
+                    "start": 286
+                  },
+                  "text": "String"
+                }
+              }
+            ],
+            "array_dims": 0,
+            "name": "Nullable",
+            "span": {
+              "end": 293,
+              "start": 277
+            },
+            "text": "Nullable(String)"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "props",
+          "name_span": {
+            "end": 303,
+            "start": 298
+          },
+          "not_null": false,
+          "note": null,
+          "options": [
+            {
+              "key": "codec",
+              "span": {
+                "end": 341,
+                "start": 325
+              },
+              "value": {
+                "kind": "expr",
+                "value": "ZSTD(3)"
+              }
+            }
+          ],
+          "pk": false,
+          "span": {
+            "end": 342,
+            "start": 298
+          },
+          "ty": {
+            "args": [
+              {
+                "kind": "type",
+                "value": {
+                  "args": [],
+                  "array_dims": 0,
+                  "name": "String",
+                  "span": {
+                    "end": 314,
+                    "start": 308
+                  },
+                  "text": "String"
+                }
+              },
+              {
+                "kind": "type",
+                "value": {
+                  "args": [],
+                  "array_dims": 0,
+                  "name": "String",
+                  "span": {
+                    "end": 322,
+                    "start": 316
+                  },
+                  "text": "String"
+                }
+              }
+            ],
+            "array_dims": 0,
+            "name": "Map",
+            "span": {
+              "end": 323,
+              "start": 304
+            },
+            "text": "Map(String, String)"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "kind",
+          "name_span": {
+            "end": 351,
+            "start": 347
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 382,
+            "start": 347
+          },
+          "ty": {
+            "args": [
+              {
+                "kind": "literal",
+                "value": "'view' = 1"
+              },
+              {
+                "kind": "literal",
+                "value": "'click' = 2"
+              }
+            ],
+            "array_dims": 0,
+            "name": "Enum8",
+            "span": {
+              "end": 382,
+              "start": 352
+            },
+            "text": "Enum8('view' = 1, 'click' = 2)"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "events.page_views",
+      "indexes": [
+        {
+          "columns": [
+            {
+              "expr": "url",
+              "is_expression": false,
+              "order": null,
+              "span": {
+                "end": 406,
+                "start": 403
+              }
+            }
+          ],
+          "kind": "bloom_filter",
+          "name": null,
+          "note": null,
+          "options": [
+            {
+              "key": "granularity",
+              "span": {
+                "end": 442,
+                "start": 428
+              },
+              "value": {
+                "kind": "num",
+                "value": "4"
+              }
+            }
+          ],
+          "pk": false,
+          "span": {
+            "end": 443,
+            "start": 403
+          },
+          "unique": false
+        }
+      ],
+      "kind": "table",
+      "name": "page_views",
+      "name_span": {
+        "end": 56,
+        "start": 46
+      },
+      "note": null,
+      "options": [
+        {
+          "key": "engine",
+          "span": {
+            "end": 85,
+            "start": 58
+          },
+          "value": {
+            "kind": "name",
+            "value": "ReplicatedMergeTree"
+          }
+        },
+        {
+          "key": "order_by",
+          "span": {
+            "end": 112,
+            "start": 87
+          },
+          "value": {
+            "kind": "expr",
+            "value": "(user_id, ts)"
+          }
+        },
+        {
+          "key": "partition_by",
+          "span": {
+            "end": 142,
+            "start": 114
+          },
+          "value": {
+            "kind": "expr",
+            "value": "toYYYYMM(ts)"
+          }
+        },
+        {
+          "key": "ttl",
+          "span": {
+            "end": 171,
+            "start": 144
+          },
+          "value": {
+            "kind": "expr",
+            "value": "ts + INTERVAL 90 DAY"
+          }
+        }
+      ],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 453,
+        "start": 40
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "day",
+          "name_span": {
+            "end": 529,
+            "start": 526
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 534,
+            "start": 526
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "Date",
+            "span": {
+              "end": 534,
+              "start": 530
+            },
+            "text": "Date"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "url",
+          "name_span": {
+            "end": 542,
+            "start": 539
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 565,
+            "start": 539
+          },
+          "ty": {
+            "args": [
+              {
+                "kind": "type",
+                "value": {
+                  "args": [],
+                  "array_dims": 0,
+                  "name": "String",
+                  "span": {
+                    "end": 564,
+                    "start": 558
+                  },
+                  "text": "String"
+                }
+              }
+            ],
+            "array_dims": 0,
+            "name": "LowCardinality",
+            "span": {
+              "end": 565,
+              "start": 543
+            },
+            "text": "LowCardinality(String)"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "views",
+          "name_span": {
+            "end": 575,
+            "start": 570
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 582,
+            "start": 570
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "UInt64",
+            "span": {
+              "end": 582,
+              "start": 576
+            },
+            "text": "UInt64"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "events.daily",
+      "indexes": [],
+      "kind": "table",
+      "name": "daily",
+      "name_span": {
+        "end": 468,
+        "start": 463
+      },
+      "note": null,
+      "options": [
+        {
+          "key": "engine",
+          "span": {
+            "end": 494,
+            "start": 470
+          },
+          "value": {
+            "kind": "name",
+            "value": "SummingMergeTree"
+          }
+        },
+        {
+          "key": "order_by",
+          "span": {
+            "end": 518,
+            "start": 496
+          },
+          "value": {
+            "kind": "expr",
+            "value": "(day, url)"
+          }
+        }
+      ],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 586,
+        "start": 457
+      }
+    },
+    {
+      "color": null,
+      "columns": [],
+      "database": 0,
+      "id": "events.daily_mv",
+      "indexes": [],
+      "kind": "materialized_view",
+      "name": "daily_mv",
+      "name_span": {
+        "end": 616,
+        "start": 608
+      },
+      "note": null,
+      "options": [
+        {
+          "key": "from",
+          "span": {
+            "end": 634,
+            "start": 618
+          },
+          "value": {
+            "kind": "name",
+            "value": "page_views"
+          }
+        },
+        {
+          "key": "to",
+          "span": {
+            "end": 645,
+            "start": 636
+          },
+          "value": {
+            "kind": "name",
+            "value": "daily"
+          }
+        }
+      ],
+      "owner": null,
+      "query": "SELECT toDate(ts) AS day, url, count() AS views\nFROM page_views GROUP BY day, url",
+      "schema": null,
+      "span": {
+        "end": 766,
+        "start": 590
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 889,
+            "start": 887
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 901,
+            "start": 887
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "UInt64",
+            "span": {
+              "end": 896,
+              "start": 890
+            },
+            "text": "UInt64"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "email",
+          "name_span": {
+            "end": 911,
+            "start": 906
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 918,
+            "start": 906
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "String",
+            "span": {
+              "end": 918,
+              "start": 912
+            },
+            "text": "String"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "events.users_dict",
+      "indexes": [],
+      "kind": "dictionary",
+      "name": "users_dict",
+      "name_span": {
+        "end": 791,
+        "start": 781
+      },
+      "note": null,
+      "options": [
+        {
+          "key": "source",
+          "span": {
+            "end": 848,
+            "start": 793
+          },
+          "value": {
+            "kind": "expr",
+            "value": "POSTGRESQL(host 'pg' db 'main' table 'users')"
+          }
+        },
+        {
+          "key": "layout",
+          "span": {
+            "end": 864,
+            "start": 850
+          },
+          "value": {
+            "kind": "name",
+            "value": "hashed"
+          }
+        },
+        {
+          "key": "lifetime",
+          "span": {
+            "end": 879,
+            "start": 866
+          },
+          "value": {
+            "kind": "num",
+            "value": "300"
+          }
+        }
+      ],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 922,
+        "start": 770
+      }
+    }
+  ]
+}

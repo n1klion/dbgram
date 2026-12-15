@@ -1,0 +1,13 @@
+postgres a {
+  table users { id int [pk] }
+  table orders { id int [pk] }
+}
+postgres b {
+  table users { id int [pk] }
+}
+mongodb c {
+  collection events {
+    uid int [ref: > users.id]
+  }
+}
+ref: orders.id > users.id

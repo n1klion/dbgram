@@ -1,0 +1,18 @@
+postgres main {
+  table users {
+    id bigserial [pk]
+  }
+
+  table sessions {
+    token text [pk]
+    user_id bigint [not null]
+    device_id bigint
+  }
+
+  table devices {
+    id bigserial [pk]
+  }
+
+  ref session_user: sessions.user_id > users.id [delete: cascade]
+  ref: sessions.device_id > devices.id [delete: set null, update: no action]
+}

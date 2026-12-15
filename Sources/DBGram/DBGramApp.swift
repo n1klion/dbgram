@@ -1,10 +1,16 @@
 import AppKit
-import DBMLKit
+import DBGramCore
 import SwiftUI
 
 struct DBGramApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @FocusedValue(\.windowActions) private var actions
+    @StateObject private var updater = Updater.shared
+
+    init() {
+        // GUI only: `dbgram <command>` exits in main.swift before DBGramApp is created.
+        Updater.shared.start()
+    }
 
     var body: some Scene {
         WindowGroup(for: URL.self) { $url in
@@ -15,9 +21,12 @@ struct DBGramApp: App {
         // File-open events are routed by AppDelegate/Opener; without this SwiftUI adds an extra empty window.
         .handlesExternalEvents(matching: [])
         .commands {
+            CommandGroup(after: .appInfo) {
+                if updater.isAvailable { CheckForUpdatesCommand(updater: updater) }
+            }
             CommandGroup(replacing: .newItem) {
                 Button("Open…") { actions?.open() }.keyboardShortcut("o")
-                Button("Paste DBML from Clipboard") { actions?.paste() }.keyboardShortcut("v", modifiers: [.command, .shift])
+                Button("Paste Schema from Clipboard") { actions?.paste() }.keyboardShortcut("v", modifiers: [.command, .shift])
                 Divider()
                 Button("Export PNG…") { actions?.export() }.keyboardShortcut("e", modifiers: [.command, .shift])
                 Button("Export Visible Area as PNG…") { actions?.exportVisible() }.keyboardShortcut("e", modifiers: [.command, .shift, .option])
@@ -37,8 +46,8 @@ struct DBGramApp: App {
                         Button(style.title) { actions?.arrange(style) }
                     }
                 }
-                Button("Next Group") { actions?.nextView() }.keyboardShortcut("]")
-                Button("Previous Group") { actions?.previousView() }.keyboardShortcut("[")
+                Button("Next Diagram") { actions?.nextView() }.keyboardShortcut("]")
+                Button("Previous Diagram") { actions?.previousView() }.keyboardShortcut("[")
                 Divider()
                 Button("Toggle Inspector") { actions?.toggleInspector() }.keyboardShortcut("i", modifiers: [.command, .option])
                 Divider()
@@ -50,6 +59,8 @@ struct DBGramApp: App {
         }
         .defaultSize(width: 1400, height: 900)
         .handlesExternalEvents(matching: [])
+
+        Settings { SettingsView(updater: updater) }
     }
 }
 
@@ -61,8 +72,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.activate(ignoringOtherApps: true)
-        // `DBGram schema.dbml` from a terminal.
-        for arg in CommandLine.arguments.dropFirst() where arg.lowercased().hasSuffix(".dbml") {
+        // `DBGram schema.schm` from a terminal.
+        for arg in CommandLine.arguments.dropFirst() where arg.lowercased().hasSuffix(".schm") {
             let url = URL(fileURLWithPath: arg)
             if FileManager.default.fileExists(atPath: url.path) { Opener.open(url) }
         }

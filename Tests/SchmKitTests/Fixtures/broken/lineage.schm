@@ -1,0 +1,12 @@
+clickhouse ch {
+  table src [engine: MergeTree, order_by: `id`] { id UInt64 }
+  table dst [engine: MergeTree, order_by: `id`] { id UInt64 }
+  materialized view mv [to: dst, from: src] { id UInt64 }
+  materialized view mv2 [to: nothere, from: (src, dst, ghost)] { id UInt64 }
+  view v [from: src] { id UInt64 }
+}
+postgres pg {
+  table t { id int }
+  view pv [from: t] { id int }
+  materialized view pm [from: t] { id int, as: '''SELECT 1''' }
+}

@@ -1,0 +1,15 @@
+postgres main {
+  enum status {
+    pending
+    paid [note: 'ok']
+  }
+  table t {
+    s status
+    t main.status
+    u missing_enum
+    note: '''
+      Long
+        indented
+    '''
+  }
+}

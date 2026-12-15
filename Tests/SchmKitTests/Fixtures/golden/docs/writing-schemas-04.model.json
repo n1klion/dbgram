@@ -1,0 +1,588 @@
+{
+  "databases": [
+    {
+      "engine": "postgres",
+      "name": "main",
+      "name_span": {
+        "end": 13,
+        "start": 9
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 696,
+        "start": 0
+      }
+    }
+  ],
+  "diagnostics": [],
+  "diagrams": [],
+  "enums": [],
+  "groups": [],
+  "project": null,
+  "refs": [
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "many",
+        "columns": [
+          1
+        ],
+        "table": 0
+      },
+      "kind": "reference",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": false,
+      "span": {
+        "end": 161,
+        "start": 135
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [
+          0
+        ],
+        "table": 1
+      }
+    },
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "one",
+        "columns": [],
+        "table": 1
+      },
+      "kind": "lineage",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": false,
+      "span": {
+        "end": 584,
+        "start": 575
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [],
+        "table": 2
+      }
+    }
+  ],
+  "tables": [
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 85,
+            "start": 83
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 100,
+            "start": 83
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "bigserial",
+            "span": {
+              "end": 95,
+              "start": 86
+            },
+            "text": "bigserial"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": true,
+          "increment": false,
+          "name": "customer_id",
+          "name_span": {
+            "end": 116,
+            "start": 105
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 162,
+            "start": 105
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "bigint",
+            "span": {
+              "end": 123,
+              "start": 117
+            },
+            "text": "bigint"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "amount",
+          "name_span": {
+            "end": 173,
+            "start": 167
+          },
+          "not_null": true,
+          "note": null,
+          "options": [
+            {
+              "key": "check",
+              "span": {
+                "end": 220,
+                "start": 200
+              },
+              "value": {
+                "kind": "expr",
+                "value": "amount >= 0"
+              }
+            }
+          ],
+          "pk": false,
+          "span": {
+            "end": 221,
+            "start": 167
+          },
+          "ty": {
+            "args": [
+              {
+                "kind": "literal",
+                "value": "12"
+              },
+              {
+                "kind": "literal",
+                "value": "2"
+              }
+            ],
+            "array_dims": 0,
+            "name": "numeric",
+            "span": {
+              "end": 188,
+              "start": 174
+            },
+            "text": "numeric(12, 2)"
+          },
+          "unique": false
+        },
+        {
+          "default": {
+            "kind": "expr",
+            "value": "'[]'::jsonb"
+          },
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "lines",
+          "name_span": {
+            "end": 231,
+            "start": 226
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 272,
+            "start": 226
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "jsonb",
+            "span": {
+              "end": 237,
+              "start": 232
+            },
+            "text": "jsonb"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "tags",
+          "name_span": {
+            "end": 281,
+            "start": 277
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 288,
+            "start": 277
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 1,
+            "name": "text",
+            "span": {
+              "end": 288,
+              "start": 282
+            },
+            "text": "text[]"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "issued_at",
+          "name_span": {
+            "end": 302,
+            "start": 293
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 325,
+            "start": 293
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "timestamptz",
+            "span": {
+              "end": 314,
+              "start": 303
+            },
+            "text": "timestamptz"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.billing.invoices",
+      "indexes": [
+        {
+          "columns": [
+            {
+              "expr": "customer_id",
+              "is_expression": false,
+              "order": null,
+              "span": {
+                "end": 357,
+                "start": 346
+              }
+            }
+          ],
+          "kind": null,
+          "name": null,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 357,
+            "start": 346
+          },
+          "unique": false
+        },
+        {
+          "columns": [
+            {
+              "expr": "lower(lines->>'sku')",
+              "is_expression": true,
+              "order": null,
+              "span": {
+                "end": 386,
+                "start": 364
+              }
+            }
+          ],
+          "kind": "btree",
+          "name": "invoices_sku",
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 422,
+            "start": 364
+          },
+          "unique": false
+        },
+        {
+          "columns": [
+            {
+              "expr": "issued_at",
+              "is_expression": false,
+              "order": null,
+              "span": {
+                "end": 438,
+                "start": 429
+              }
+            }
+          ],
+          "kind": null,
+          "name": null,
+          "note": null,
+          "options": [
+            {
+              "key": "where",
+              "span": {
+                "end": 459,
+                "start": 440
+              },
+              "value": {
+                "kind": "expr",
+                "value": "amount > 0"
+              }
+            }
+          ],
+          "pk": false,
+          "span": {
+            "end": 460,
+            "start": 429
+          },
+          "unique": false
+        }
+      ],
+      "kind": "table",
+      "name": "invoices",
+      "name_span": {
+        "end": 40,
+        "start": 24
+      },
+      "note": null,
+      "options": [
+        {
+          "key": "partition_by",
+          "span": {
+            "end": 75,
+            "start": 42
+          },
+          "value": {
+            "kind": "expr",
+            "value": "RANGE (issued_at)"
+          }
+        }
+      ],
+      "owner": null,
+      "query": null,
+      "schema": "billing",
+      "span": {
+        "end": 470,
+        "start": 18
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 498,
+            "start": 496
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 513,
+            "start": 496
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "bigserial",
+            "span": {
+              "end": 508,
+              "start": 499
+            },
+            "text": "bigserial"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "name",
+          "name_span": {
+            "end": 522,
+            "start": 518
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 538,
+            "start": 518
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "text",
+            "span": {
+              "end": 527,
+              "start": 523
+            },
+            "text": "text"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.customers",
+      "indexes": [],
+      "kind": "table",
+      "name": "customers",
+      "name_span": {
+        "end": 489,
+        "start": 480
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 542,
+        "start": 474
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 594,
+            "start": 592
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 601,
+            "start": 592
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "bigint",
+            "span": {
+              "end": 601,
+              "start": 595
+            },
+            "text": "bigint"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "name",
+          "name_span": {
+            "end": 610,
+            "start": 606
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 615,
+            "start": 606
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "text",
+            "span": {
+              "end": 615,
+              "start": 611
+            },
+            "text": "text"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.active_customers",
+      "indexes": [],
+      "kind": "view",
+      "name": "active_customers",
+      "name_span": {
+        "end": 567,
+        "start": 551
+      },
+      "note": null,
+      "options": [
+        {
+          "key": "from",
+          "span": {
+            "end": 584,
+            "start": 569
+          },
+          "value": {
+            "kind": "name",
+            "value": "customers"
+          }
+        }
+      ],
+      "owner": null,
+      "query": "SELECT id, name FROM customers WHERE NOT deleted",
+      "schema": null,
+      "span": {
+        "end": 694,
+        "start": 546
+      }
+    }
+  ]
+}

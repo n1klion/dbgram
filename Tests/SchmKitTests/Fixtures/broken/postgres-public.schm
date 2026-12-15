@@ -1,0 +1,9 @@
+postgres main {
+  table public.users { id int [pk] }
+  table billing.invoices {
+    id int [pk]
+    uid int [ref: > users.id]
+    uid2 int [ref: > public.users.id]
+  }
+  table users { id int }
+}
