@@ -5,7 +5,7 @@ import AppKit
 enum DebugHooks {
     /// DBGRAM_SCREENSHOT=out.png renders the whole window to a PNG a few seconds after opening, then quits.
     /// Optional: DBGRAM_APPEARANCE=light|dark, DBGRAM_SELECT_TABLE=db.name,
-    /// DBGRAM_SELECT_REF=table.column (a relationship by its source column), DBGRAM_VIEW=diagram or group name, DBGRAM_SIZE=WxH (window size, default 1440x860), DBGRAM_SHOW_ISSUES=1.
+    /// DBGRAM_SELECT_REF=table.column (a relationship by one of its columns) or from>to (two table ids, for lineage), DBGRAM_SELECT_ENUM=db.name, DBGRAM_VIEW=diagram or group name, DBGRAM_SIZE=WxH (window size, default 1440x860), DBGRAM_SHOW_ISSUES=1.
     static func screenshotIfRequested(_ model: DocumentModel) {
         let env = ProcessInfo.processInfo.environment
         guard let out = env["DBGRAM_SCREENSHOT"] else { return }
@@ -18,13 +18,17 @@ enum DebugHooks {
             if let g = env["DBGRAM_VIEW"] ?? env["DBGRAM_VIEW_GROUP"] { model.selectView(named: g) }
             if let t = env["DBGRAM_SELECT_TABLE"] { model.select(t, focus: false) }
             if let r = env["DBGRAM_SELECT_REF"] {
-                if let dot = r.lastIndex(of: ".") {
+                if let gt = r.firstIndex(of: ">") {
+                    let a = String(r[..<gt]), b = String(r[r.index(after: gt)...])
+                    if let i = model.schema.refs.firstIndex(where: { $0.from.table == a && $0.to.table == b }) { model.selectRef(i, reveal: false) }
+                } else if let dot = r.lastIndex(of: ".") {
                     let table = String(r[..<dot]), column = String(r[r.index(after: dot)...])
-                    if let i = model.schema.refs.firstIndex(where: { $0.from.table == table && $0.from.columns == [column] }) {
+                    if let i = model.schema.refs.firstIndex(where: { $0.from.table == table && $0.from.columns.contains(column) }) {
                         model.selectRef(i, reveal: false)
                     }
                 }
             }
+            if let e = env["DBGRAM_SELECT_ENUM"] { model.selectEnum(e) }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { model.canvas?.zoomToFit(animated: false) }
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
