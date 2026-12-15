@@ -84,7 +84,9 @@ enum CLI {
     """
 
     static var version: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
+        // Through a symlink (~/.local/bin/dbgram) Bundle.main isn't the app, so read the bundle the binary is in.
+        let bundle = appBundle().flatMap(Bundle.init(url:)) ?? .main
+        return bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
     }
 
     // MARK: open
