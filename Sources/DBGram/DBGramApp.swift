@@ -69,7 +69,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
-        for url in urls { Opener.open(url) }
+        for url in urls {
+            if url.isFileURL { Opener.open(url) }
+            // `dbgram open …` from the command line.
+            else if let request = OpenRequest(url: url) { Opener.open(request) }
+        }
     }
 }
 
@@ -99,6 +103,37 @@ enum Opener {
 
     static func unregisterEmpty(_ id: UUID) {
         emptyWindows.removeAll { $0.id == id }
+    }
+
+    /// Windows with a file, so opening the same file again (e.g. from the CLI) reuses its window.
+    private final class Weak { weak var model: DocumentModel?; init(_ m: DocumentModel) { model = m } }
+    private static var documents: [Weak] = []
+    /// What to show in files that are still opening, by path.
+    private static var pendingReveals: [String: OpenRequest] = [:]
+
+    private static func key(_ url: URL) -> String { url.standardizedFileURL.resolvingSymlinksInPath().path }
+
+    static func track(_ model: DocumentModel) {
+        documents.removeAll { $0.model == nil || $0.model === model }
+        documents.append(Weak(model))
+    }
+
+    static func takeReveal(for url: URL) -> OpenRequest? {
+        pendingReveals.removeValue(forKey: key(url))
+    }
+
+    static func open(_ request: OpenRequest) {
+        let path = key(request.file)
+        documents.removeAll { $0.model == nil }
+        if let model = documents.lazy.compactMap(\.model).first(where: { $0.url.map(key) == path && $0.canvas?.window?.isVisible == true }),
+           let window = model.canvas?.window {
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            window.makeKeyAndOrderFront(nil)
+            if request.focusesSomething { model.reveal(request) }
+            return
+        }
+        if request.focusesSomething { pendingReveals[path] = request }
+        open(request.file)
     }
 
     static func open(_ url: URL) {

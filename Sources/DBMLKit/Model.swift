@@ -143,3 +143,28 @@ public struct Diagnostic: Sendable, Equatable, CustomStringConvertible {
 
     public var description: String { "line \(line): \(message)" }
 }
+
+// MARK: lookup by name (CLI, `dbgram://` links)
+
+extension Schema {
+    /// A table by its id, display name, plain name or alias; exact match first, then case-insensitive.
+    public func findTable(_ name: String) -> Table? {
+        if let t = table(id: name) { return t }
+        let keys: (Table) -> [String] = { [$0.id, $0.displayName, $0.name] + ($0.alias.map { [$0] } ?? []) }
+        return tables.first { keys($0).contains(name) }
+            ?? tables.first { keys($0).contains { $0.lowercased() == name.lowercased() } }
+    }
+
+    /// The index in `refs` of a relationship given as `table.column` (either end; the referencing side wins).
+    public func findRef(_ spec: String) -> Int? {
+        guard let dot = spec.lastIndex(of: ".") else { return nil }
+        guard let table = findTable(String(spec[..<dot])) else { return nil }
+        let column = spec[spec.index(after: dot)...].lowercased()
+        let matches: (RefEndpoint) -> Bool = { $0.tableID == table.id && $0.columns.contains { $0.lowercased() == column } }
+        return refs.firstIndex { matches($0.from) } ?? refs.firstIndex { matches($0.to) }
+    }
+
+    public func findGroup(_ name: String) -> TableGroup? {
+        groups.first { $0.name == name } ?? groups.first { $0.name.lowercased() == name.lowercased() }
+    }
+}

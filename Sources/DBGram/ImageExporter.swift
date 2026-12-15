@@ -68,10 +68,10 @@ enum ImageExporter {
         guard CGImageDestinationFinalize(dest) else { throw CocoaError(.fileWriteUnknown) }
     }
 
-    /// `DBGram --render input.dbml output.png [--dark] [--scale N]`
+    /// `DBGram --render input.dbml output.png [--dark] [--scale N] [--style S] [--group NAME]` (also `dbgram render …`)
     static func runCommandLine(_ args: [String]) -> Int32 {
         guard let i = args.firstIndex(of: "--render"), args.count > i + 2 else {
-            FileHandle.standardError.write("usage: DBGram --render input.dbml output.png [--dark] [--scale N] [--style leftRight|pipeline|compact]\n".data(using: .utf8)!)
+            FileHandle.standardError.write("usage: dbgram render input.dbml output.png [--dark] [--scale N] [--style leftRight|pipeline|compact] [--group NAME]\n".data(using: .utf8)!)
             return 2
         }
         let input = URL(fileURLWithPath: args[i + 1]), output = URL(fileURLWithPath: args[i + 2])
@@ -84,7 +84,15 @@ enum ImageExporter {
         do {
             let t0 = Date()
             let source = try String(contentsOf: input, encoding: .utf8)
-            let schema = DBML.parse(source)
+            let file = DBML.parse(source)
+            var schema = file
+            if let name = args.firstIndex(of: "--group").flatMap({ args.count > $0 + 1 ? args[$0 + 1] : nil }) {
+                guard let g = file.findGroup(name), let subset = file.subset(group: g.name) else {
+                    FileHandle.standardError.write("error: no TableGroup '\(name)'; available: \(file.groups.map(\.name).joined(separator: ", "))\n".data(using: .utf8)!)
+                    return 1
+                }
+                schema = subset
+            }
             let t1 = Date()
             var scene = DiagramScene(schema: schema, positions: [:])
             scene.positions = SchemaLayout.compute(schema: schema, sizes: scene.sizes, style: style)

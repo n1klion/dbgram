@@ -71,6 +71,30 @@ Open one of the sample schemas in [`samples/`](samples):
 open -a DBGram samples/shop.dbml
 ```
 
+## Command line
+
+The app binary doubles as a `dbgram` command, so scripts and AI agents can open and check schemas.
+`scripts/build-app.sh --install` links it into `/usr/local/bin`; with a downloaded release, link it yourself:
+
+```sh
+ln -sf /Applications/DBGram.app/Contents/MacOS/DBGram /usr/local/bin/dbgram
+```
+
+```sh
+dbgram open schema.dbml                        # open in the app (reuses the window if it's already open)
+dbgram open schema.dbml --table orders         # ...and select and center a table
+dbgram open schema.dbml --group catalog        # show one TableGroup
+dbgram open schema.dbml --ref orders.customer_id   # select a relationship by one of its columns
+dbgram check schema.dbml [--json]              # parse only; `file:line: error: …`, exit 1 on errors
+dbgram render schema.dbml out.png [--dark] [--scale 2] [--style pipeline] [--group catalog]
+dbgram help
+```
+
+`open` checks the table, group and relationship names before it opens anything, and on a typo it prints
+the valid names and exits with status 1. The app live-reloads the file on save, so an agent can edit the
+`.dbml`, run `dbgram check`, and the open window updates by itself. `open` sends a
+`dbgram://open?path=…&table=…` link to the running app, and the same links work from `open "dbgram://…"`.
+
 ## Controls
 
 | Action | How |
@@ -109,10 +133,11 @@ swift test
 scripts/screenshots.sh            # regenerates the images in docs/images
 ```
 
-Render a diagram to PNG without opening a window:
+Render a diagram to PNG without opening a window (also available as `dbgram render`, see
+[Command line](#command-line)):
 
 ```sh
-DBGram --render schema.dbml out.png [--dark] [--scale 2]
+swift run DBGram render schema.dbml out.png [--dark] [--scale 2]
 ```
 
 ### Branches and releases
