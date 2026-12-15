@@ -2,7 +2,7 @@
 # Builds a release DBGram.app into ./build.
 # Usage: scripts/build-app.sh [--universal] [--install]
 #   --universal  Apple Silicon + Intel binary (used by CI)
-#   --install    copy to /Applications, register .dbml files, link the `dbgram` CLI into $CLI_DIR (/usr/local/bin)
+#   --install    copy to /Applications, register .schm files, link the `dbgram` CLI into $CLI_DIR (/usr/local/bin)
 #   VERSION=1.2.3 sets the app version (CI passes the git tag)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -68,20 +68,20 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>UTExportedTypeDeclarations</key>
   <array>
     <dict>
-      <key>UTTypeIdentifier</key><string>dev.n1klion.dbml</string>
-      <key>UTTypeDescription</key><string>DBML Schema</string>
+      <key>UTTypeIdentifier</key><string>dev.n1klion.schm</string>
+      <key>UTTypeDescription</key><string>Schematic Schema</string>
       <key>UTTypeConformsTo</key><array><string>public.plain-text</string></array>
       <key>UTTypeTagSpecification</key>
-      <dict><key>public.filename-extension</key><array><string>dbml</string></array></dict>
+      <dict><key>public.filename-extension</key><array><string>schm</string></array></dict>
     </dict>
   </array>
   <key>CFBundleDocumentTypes</key>
   <array>
     <dict>
-      <key>CFBundleTypeName</key><string>DBML Schema</string>
+      <key>CFBundleTypeName</key><string>Schematic Schema</string>
       <key>CFBundleTypeRole</key><string>Viewer</string>
       <key>LSHandlerRank</key><string>Owner</string>
-      <key>LSItemContentTypes</key><array><string>dev.n1klion.dbml</string></array>
+      <key>LSItemContentTypes</key><array><string>dev.n1klion.schm</string></array>
     </dict>
   </array>
 </dict>

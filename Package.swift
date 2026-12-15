@@ -12,12 +12,22 @@ let package = Package(
     targets: [
         .target(name: "DBMLKit"),
         .target(name: "SchmKit"),
+        // App logic without UI: the diagram model, auto layout, layout storage and diagnostics formatting.
+        .target(
+            name: "DBGramCore",
+            dependencies: ["SchmKit"],
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
         .executableTarget(
             name: "DBGram",
-            dependencies: ["DBMLKit"],
+            dependencies: ["DBGramCore", "SchmKit"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .testTarget(name: "DBMLKitTests", dependencies: ["DBMLKit"]),
+        .testTarget(
+            name: "DBGramCoreTests",
+            dependencies: ["DBGramCore", "SchmKit"]
+        ),
         .testTarget(
             name: "SchmKitTests",
             dependencies: ["SchmKit"],

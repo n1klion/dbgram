@@ -1,5 +1,6 @@
 import AppKit
-import DBMLKit
+import DBGramCore
+import SchmKit
 
 /// What to show once a file is open: a group view, a table, or a relationship.
 /// Travels from the command line to the running app as `dbgram://open?path=…&group=…&table=…&ref=…`.
@@ -58,28 +59,28 @@ enum CLI {
             default: print(usage); return 0
             }
         }
-        // `dbgram schema.dbml` from inside the installed app: hand the files to the running app
-        // instead of starting a second copy. (`swift run DBGram file.dbml` still launches directly.)
-        if appBundle() != nil, rest.allSatisfy({ $0.lowercased().hasSuffix(".dbml") }) {
+        // `dbgram schema.schm` from inside the installed app: hand the files to the running app
+        // instead of starting a second copy. (`swift run DBGram file.schm` still launches directly.)
+        if appBundle() != nil, rest.allSatisfy({ $0.lowercased().hasSuffix(".schm") }) {
             return open(rest)
         }
         return nil
     }
 
     static let usage = """
-    DBGram \(version): a native viewer for DBML schemas.
+    DBGram \(version): a native viewer for Schematic schemas (.schm).
 
     usage:
-      dbgram open <file.dbml>… [--table NAME] [--group NAME] [--ref TABLE.COLUMN]
+      dbgram open <file.schm>… [--table DB.NAME] [--group NAME] [--ref DB.TABLE.COLUMN]
           Open schemas in the DBGram app (reuses the window when the file is already open; the app
-          live-reloads on save). --group shows one TableGroup, --table selects and centers a table,
+          live-reloads on save). --group shows one group, --table selects and centers a table,
           --ref selects a relationship by one of its columns. Names are checked first: unknown names
           exit with status 1 and the window is not opened.
-      dbgram check <file.dbml>… [--json]
-          Parse without opening a window. Prints diagnostics as `file:line: severity: message`
+      dbgram check <file.schm>… [--json]
+          Parse without opening a window. Prints diagnostics as `file:line:col: severity[code]: message`
           and exits with status 1 when there are errors (warnings alone exit 0).
-      dbgram render <file.dbml> <out.png> [--dark] [--scale N] [--style leftRight|pipeline|compact] [--group NAME]
-          Render the diagram to a PNG without opening a window.
+      dbgram render <file.schm> <out.png> [--dark] [--scale N] [--style leftRight|pipeline|compact] [--diagram NAME] [--group NAME]
+          Render a diagram to a PNG without opening a window.
       dbgram help | --version
     """
 
@@ -121,30 +122,33 @@ enum CLI {
             var request = OpenRequest(file: url)
             if group != nil || table != nil || ref != nil {
                 guard let source = try? String(contentsOf: url, encoding: .utf8) else { return fail("\(path): can't read as UTF-8 text") }
-                let schema = DBML.parse(source)
+                let schema = DiagramModel(file: SchmKit.parse(source), source: source)!
                 // Resolve to canonical names so the app doesn't have to guess again.
                 if let group {
                     guard let g = schema.findGroup(group) else {
-                        return fail("\(path): no TableGroup '\(group)'" + choices(schema.groups.map(\.name)))
+                        return fail("\(path): no group '\(group)'" + choices(schema.file.groups.map(\.name)))
                     }
                     request.group = g.name
                 }
                 if let table {
                     guard let t = schema.findTable(table) else {
-                        return fail("\(path): no table '\(table)'" + choices(schema.tables.map(\.displayName)))
+                        return fail("\(path): no table '\(table)'" + choices(schema.tables.map(\.id)))
                     }
-                    if let g = request.group, schema.findGroup(g)?.tableIDs.contains(t.id) == false {
-                        return fail("\(path): table '\(t.displayName)' is not in TableGroup '\(g)'")
+                    if let g = request.group, let tg = schema.findGroup(g),
+                       !tg.tables.contains(where: { schema.file.tables[$0].id == t.id }) {
+                        return fail("\(path): table '\(t.id)' is not in group '\(g)'")
                     }
                     request.table = t.id
                 }
                 if let ref {
-                    guard let r = schema.findRef(ref) else { return fail("\(path): no relationship on '\(ref)' (use TABLE.COLUMN)") }
+                    guard let r = schema.findRef(ref) else { return fail("\(path): no relationship on '\(ref)' (use DB.TABLE.COLUMN)") }
                     let end = schema.refs[r].from
-                    request.ref = "\(end.tableID).\(end.columns.first ?? "")"
-                    if let g = request.group, let tg = schema.findGroup(g),
-                       !(tg.tableIDs.contains(schema.refs[r].from.tableID) && tg.tableIDs.contains(schema.refs[r].to.tableID)) {
-                        return fail("\(path): that relationship is not inside TableGroup '\(g)'")
+                    request.ref = "\(end.table).\(end.columns.first ?? "")"
+                    if let g = request.group, let tg = schema.findGroup(g) {
+                        let ids = Set(tg.tables.map { schema.file.tables[$0].id })
+                        if !(ids.contains(schema.refs[r].from.table) && ids.contains(schema.refs[r].to.table)) {
+                            return fail("\(path): that relationship is not inside group '\(g)'")
+                        }
                     }
                 }
             }
@@ -195,22 +199,23 @@ enum CLI {
                 if json { reports.append(["file": path, "error": "can't read file"]) } else { printErr("\(path): error: can't read file") }
                 continue
             }
-            let s = DBML.parse(source)
+            let s = SchmKit.parse(source)
             let errors = s.diagnostics.filter { $0.severity == .error }.count
             if errors > 0 { failed = true }
             if json {
                 reports.append([
                     "file": path,
                     "ok": errors == 0,
-                    "tables": s.tables.map(\.displayName),
+                    "tables": s.tables.map(\.id),
                     "refs": s.refs.count,
-                    "enums": s.enums.map(\.name),
-                    "groups": s.groups.map { ["name": $0.name, "tables": $0.tableIDs] },
-                    "diagnostics": s.diagnostics.map { ["severity": $0.severity == .error ? "error" : "warning", "line": $0.line, "message": $0.message] },
+                    "enums": s.enums.map(\.id),
+                    "groups": s.groups.map { ["name": $0.name, "tables": $0.tables.map { s.tables[$0].id }] },
+                    "diagrams": s.diagrams.map { ["name": $0.name, "tables": $0.tables.map { s.tables[$0].id }] },
+                    "diagnostics": s.diagnostics.map { ["severity": $0.severity.rawValue, "code": $0.code, "line": Int($0.line), "col": Int($0.col), "message": $0.message] },
                 ])
             } else {
-                for d in s.diagnostics.sorted(by: { $0.line < $1.line }) { print("\(path):\(d.line): \(d.severity == .error ? "error" : "warning"): \(d.message)") }
-                print("\(path): \(s.tables.count) tables, \(s.refs.count) refs, \(s.groups.count) groups, \(errors) errors, \(s.diagnostics.count - errors) warnings")
+                for d in s.diagnostics { print(DiagnosticFormat.cli(d, path: path)) }
+                print("\(path): \(s.tables.count) tables, \(s.refs.count) refs, \(s.groups.count) groups, \(s.diagrams.count) diagrams, \(errors) errors, \(s.diagnostics.count - errors) warnings")
             }
         }
         if json, let data = try? JSONSerialization.data(withJSONObject: files.count == 1 ? reports[0] : reports, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]) {

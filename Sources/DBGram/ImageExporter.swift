@@ -1,5 +1,6 @@
 import AppKit
-import DBMLKit
+import DBGramCore
+import SchmKit
 import UniformTypeIdentifiers
 
 /// Renders a diagram into a bitmap, using the same drawing code as the canvas.
@@ -37,8 +38,10 @@ enum ImageExporter {
         for ref in scene.schema.refs {
             guard let path = scene.edgePath(ref), path.boundingBoxOfPath.insetBy(dx: -edgeWidth, dy: -edgeWidth).intersects(bounds) else { continue }
             ctx.addPath(path)
-            ctx.setStrokeColor((ref.color.flatMap(NSColor.init(hex:)) ?? theme.edge).cgColor)
+            ctx.setStrokeColor(theme.edgeColor(for: ref).cgColor)
+            ctx.setLineDash(phase: 0, lengths: ref.crossDatabase ? Theme.crossDatabaseDash : [])
             ctx.strokePath()
+            ctx.setLineDash(phase: 0, lengths: [])
         }
 
         for t in scene.schema.tables {
@@ -54,7 +57,7 @@ enum ImageExporter {
 
             ctx.saveGState()
             ctx.translateBy(x: r.minX, y: r.minY)
-            TableRenderer.draw(t, size: r.size, header: scene.style.headerColors[t.id] ?? Palette.neutral, theme: theme, in: ctx)
+            TableRenderer.draw(scene.schema.card(t), size: r.size, header: scene.style.headerColors[t.id] ?? Palette.neutral, theme: theme, in: ctx)
             ctx.restoreGState()
         }
         return ctx.makeImage()
@@ -68,41 +71,50 @@ enum ImageExporter {
         guard CGImageDestinationFinalize(dest) else { throw CocoaError(.fileWriteUnknown) }
     }
 
-    /// `DBGram --render input.dbml output.png [--dark] [--scale N] [--style S] [--group NAME]` (also `dbgram render …`)
+    /// `DBGram --render input.schm output.png [--dark] [--scale N] [--style S] [--diagram NAME] [--group NAME]` (also `dbgram render …`)
     static func runCommandLine(_ args: [String]) -> Int32 {
         guard let i = args.firstIndex(of: "--render"), args.count > i + 2 else {
-            FileHandle.standardError.write("usage: dbgram render input.dbml output.png [--dark] [--scale N] [--style leftRight|pipeline|compact] [--group NAME]\n".data(using: .utf8)!)
+            FileHandle.standardError.write("usage: dbgram render input.schm output.png [--dark] [--scale N] [--style leftRight|pipeline|compact] [--diagram NAME] [--group NAME]\n".data(using: .utf8)!)
             return 2
         }
         let input = URL(fileURLWithPath: args[i + 1]), output = URL(fileURLWithPath: args[i + 2])
-        let scale = args.firstIndex(of: "--scale").flatMap { args.count > $0 + 1 ? Double(args[$0 + 1]) : nil } ?? 2
-        let styleArg = args.firstIndex(of: "--style").flatMap { args.count > $0 + 1 ? args[$0 + 1] : nil }
-        guard let style = styleArg.map({ LayoutStyle(rawValue: $0) }) ?? .leftRight else {
+        func option(_ name: String) -> String? {
+            args.firstIndex(of: name).flatMap { args.count > $0 + 1 ? args[$0 + 1] : nil }
+        }
+        let scale = option("--scale").flatMap(Double.init) ?? 2
+        guard let style = option("--style").map({ LayoutStyle(rawValue: $0) }) ?? .leftRight else {
             FileHandle.standardError.write("unknown style; use one of: \(LayoutStyle.allCases.map(\.rawValue).joined(separator: ", "))\n".data(using: .utf8)!)
             return 2
         }
         do {
             let t0 = Date()
             let source = try String(contentsOf: input, encoding: .utf8)
-            let file = DBML.parse(source)
-            var schema = file
-            if let name = args.firstIndex(of: "--group").flatMap({ args.count > $0 + 1 ? args[$0 + 1] : nil }) {
-                guard let g = file.findGroup(name), let subset = file.subset(group: g.name) else {
-                    FileHandle.standardError.write("error: no TableGroup '\(name)'; available: \(file.groups.map(\.name).joined(separator: ", "))\n".data(using: .utf8)!)
+            let file = SchmKit.parse(source)
+            var view = DiagramView.main
+            if let name = option("--diagram") {
+                guard let d = file.diagrams.first(where: { $0.name == name }) else {
+                    FileHandle.standardError.write("error: no diagram '\(name)'; available: \(file.diagrams.map(\.name).joined(separator: ", "))\n".data(using: .utf8)!)
                     return 1
                 }
-                schema = subset
+                view = .diagram(d.name)
+            } else if let name = option("--group") {
+                guard let g = DiagramModel(file: file)?.findGroup(name) else {
+                    FileHandle.standardError.write("error: no group '\(name)'; available: \(file.groups.map(\.name).joined(separator: ", "))\n".data(using: .utf8)!)
+                    return 1
+                }
+                view = .group(g.name)
             }
+            guard let model = DiagramModel(file: file, view: view, source: source) else { return 1 }
             let t1 = Date()
-            var scene = DiagramScene(schema: schema, positions: [:])
-            scene.positions = SchemaLayout.compute(schema: schema, sizes: scene.sizes, style: style)
+            var scene = DiagramScene(schema: model, positions: [:])
+            scene.positions = SchemaLayout.compute(graph: model.layoutGraph, sizes: scene.sizes, style: style)
             let t2 = Date()
             guard let image = render(scene, theme: args.contains("--dark") ? .dark : .light, scale: CGFloat(scale)) else { return 1 }
             try writePNG(image, to: output)
             let t3 = Date()
-            for d in schema.diagnostics { print("warning: \(d)") }
+            for d in file.diagnostics { print(DiagnosticFormat.cli(d, path: input.path)) }
             print(String(format: "%d tables, %d refs | parse %.1fms, measure+layout %.1fms, render %.1fms",
-                         schema.tables.count, schema.refs.count,
+                         model.tables.count, model.refs.count,
                          t1.timeIntervalSince(t0) * 1000, t2.timeIntervalSince(t1) * 1000, t3.timeIntervalSince(t2) * 1000))
             return 0
         } catch {

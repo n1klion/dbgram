@@ -1,18 +1,18 @@
 import AppKit
-import CryptoKit
-import DBMLKit
+import DBGramCore
 import Observation
+import SchmKit
 
-/// State of one window: the open file, its parsed schema, the group on screen, table positions and selection.
+/// State of one window: the open file, its parsed schema, the view on screen, table positions and selection.
 @Observable
 final class DocumentModel {
     var url: URL?
     /// Everything in the file.
-    private(set) var file = Schema()
-    /// What's on screen: the whole file, or one `TableGroup` with the refs between its tables.
-    private(set) var schema = Schema()
-    /// The `TableGroup` on screen, or nil for all tables. Every view shares one layout.
-    private(set) var viewGroup: String?
+    private(set) var file = SchmKit.Schema()
+    /// What's on screen: the tables of the current view with the refs and groups between them.
+    private(set) var schema = DiagramModel(file: SchmKit.Schema())!
+    /// The diagram (or group) on screen; `.main` shows every table. Each diagram has its own layout.
+    private(set) var view: DiagramView = .main
     /// The primary selected table (inspector, sidebar scrolling); always in `selectedTables` when set.
     var selection: String?
     var selectedTables: Set<String> = []
@@ -28,6 +28,8 @@ final class DocumentModel {
     private(set) var style: SceneStyle?
     /// Not observed: table positions change on every drag and must not re-render SwiftUI views.
     @ObservationIgnored private(set) var scene: DiagramScene?
+    /// The whole file as one diagram, also when a smaller view is on screen.
+    @ObservationIgnored private var fileModel: DiagramModel?
     /// Measured sizes of every table in the file, also those hidden by the current view.
     @ObservationIgnored private var fileSizes: [String: CGSize] = [:]
     @ObservationIgnored private var fileStyle: SceneStyle?
@@ -38,9 +40,9 @@ final class DocumentModel {
     @ObservationIgnored private var pendingViewport: LayoutStore.Viewport?
     /// Source of the schema on screen, to skip reloads when the file content didn't change.
     @ObservationIgnored private var lastSource: String?
-    /// Every table position seen this session, including tables that are currently missing,
-    /// so a table that disappears mid-edit comes back where it was.
-    @ObservationIgnored private var rememberedPositions: [String: CGPoint] = [:]
+    /// Every table position seen this session by layout key (`DiagramView.layoutKey`), including tables
+    /// that are currently missing, so a table that disappears mid-edit comes back where it was.
+    @ObservationIgnored private var rememberedPositions: [String: [String: CGPoint]] = [:]
     @ObservationIgnored private var emptyRecheck: DispatchWorkItem?
     /// Counts undo registrations, so a nudge only merges into the step registered just before it.
     @ObservationIgnored private var undoSerial = 0
@@ -56,6 +58,32 @@ final class DocumentModel {
 
     var hasContent: Bool { url != nil || isPasted }
 
+    /// Where diagnostics point: the file path, or a name for pasted text.
+    var diagnosticsPath: String { url?.path ?? "pasted" }
+
+    /// Every view the picker offers: the main diagram, the diagrams, then the groups.
+    var views: [DiagramView] { DiagramView.all(in: file) }
+
+    var diagramViews: [DiagramView] { views.filter { if case .group = $0 { false } else { true } } }
+    var groupViews: [DiagramView] { views.filter { if case .group = $0 { true } else { false } } }
+
+    func title(of view: DiagramView) -> String {
+        switch view {
+        case .main: "All Tables"
+        case .diagram(let n): n
+        case .group(let n): "Group: \(n)"
+        }
+    }
+
+    /// Tables in a view, for the picker.
+    func tableCount(of view: DiagramView) -> Int {
+        switch view {
+        case .main: file.tables.count
+        case .diagram(let n): file.diagrams.first { $0.name == n }?.tables.count ?? 0
+        case .group(let n): file.groups.first { $0.name == n }?.tables.count ?? 0
+        }
+    }
+
     // MARK: loading
 
     func open(_ url: URL) {
@@ -63,10 +91,10 @@ final class DocumentModel {
         self.url = url
         isPasted = false
         store = LayoutStore(for: url)
-        pendingViewport = store?.load().viewport
-        rememberedPositions = store?.load().positions ?? [:]
-        layoutStyle = store?.load().style ?? Self.defaultLayoutStyle
-        viewGroup = store?.load().view
+        rememberedPositions = [:]
+        layoutStyle = store?.style ?? Self.defaultLayoutStyle
+        view = store?.lastView ?? .main
+        pendingViewport = store?.viewport(for: view.storageKey)
         lastSource = nil
         RecentFiles.add(url)
         pendingReveal = MainActor.assumeIsolated {
@@ -85,9 +113,9 @@ final class DocumentModel {
         isPasted = true
         rememberedPositions = [:]
         layoutStyle = Self.defaultLayoutStyle
-        viewGroup = nil
+        view = .main
         lastSource = source
-        apply(DBML.parse(source), saved: [:], initial: true)
+        apply(SchmKit.parse(source), source: source, initial: true)
     }
 
     static func debugLog(_ s: String) {
@@ -120,57 +148,78 @@ final class DocumentModel {
             return
         }
         lastSource = source
-        apply(DBML.parse(source), saved: rememberedPositions, initial: initial)
-        Self.debugLog(String(format: "reload %@ tables=%d: %.1fms", url.lastPathComponent, file.tables.count, (CACurrentMediaTime() - t0) * 1000))
+        let t1 = CACurrentMediaTime()
+        let parsed = SchmKit.parse(source)
+        let t2 = CACurrentMediaTime()
+        apply(parsed, source: source, initial: initial)
+        Self.debugLog(String(format: "reload %@ tables=%d: read %.1fms, parse %.1fms, model+layout+scene %.1fms, total %.1fms", url.lastPathComponent,
+                             file.tables.count, (t1 - t0) * 1000, (t2 - t1) * 1000, (CACurrentMediaTime() - t2) * 1000, (CACurrentMediaTime() - t0) * 1000))
     }
 
-    /// Lays out the whole file (so new tables never land on tables hidden by the view), then shows the view.
-    private func apply(_ parsed: Schema, saved: [String: CGPoint], initial: Bool) {
-        let full = DiagramScene(schema: parsed, positions: [:])
-        let positions = saved.isEmpty
-            ? SchemaLayout.compute(schema: parsed, sizes: full.sizes, style: layoutStyle)
-            : SchemaLayout.placeNew(schema: parsed, sizes: full.sizes, existing: saved, style: layoutStyle)
+    /// Lays out the whole view's layout (so new tables never land on tables hidden by the view), then shows the view.
+    private func apply(_ parsed: SchmKit.Schema, source: String, initial: Bool) {
+        guard let model = DiagramModel(file: parsed, view: .main, source: source) else { return }
+        let full = DiagramScene(schema: model, positions: [:])
         file = parsed
+        fileModel = model
         fileSizes = full.sizes
         fileStyle = full.style
-        rememberedPositions.merge(positions) { _, new in new }
-        if let g = viewGroup, !parsed.groups.contains(where: { $0.name == g }) { viewGroup = nil }
+        if view != .main, DiagramModel(file: parsed, view: view) == nil { view = .main }
+        ensurePositions(for: view)
         rebuild(fit: initial)
     }
 
-    /// Builds the scene of the current view from the file and the shared positions.
+    /// The diagram whose tables share the layout of `view`: the main diagram for groups, the diagram itself otherwise.
+    private func layoutModel(for view: DiagramView) -> DiagramModel? {
+        view.layoutKey == "main" ? fileModel : DiagramModel(file: file, view: view)
+    }
+
+    /// Gives every table of the layout of `view` a position: saved ones stay, new tables go next to their neighbors.
+    private func ensurePositions(for view: DiagramView) {
+        guard let model = layoutModel(for: view) else { return }
+        let key = view.layoutKey
+        let saved = rememberedPositions[key] ?? store?.positions(for: key) ?? [:]
+        let graph = model.layoutGraph
+        let positions = saved.isEmpty
+            ? SchemaLayout.compute(graph: graph, sizes: fileSizes, style: layoutStyle)
+            : SchemaLayout.placeNew(graph: graph, sizes: fileSizes, existing: saved, style: layoutStyle)
+        rememberedPositions[key] = saved.merging(positions) { _, new in new }
+    }
+
+    /// Builds the scene of the current view from the file and the positions of its layout.
     private func rebuild(fit: Bool) {
-        guard let fileStyle else { return }
-        let visible = viewGroup.flatMap { file.subset(group: $0) } ?? file
-        let scene = DiagramScene(schema: visible, style: fileStyle, sizes: fileSizes, positions: rememberedPositions)
+        guard let fileStyle, let fileModel else { return }
+        let visible = view == .main ? fileModel : (DiagramModel(file: file, view: view, source: lastSource) ?? fileModel)
+        let scene = DiagramScene(schema: visible, style: fileStyle, sizes: fileSizes, positions: rememberedPositions[view.layoutKey] ?? [:])
         let oldRef = selectedRef.flatMap { $0 < schema.refs.count ? schema.refs[$0] : nil }
         schema = visible
         self.scene = scene
         style = scene.style
         selectedTables = selectedTables.filter { schema.table(id: $0) != nil }
         if let s = selection, schema.table(id: s) == nil { selection = nil }
-        selectedRef = oldRef.flatMap { old in schema.refs.firstIndex { $0.from == old.from && $0.to == old.to } }
+        selectedRef = oldRef.flatMap { old in schema.refs.firstIndex { $0.from == old.from && $0.to == old.to && $0.kind == old.kind } }
         revision += 1
         if let canvas { push(to: canvas, fit: fit) }
     }
 
-    /// Shows one `TableGroup` (nil: all tables) and zooms to fit it.
-    func selectView(_ group: String?) {
-        guard group != viewGroup, group.map({ file.subset(group: $0) != nil }) ?? true else { return }
-        viewGroup = group
-        store?.save(view: group)
+    /// Shows a diagram or group and zooms to fit it (or to where it was last left).
+    func selectView(_ new: DiagramView) {
+        guard new != view, DiagramModel(file: file, view: new) != nil else { return }
+        view = new
+        store?.save(view: new)
         selection = nil
         selectedTables = []
         selectedRef = nil
-        pendingViewport = nil
+        pendingViewport = store?.viewport(for: new.storageKey)
+        ensurePositions(for: new)
         rebuild(fit: true)
     }
 
-    /// ⌘] / ⌘[: the next or previous view, in the order All, then the groups as declared.
+    /// ⌘] / ⌘[: the next or previous view, in picker order.
     func selectView(offset: Int) {
-        let views: [String?] = [nil] + file.groups.map(\.name)
-        guard views.count > 1, let i = views.firstIndex(of: viewGroup) else { return }
-        selectView(views[(i + offset + views.count) % views.count])
+        let all = views
+        guard all.count > 1, let i = all.firstIndex(of: view) else { return }
+        selectView(all[(i + offset + all.count) % all.count])
     }
 
     /// Called by the canvas wrapper when it appears or the revision changes.
@@ -211,26 +260,26 @@ final class DocumentModel {
         }
     }
 
-    /// Positions of every table in the file, including those hidden by the current view.
-    private var filePositions: [String: CGPoint] {
-        rememberedPositions.filter { fileSizes[$0.key] != nil }
+    /// Positions of every table in the current layout, including those hidden by a group view.
+    private var layoutPositions: [String: CGPoint] {
+        rememberedPositions[view.layoutKey, default: [:]].filter { fileSizes[$0.key] != nil }
     }
 
-    /// Re-arranges every table of the file in `style` (default: this file's style) and remembers the choice.
-    /// In a group view the whole layout changes too, since all views share it.
+    /// Re-arranges every table of the current layout in `style` (default: this file's style) and remembers the choice.
+    /// In a group view the whole main layout changes too, since they share it.
     func arrange(_ style: LayoutStyle? = nil) {
-        guard let canvas else { return }
+        guard let canvas, let model = layoutModel(for: view) else { return }
         let style = style ?? layoutStyle
-        let old = filePositions
+        let old = layoutPositions
         let oldViewport = (canvas.zoom, canvas.offset)
         let oldStyle = layoutStyle
-        let new = SchemaLayout.compute(schema: file, sizes: fileSizes, style: style)
+        let new = SchemaLayout.compute(graph: model.layoutGraph, sizes: fileSizes, style: style)
         setStyle(style)
         setPositions(new, animated: true)
         // Fit to where the tables end up, not where the slide starts.
         if let arranged = self.scene { canvas.fit(arranged.contentBounds, maxZoom: 1.2, animated: true) }
         // Arranging again in the same style changes nothing: an undo step for it would look like ⌘Z doing nothing.
-        if new != old || style != oldStyle { registerArrangeUndo(restoring: old, viewport: oldViewport, style: oldStyle) }
+        if new != old || style != oldStyle { registerArrangeUndo(restoring: old, viewport: oldViewport, style: oldStyle, view: view) }
     }
 
     private static let defaultStyleKey = "DefaultLayoutStyle"
@@ -252,13 +301,13 @@ final class DocumentModel {
     /// Arrow-key presses less than a second apart, on the same tables, are one undo step.
     func tablesMoved(old: [String: CGPoint], new: [String: CGPoint], isNudge: Bool = false) {
         remember(new)
-        if isNudge, let last = lastNudge, last.serial == undoSerial, Set(last.new.keys) == Set(new.keys),
+        if isNudge, let last = lastNudge, last.serial == undoSerial, last.view == view, Set(last.new.keys) == Set(new.keys),
            CACurrentMediaTime() - last.time < 1 {
             last.new = new
             last.time = CACurrentMediaTime()
             return
         }
-        let step = MoveStep(old: old, new: new)
+        let step = MoveStep(old: old, new: new, view: view)
         registerMoveUndo(step)
         lastNudge = isNudge ? step : nil
     }
@@ -274,24 +323,28 @@ final class DocumentModel {
         guard var scene else { return }
         for (id, p) in positions where scene.positions[id] != nil { scene.positions[id] = p }
         self.scene = scene
-        rememberedPositions.merge(positions) { _, new in new }
-        store?.save(positions: rememberedPositions)
+        let key = view.layoutKey
+        rememberedPositions[key, default: [:]].merge(positions) { _, new in new }
+        store?.save(positions: rememberedPositions[key] ?? [:], for: key)
     }
 
     /// One undo step. A class so a merged nudge can update `new` after it was registered.
     private final class MoveStep {
         let old: [String: CGPoint]
         var new: [String: CGPoint]
+        /// The view whose layout this changes; undo switches back to it first.
+        let view: DiagramView
         var time = CACurrentMediaTime()
         var serial = 0
-        init(old: [String: CGPoint], new: [String: CGPoint]) { self.old = old; self.new = new }
+        init(old: [String: CGPoint], new: [String: CGPoint], view: DiagramView) { self.old = old; self.new = new; self.view = view }
     }
 
     private func registerMoveUndo(_ step: MoveStep) {
         guard let undoManager else { return }
         undoManager.registerUndo(withTarget: self) { model in
+            model.show(step.view)
             model.setPositions(step.old, animated: true)
-            model.registerMoveUndo(MoveStep(old: step.new, new: step.old))
+            model.registerMoveUndo(MoveStep(old: step.new, new: step.old, view: step.view))
         }
         undoManager.setActionName(step.old.count == 1 ? "Move Table" : "Move \(step.old.count) Tables")
         undoSerial += 1
@@ -299,35 +352,47 @@ final class DocumentModel {
     }
 
     /// Undoing an arrange also brings back the zoom, scroll position and style from before it.
-    private func registerArrangeUndo(restoring old: [String: CGPoint], viewport: (CGFloat, CGPoint), style: LayoutStyle) {
+    private func registerArrangeUndo(restoring old: [String: CGPoint], viewport: (CGFloat, CGPoint), style: LayoutStyle, view: DiagramView) {
         guard let undoManager, let canvas else { return }
-        let current = filePositions
+        let current = layoutPositions
         let currentViewport = (canvas.zoom, canvas.offset)
         let currentStyle = layoutStyle
         undoManager.registerUndo(withTarget: self) { model in
+            model.show(view)
             model.setStyle(style)
             model.setPositions(old, animated: true)
             model.canvas?.setViewport(zoom: viewport.0, offset: viewport.1, animated: true)
-            model.registerArrangeUndo(restoring: current, viewport: currentViewport, style: currentStyle)
+            model.registerArrangeUndo(restoring: current, viewport: currentViewport, style: currentStyle, view: view)
         }
         undoManager.setActionName("Auto-Arrange")
         undoSerial += 1
     }
 
+    /// Switches to the view an undo step belongs to, if it still exists.
+    private func show(_ target: DiagramView) {
+        if view != target { selectView(target) }
+    }
+
     func viewportChanged(zoom: CGFloat, offset: CGPoint) {
-        store?.save(viewport: .init(zoom: zoom, x: offset.x, y: offset.y))
+        store?.save(viewport: .init(zoom: zoom, x: offset.x, y: offset.y), for: view.storageKey)
     }
 
     /// Shows what a `dbgram open` request asks for. Unknown names are ignored (the CLI checks them first).
     func reveal(_ request: OpenRequest) {
-        if let g = request.group, let group = file.findGroup(g) { selectView(group.name) }
-        if let name = request.table, let table = file.findTable(name) {
-            if schema.table(id: table.id) == nil { selectView(nil) }
+        guard let fileModel else { return }
+        if let g = request.group, let group = fileModel.findGroup(g) { selectView(.group(group.name)) }
+        if let name = request.table, let table = fileModel.findTable(name) {
+            if schema.table(id: table.id) == nil { selectView(.main) }
             select(table.id, focus: true)
         } else if let spec = request.ref {
-            if schema.findRef(spec) == nil, file.findRef(spec) != nil { selectView(nil) }
+            if schema.findRef(spec) == nil, fileModel.findRef(spec) != nil { selectView(.main) }
             if let i = schema.findRef(spec) { selectRef(i, reveal: true) }
         }
+    }
+
+    /// Picks a view by diagram or group name (debug hooks).
+    func selectView(named name: String) {
+        if let v = fileModel?.findView(name) { selectView(v) }
     }
 
     func selectRef(_ i: Int?, reveal: Bool) {
@@ -367,69 +432,6 @@ final class DocumentModel {
                   let image = ImageExporter.render(scene, theme: theme, scale: scale, area: area, edgeWidth: edgeWidth) else { return }
             try? ImageExporter.writePNG(image, to: dest)
         }
-    }
-}
-
-/// Table positions and viewport, stored per file in Application Support so the
-/// .dbml file (often in a git repo) is never touched.
-final class LayoutStore {
-    struct Viewport: Codable { var zoom: CGFloat; var x: CGFloat; var y: CGFloat }
-    struct Data: Codable {
-        var positions: [String: [CGFloat]] = [:]
-        var viewport: Viewport?
-        /// A `LayoutStyle` raw value. A plain string so an unknown value never fails decoding
-        /// (which would lose the saved positions).
-        var style: String?
-        /// The `TableGroup` shown last, nil for all tables.
-        var view: String?
-    }
-
-    private let file: URL
-    private var data: Data
-    private var saveWork: DispatchWorkItem?
-
-    init?(for document: URL) {
-        guard let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
-        let dir = support.appendingPathComponent("DBGram/Layouts", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let hash = SHA256.hash(data: Foundation.Data(document.standardizedFileURL.path.utf8)).prefix(12).map { String(format: "%02x", $0) }.joined()
-        file = dir.appendingPathComponent("\(hash).json")
-        data = (try? JSONDecoder().decode(Data.self, from: Foundation.Data(contentsOf: file))) ?? Data()
-    }
-
-    func load() -> (positions: [String: CGPoint], viewport: Viewport?, style: LayoutStyle?, view: String?) {
-        (data.positions.compactMapValues { $0.count == 2 ? CGPoint(x: $0[0], y: $0[1]) : nil }, data.viewport,
-         data.style.flatMap(LayoutStyle.init(rawValue:)), data.view)
-    }
-
-    func save(view: String?) {
-        data.view = view
-        scheduleWrite()
-    }
-
-    func save(style: LayoutStyle) {
-        data.style = style.rawValue
-        scheduleWrite()
-    }
-
-    func save(positions: [String: CGPoint]) {
-        data.positions = positions.mapValues { [$0.x, $0.y] }
-        scheduleWrite()
-    }
-
-    func save(viewport: Viewport) {
-        data.viewport = viewport
-        scheduleWrite()
-    }
-
-    private func scheduleWrite() {
-        saveWork?.cancel()
-        let snapshot = data, file = file
-        let work = DispatchWorkItem {
-            if let encoded = try? JSONEncoder().encode(snapshot) { try? encoded.write(to: file, options: .atomic) }
-        }
-        saveWork = work
-        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 0.5, execute: work)
     }
 }
 

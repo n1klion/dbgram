@@ -1,5 +1,5 @@
 import AppKit
-import DBMLKit
+import DBGramCore
 import SwiftUI
 
 struct DBGramApp: App {
@@ -17,7 +17,7 @@ struct DBGramApp: App {
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("Open…") { actions?.open() }.keyboardShortcut("o")
-                Button("Paste DBML from Clipboard") { actions?.paste() }.keyboardShortcut("v", modifiers: [.command, .shift])
+                Button("Paste Schema from Clipboard") { actions?.paste() }.keyboardShortcut("v", modifiers: [.command, .shift])
                 Divider()
                 Button("Export PNG…") { actions?.export() }.keyboardShortcut("e", modifiers: [.command, .shift])
                 Button("Export Visible Area as PNG…") { actions?.exportVisible() }.keyboardShortcut("e", modifiers: [.command, .shift, .option])
@@ -37,8 +37,8 @@ struct DBGramApp: App {
                         Button(style.title) { actions?.arrange(style) }
                     }
                 }
-                Button("Next Group") { actions?.nextView() }.keyboardShortcut("]")
-                Button("Previous Group") { actions?.previousView() }.keyboardShortcut("[")
+                Button("Next Diagram") { actions?.nextView() }.keyboardShortcut("]")
+                Button("Previous Diagram") { actions?.previousView() }.keyboardShortcut("[")
                 Divider()
                 Button("Toggle Inspector") { actions?.toggleInspector() }.keyboardShortcut("i", modifiers: [.command, .option])
                 Divider()
@@ -61,8 +61,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.activate(ignoringOtherApps: true)
-        // `DBGram schema.dbml` from a terminal.
-        for arg in CommandLine.arguments.dropFirst() where arg.lowercased().hasSuffix(".dbml") {
+        // `DBGram schema.schm` from a terminal.
+        for arg in CommandLine.arguments.dropFirst() where arg.lowercased().hasSuffix(".schm") {
             let url = URL(fileURLWithPath: arg)
             if FileManager.default.fileExists(atPath: url.path) { Opener.open(url) }
         }
