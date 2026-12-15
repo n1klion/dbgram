@@ -5,7 +5,7 @@ import AppKit
 enum DebugHooks {
     /// DBGRAM_SCREENSHOT=out.png renders the whole window to a PNG a few seconds after opening, then quits.
     /// Optional: DBGRAM_APPEARANCE=light|dark, DBGRAM_SELECT_TABLE=db.name,
-    /// DBGRAM_SELECT_REF=table.column (a relationship by its source column), DBGRAM_VIEW=diagram or group name, DBGRAM_SHOW_ISSUES=1.
+    /// DBGRAM_SELECT_REF=table.column (a relationship by its source column), DBGRAM_VIEW=diagram or group name, DBGRAM_SIZE=WxH (window size, default 1440x860), DBGRAM_SHOW_ISSUES=1.
     static func screenshotIfRequested(_ model: DocumentModel) {
         let env = ProcessInfo.processInfo.environment
         guard let out = env["DBGRAM_SCREENSHOT"] else { return }
@@ -13,7 +13,8 @@ enum DebugHooks {
         if env["DBGRAM_APPEARANCE"] == "dark" { NSApp.appearance = NSAppearance(named: .darkAqua) }
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-            model.canvas?.window?.setContentSize(NSSize(width: 1440, height: 860))
+            let size = env["DBGRAM_SIZE"].map { $0.split(separator: "x").compactMap { Double($0) } }.flatMap { $0.count == 2 ? NSSize(width: $0[0], height: $0[1]) : nil }
+            model.canvas?.window?.setContentSize(size ?? NSSize(width: 1440, height: 860))
             if let g = env["DBGRAM_VIEW"] ?? env["DBGRAM_VIEW_GROUP"] { model.selectView(named: g) }
             if let t = env["DBGRAM_SELECT_TABLE"] { model.select(t, focus: false) }
             if let r = env["DBGRAM_SELECT_REF"] {

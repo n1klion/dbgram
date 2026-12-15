@@ -38,8 +38,8 @@ enum ImageExporter {
         for ref in scene.schema.refs {
             guard let path = scene.edgePath(ref), path.boundingBoxOfPath.insetBy(dx: -edgeWidth, dy: -edgeWidth).intersects(bounds) else { continue }
             ctx.addPath(path)
-            ctx.setStrokeColor(theme.edgeColor(for: ref).cgColor)
-            ctx.setLineDash(phase: 0, lengths: ref.crossDatabase ? Theme.crossDatabaseDash : [])
+            ctx.setStrokeColor(scene.edgeColor(ref, theme: theme).cgColor)
+            ctx.setLineDash(phase: 0, lengths: scene.edgeDash(ref))
             ctx.strokePath()
             ctx.setLineDash(phase: 0, lengths: [])
         }

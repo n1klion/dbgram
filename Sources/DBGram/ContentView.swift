@@ -279,7 +279,13 @@ private struct SidebarRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            RoundedRectangle(cornerRadius: 3).fill(Color(nsColor: color)).frame(width: 10, height: 10)
+            if table.kind == .embed {
+                RoundedRectangle(cornerRadius: 3).fill(Color(nsColor: color).opacity(0.25))
+                    .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color(nsColor: color), style: StrokeStyle(lineWidth: 1, dash: [2, 1.5])))
+                    .frame(width: 10, height: 10)
+            } else {
+                RoundedRectangle(cornerRadius: 3).fill(Color(nsColor: color)).frame(width: 10, height: 10)
+            }
             Text(table.displayName).lineLimit(1).truncationMode(.middle)
             Spacer(minLength: 4)
             Text("\(table.columns.count)").font(.caption).monospacedDigit()
@@ -519,7 +525,7 @@ private struct MultiTableInspector: View {
                     section("Relationships between them")
                     ForEach(refs, id: \.offset) { index, r in
                         Button { model.selectRef(index, reveal: true) } label: {
-                            Text("\(RelationText(r).from) \(RelationText(r).op) \(RelationText(r).to)")
+                            Text("\(RelationText(r, model: model.schema).from) \(RelationText(r).op) \(RelationText(r, model: model.schema).to)")
                                 .font(.system(.callout, design: .monospaced))
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .contentShape(Rectangle())
@@ -554,8 +560,8 @@ private struct TableInspector: View {
                 }
                 if let database {
                     HStack(spacing: 6) {
-                        EngineBadge(engine: database.engine)
-                        Text("\(database.name) · \(table.kind.keyword)").font(.callout).foregroundStyle(.secondary)
+                        if table.kind == .embed { Badge(text: "embedded") } else { EngineBadge(engine: database.engine) }
+                        Text("\(database.name) · \(kindText)").font(.callout).foregroundStyle(.secondary)
                     }
                 }
                 if let groups = model.style?.groupsOf[table.id] {
@@ -567,25 +573,75 @@ private struct TableInspector: View {
                         .background(RoundedRectangle(cornerRadius: 8).fill(.quaternary.opacity(0.5)))
                 }
 
-                section("Columns")
+                if !uses.isEmpty {
+                    section("Used in")
+                    ForEach(Array(uses.enumerated()), id: \.offset) { _, u in
+                        Button { model.select(u.parent, focus: true) } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: u.isArray ? "square.stack.3d.up.fill" : "curlybraces").font(.caption).foregroundStyle(.teal)
+                                Text("\(RelationText.name(u.parent, model: model.schema)).\(u.field)")
+                                    .font(.system(.callout, design: .monospaced)).foregroundStyle(Color.accentColor)
+                                Text(u.isArray ? "array of subdocuments" : "one embedded document").font(.caption).foregroundStyle(.secondary)
+                                Spacer()
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(model.schema.table(id: u.parent) == nil)
+                    }
+                } else if table.kind == .embed {
+                    Text("Not used by any field.").font(.callout).foregroundStyle(.secondary)
+                }
+
+                let isMongo = database?.engine == .mongoDb
+                if table.kind == .view, isMongo { viewSection }
+
+                section(isMongo ? "Fields" : "Columns")
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(table.columns.enumerated()), id: \.offset) { _, c in
-                        ColumnRow(column: c, enumValues: model.schema.enumType(of: c)?.values)
+                        ColumnRow(column: c, typeText: model.schema.fieldType(c), enumValues: model.schema.enumType(of: c)?.values,
+                                  isMongo: isMongo, embed: c.embed.flatMap { model.schema.file.tables.indices.contains($0) ? model.schema.file.tables[$0] : nil },
+                                  onSelect: { model.select($0, focus: true) }, canSelect: { model.schema.table(id: $0) != nil })
                         Divider().opacity(0.5)
                     }
+                }
+
+                let embedded = model.schema.embeds(in: table)
+                if !embedded.isEmpty {
+                    section("Embedded documents")
+                    ForEach(Array(embedded.enumerated()), id: \.offset) { _, e in
+                        Button { model.select(e.embed.id, focus: true) } label: {
+                            HStack(spacing: 6) {
+                                Text(table.columns[e.column].name).font(.system(.callout, design: .monospaced))
+                                Text(table.columns[e.column].ty.arrayDims > 0 ? "array of subdocuments" : "one embedded document")
+                                    .font(.caption).foregroundStyle(.secondary)
+                                Spacer()
+                                Text(e.embed.isInlineEmbed ? "\(e.embed.columns.count) fields" : e.embed.name)
+                                    .font(.system(.callout, design: .monospaced)).foregroundStyle(Color.accentColor)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(model.schema.table(id: e.embed.id) == nil)
+                    }
+                }
+
+                if isMongo, table.kind == .collection, !options.isEmpty {
+                    section("Collection options")
+                    ForEach(Array(options.enumerated()), id: \.offset) { _, o in settingRow(o) }
                 }
 
                 if !table.indexes.isEmpty {
                     section("Indexes")
                     ForEach(Array(table.indexes.enumerated()), id: \.offset) { _, idx in
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Text("(\(idx.columns.map(\.expr).joined(separator: ", ")))").font(.system(.callout, design: .monospaced))
-                            if idx.pk { Badge(text: "pk") }
-                            if idx.unique { Badge(text: "unique") }
-                            if let t = idx.kind { Badge(text: t) }
+                            Text(isMongo ? MongoText.indexTitle(idx) : "(\(idx.columns.map(\.expr).joined(separator: ", ")))")
+                                .font(.system(.callout, design: .monospaced))
+                            ForEach(isMongo ? MongoText.indexBadges(idx) : plainBadges(idx), id: \.self) { Badge(text: $0) }
                             Spacer()
                         }
                         if let n = idx.name { Text(n).font(.caption).foregroundStyle(.secondary) }
+                        if let n = idx.note { Text(n).font(.caption).foregroundStyle(.secondary) }
                     }
                 }
 
@@ -595,13 +651,18 @@ private struct TableInspector: View {
                         let other = r.from.table == table.id ? r.to : r.from
                         let mine = r.from.table == table.id ? r.from : r.to
                         Button { model.selectRef(index, reveal: true) } label: {
-                            HStack(spacing: 6) {
-                                Text(mine.columns.isEmpty ? "·" : mine.columns.joined(separator: ", ")).font(.system(.callout, design: .monospaced))
-                                Text(symbol(r, mine: mine, other: other)).foregroundStyle(.secondary)
-                                Text(RelationText.endpoint(other))
-                                    .font(.system(.callout, design: .monospaced))
-                                    .foregroundStyle(r.crossDatabase ? Color(nsColor: Theme.current(NSApp.effectiveAppearance).crossEdge) : Color.accentColor)
-                                Spacer()
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack(spacing: 6) {
+                                    Text(mine.columns.isEmpty ? "·" : mine.columns.joined(separator: ", ")).font(.system(.callout, design: .monospaced))
+                                    Text(symbol(r, mine: mine, other: other)).foregroundStyle(.secondary)
+                                    Text(RelationText.endpoint(other, model: model.schema))
+                                        .font(.system(.callout, design: .monospaced))
+                                        .foregroundStyle(r.crossDatabase ? Color(nsColor: Theme.current(NSApp.effectiveAppearance).crossEdge) : Color.accentColor)
+                                    Spacer()
+                                }
+                                if isMongo || r.kind == .embedding {
+                                    Text(plainRelation(r)).font(.caption).foregroundStyle(.secondary)
+                                }
                             }
                             .contentShape(Rectangle())
                         }
@@ -610,6 +671,56 @@ private struct TableInspector: View {
                 }
             }
             .padding(16)
+        }
+    }
+
+    private var uses: [EmbedUse] { table.kind == .embed ? model.schema.embedUses(of: table.id) : [] }
+    private var options: [SettingLine] { MongoText.options(of: table) }
+
+    private var kindText: String {
+        guard table.kind == .embed else { return table.kind.keyword }
+        return table.isInlineEmbed ? "inline embed" : "named embed"
+    }
+
+    private func plainBadges(_ idx: SchmKit.Index) -> [String] {
+        [idx.pk ? "pk" : nil, idx.unique ? "unique" : nil, idx.kind].compactMap { $0 }
+    }
+
+    /// The relationship in plain words from this table's side: "array of subdocuments", "optional reference to products".
+    private func plainRelation(_ r: DiagramRef) -> String {
+        let text = RelationText(r, model: model.schema)
+        let mineIsFrom = r.from.table == table.id
+        switch r.kind {
+        case .embedding:
+            return mineIsFrom ? text.kind.prefix(1).uppercased() + text.kind.dropFirst() + " stored inside \(table.displayName)"
+                : "Embedded in \(RelationText.name(r.from.table, model: model.schema)) as \(text.kind)"
+        case .reference:
+            return mineIsFrom ? text.kind.prefix(1).uppercased() + text.kind.dropFirst() + " to \(RelationText.name(r.to.table, model: model.schema))"
+                : "Referenced by \(RelationText.endpoint(r.from, model: model.schema))"
+        case .lineage:
+            return text.sentence
+        }
+    }
+
+    private func settingRow(_ o: SettingLine) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(o.name).font(.system(.callout, design: .monospaced)).foregroundStyle(.secondary)
+            if let v = o.value { Text(v).font(.system(.callout, design: .monospaced)).textSelection(.enabled).lineLimit(6) }
+            Spacer(minLength: 0)
+        }
+    }
+
+    @ViewBuilder private var viewSection: some View {
+        section("View")
+        ForEach(Array(options.enumerated()), id: \.offset) { _, o in
+            if o.name == "pipeline", let v = o.value {
+                Text("pipeline").font(.caption).foregroundStyle(.secondary)
+                Text(v).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                    .padding(8).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 6).fill(.quaternary.opacity(0.5)))
+            } else {
+                settingRow(o)
+            }
         }
     }
 
@@ -638,7 +749,7 @@ private struct RelationInspector: View {
     let ref: DiagramRef
 
     var body: some View {
-        let text = RelationText(ref)
+        let text = RelationText(ref, model: model.schema)
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 8) {
@@ -661,7 +772,7 @@ private struct RelationInspector: View {
                 EndpointCard(model: model, end: ref.from, showsCardinality: ref.kind == .reference)
                 HStack {
                     Spacer()
-                    Image(systemName: ref.from.cardinality == .many && ref.to.cardinality == .one ? "arrow.down" :
+                    Image(systemName: ref.kind == .embedding ? "arrow.down" : ref.from.cardinality == .many && ref.to.cardinality == .one ? "arrow.down" :
                             ref.from.cardinality == .one && ref.to.cardinality == .many ? "arrow.up" : "arrow.up.arrow.down")
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -698,7 +809,7 @@ private struct EndpointCard: View {
                     .fill(Color(nsColor: model.style?.headerColors[end.table] ?? Palette.neutral))
                     .frame(width: 10, height: 10)
                 Button { model.select(end.table, focus: true) } label: {
-                    Text(end.table).fontWeight(.semibold).foregroundStyle(Color.accentColor)
+                    Text(RelationText.name(end.table, model: model.schema)).fontWeight(.semibold).foregroundStyle(Color.accentColor)
                 }
                 .buttonStyle(.plain)
                 .help("Go to table")
@@ -732,21 +843,41 @@ private struct EndpointCard: View {
 
 private struct ColumnRow: View {
     let column: SchmColumn
+    let typeText: String
     let enumValues: [EnumValue]?
+    let isMongo: Bool
+    /// The embedded document this field holds.
+    let embed: SchmTable?
+    let onSelect: (String) -> Void
+    let canSelect: (String) -> Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 if column.pk { Image(systemName: "key.fill").font(.caption2).foregroundStyle(.orange) }
                 else if column.fk { Image(systemName: "link").font(.caption2).foregroundStyle(.blue) }
+                else if embed != nil { Image(systemName: column.ty.arrayDims > 0 ? "square.stack.3d.up.fill" : "curlybraces").font(.caption2).foregroundStyle(.teal) }
                 Text(column.name).fontWeight(column.pk ? .semibold : .regular).textSelection(.enabled)
+                if isMongo, column.notNull, !column.pk { Text("*").fontWeight(.bold).foregroundStyle(.orange).help("required") }
                 Spacer()
-                Text(column.ty.text).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
+                Text(typeText).font(.system(.caption, design: .monospaced)).foregroundStyle(embed != nil ? AnyShapeStyle(.teal) : AnyShapeStyle(.secondary))
             }
-            let flags = [column.notNull ? "not null" : nil, column.unique ? "unique" : nil, column.increment ? "increment" : nil,
-                         column.default.map { "default \($0.text)" }].compactMap { $0 }
+            let flags = [column.notNull && !column.pk ? (isMongo ? "required" : "not null") : nil,
+                         isMongo && column.ty.arrayDims > 0 ? "array" : nil, column.unique ? "unique" : nil,
+                         column.increment ? "increment" : nil, column.default.map { "default \($0.text)" }].compactMap { $0 }
             if !flags.isEmpty {
                 Text(flags.joined(separator: " · ")).font(.caption).foregroundStyle(.tertiary)
+            }
+            if let embed {
+                Button { onSelect(embed.id) } label: {
+                    Label(embed.isInlineEmbed
+                          ? "\(column.ty.arrayDims > 0 ? "Array of subdocuments" : "One embedded document") (\(embed.displayName))"
+                          : "\(column.ty.arrayDims > 0 ? "Array of \(embed.name) subdocuments" : "One \(embed.name) document")",
+                          systemImage: "arrow.turn.down.right")
+                        .font(.caption)
+                }
+                .buttonStyle(.plain).foregroundStyle(canSelect(embed.id) ? Color.accentColor : Color.secondary)
+                .disabled(!canSelect(embed.id))
             }
             if let enumValues {
                 Text(enumValues.map(\.name).joined(separator: " | ")).font(.caption.monospaced()).foregroundStyle(.secondary)
