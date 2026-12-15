@@ -5,6 +5,16 @@ import XCTest
 final class LowerTests: XCTestCase {
     // ---- helpers ------------------------------------------------------------------------------------------
 
+    /// Lowering only: no name resolution and no per-engine checks (those are in ResolveTests and CheckTests).
+    private func parse(_ src: String) -> Schema {
+        let l = lower(src)
+        var schema = l.schema
+        var diags = l.diags
+        finishDiagnostics(src, &diags)
+        schema.diagnostics = diags
+        return schema
+    }
+
     private func clean(_ src: String, file: StaticString = #filePath, line: UInt = #line) -> Schema {
         let s = parse(src)
         XCTAssertTrue(s.diagnostics.isEmpty, "unexpected diagnostics:\n\(render(s))", file: file, line: line)
@@ -957,14 +967,42 @@ final class LowerTests: XCTestCase {
         XCTAssertEqual(formatString("x '''y''' z\nw", 0), "'''\n  x \\'''y\\''' z\n  w\n'''")
     }
 
-    // ---- needs #10 ----------------------------------------------------------------------------------------
+    // ---- resolution and checks (#10) ------------------------------------------------------------------------
 
     func testResolvedRefsFromExamples() throws {
-        throw XCTSkip("needs #10: resolve.rs (refs, fk flags, embed/enum links, group members, lineage)")
+        let s = SchmKit.parse(
+            """
+            postgres db {
+              enum status { a, b }
+              table users { id int [pk] }
+              table orders { id int [pk]\n u int [ref: > users.id]\n st status }
+            }
+            mongodb m { embed E { x int }\n collection c { _id int [pk]\n e E } }
+            group g { db.* }
+            diagram d { m.c }
+            """)
+        XCTAssertTrue(s.diagnostics.isEmpty, render(s))
+        XCTAssertTrue(col(table(s, "db.orders"), "u").fk)
+        XCTAssertEqual(col(table(s, "db.orders"), "st").enumType, 0)
+        XCTAssertEqual(col(table(s, "m.c"), "e").embed, s.tableIndex("m.E"))
+        XCTAssertEqual(s.refs.map(\.kind), [.reference, .embedding])
+        XCTAssertEqual(s.groups[0].tables, [0, 1])
+        XCTAssertEqual(s.diagrams[0].tables.count, 2)
+        let lowered = lower("postgres db { table a { id int [pk] }\n table b { a int [ref: > a.id] } }")
+        XCTAssertEqual(lowered.refs.count, 1)
+        XCTAssertTrue(lowered.schema.refs.isEmpty)
     }
 
     func testCheckDiagnostics() throws {
-        throw XCTSkip("needs #10: check.rs (not-supported, duplicate names, unknown-type, unknown-setting on tables/columns, engine)")
+        let s = SchmKit.parse(
+            """
+            postgres db { collection c { a int }\n table t [foo: 1] { a strng [bar]\n a int } }
+            clickhouse ch { table e { a UInt8 } }
+            """)
+        XCTAssertEqual(
+            s.diagnostics.map { "\($0.severity.rawValue)[\($0.code)]" },
+            ["error[not-supported]", "warning[unknown-setting]", "warning[unknown-type]", "warning[unknown-setting]",
+             "error[duplicate]", "warning[engine]"])
     }
 }
 
