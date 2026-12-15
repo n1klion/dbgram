@@ -16,16 +16,35 @@ enum TableRenderer {
 
     /// Width of the `*` that marks a required field, with its gap.
     private static let requiredWidth: CGFloat = 9
+    /// Width of one column marker (`ttl`, computed, `check`), with its gap.
+    private static let markerWidth: CGFloat = 14
+
+    private static func symbol(_ marker: ColumnMarker) -> String {
+        switch marker {
+        case .ttl: "clock"
+        case .computed: "function"
+        case .check: "checkmark.circle"
+        }
+    }
+
+    /// The second line of a header: the ClickHouse engine, where a view reads from.
+    private static func attributedSubtitle(_ text: String, color: NSColor) -> NSAttributedString {
+        NSAttributedString(string: text, attributes: [.font: Metrics.subtitleFont, .foregroundColor: color.withAlphaComponent(0.72)])
+    }
+
+    /// Embeds and views have a light wash for a header instead of a solid one.
+    private static func isWashed(_ card: TableCard) -> Bool { card.isEmbed || card.isViewLike }
 
     static func size(of card: TableCard) -> CGSize {
         let table = card.table
-        let header = attributedHeader(card, color: .black).size().width + Metrics.padding * 2
-            + (table.note != nil ? 22 : 0) + badgeSpace(card)
+        let subtitle = card.subtitle.map { attributedSubtitle($0, color: .black).size().width + Metrics.padding * 2 + badgeSpace(card) } ?? 0
+        let header = max(subtitle, attributedHeader(card, color: .black).size().width + Metrics.padding * 2
+            + (table.note != nil ? 22 : 0) + badgeSpace(card))
         var rowWidth: CGFloat = 0
         for (i, c) in table.columns.enumerated() {
             let name = (c.name as NSString).size(withAttributes: [.font: c.pk ? Metrics.pkColumnFont : Metrics.columnFont]).width
             let type = (card.fieldType(i) as NSString).size(withAttributes: [.font: Metrics.typeFont]).width
-            rowWidth = max(rowWidth, Metrics.iconColumn + name + (c.note != nil ? 10 : 0) + (isRequired(c, card) ? requiredWidth : 0) + 28 + type)
+            rowWidth = max(rowWidth, Metrics.iconColumn + name + (c.note != nil ? 10 : 0) + CGFloat(card.markers(i).count) * markerWidth + (isRequired(c, card) ? requiredWidth : 0) + 28 + type)
         }
         let width = min(Metrics.maxWidth, max(Metrics.minWidth, header, rowWidth + Metrics.padding * 2)).rounded(.up)
         let height = Metrics.headerHeight + CGFloat(max(table.columns.count, 1)) * Metrics.rowHeight + 4
@@ -73,10 +92,10 @@ enum TableRenderer {
     /// The engine label in a small pill at the right end of the header.
     private static func drawBadge(_ card: TableCard, header: NSColor, theme: Theme, in size: CGSize) {
         // On an embed's light wash the pill is the collection's color; on a solid header it is a shade of it.
-        let text = card.isEmbed ? theme.embedAccent(header) : headerTextColor(header)
+        let text = isWashed(card) ? theme.embedAccent(header) : headerTextColor(header)
         let b = badgeSize(card)
         let rect = CGRect(x: size.width - Metrics.padding - b.width, y: (Metrics.headerHeight - b.height) / 2, width: b.width, height: b.height)
-        if card.isEmbed {
+        if isWashed(card) {
             header.withAlphaComponent(theme.isDark ? 0.28 : 0.16).setFill()
         } else {
             (text.luminance > 0.5 ? NSColor.white.withAlphaComponent(0.2) : NSColor.black.withAlphaComponent(0.16)).setFill()
@@ -103,10 +122,15 @@ enum TableRenderer {
 
         ctx.addPath(cardPath)
         ctx.clip()
-        if card.isEmbed {
-            // An embedded document: a light wash of its collection's color, no solid header.
+        if isWashed(card) {
+            // An embedded document or a view: a light wash of its color, no solid header.
             ctx.setFillColor(theme.embedFill(header).cgColor)
             ctx.fill(CGRect(x: 0, y: 0, width: size.width, height: Metrics.headerHeight))
+            if card.table.kind == .materializedView {
+                // A stored view: a solid rule under the header.
+                ctx.setFillColor(theme.embedAccent(header).cgColor)
+                ctx.fill(CGRect(x: 0, y: Metrics.headerHeight - 2.5, width: size.width, height: 2.5))
+            }
         } else {
             ctx.setFillColor(header.cgColor)
             ctx.fill(CGRect(x: 0, y: 0, width: size.width, height: Metrics.headerHeight))
@@ -137,7 +161,7 @@ enum TableRenderer {
                 drawSymbol("square.stack.3d.up", color: theme.secondaryText, center: icon, pointSize: 9)
             }
 
-            let type = NSAttributedString(string: card.fieldType(i), attributes: [.font: Metrics.typeFont, .foregroundColor: holdsEmbed ? theme.embedded : theme.secondaryText])
+            let type = NSAttributedString(string: card.fieldType(i), attributes: [.font: Metrics.typeFont, .foregroundColor: holdsEmbed ? theme.embedded : card.enumColumns.contains(i) ? theme.enumType : theme.secondaryText])
             let typeWidth = min(type.size().width, (size.width - Metrics.padding * 2 - Metrics.iconColumn) * 0.55)
             let typeRect = CGRect(x: size.width - Metrics.padding - typeWidth, y: mid - 7.5, width: typeWidth, height: 15)
             type.draw(with: typeRect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
@@ -147,7 +171,7 @@ enum TableRenderer {
             let name = NSAttributedString(string: c.name, attributes: nameAttrs)
             let nameX = Metrics.padding + Metrics.iconColumn
             let required = isRequired(c, card)
-            let maxName = typeRect.minX - nameX - 12 - (c.note != nil ? 10 : 0) - (required ? requiredWidth : 0)
+            let maxName = typeRect.minX - nameX - 12 - (c.note != nil ? 10 : 0) - CGFloat(card.markers(i).count) * markerWidth - (required ? requiredWidth : 0)
             let nameWidth = max(0, min(name.size().width, maxName))
             name.draw(with: CGRect(x: nameX, y: mid - 8, width: nameWidth, height: 16), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
 
@@ -160,6 +184,11 @@ enum TableRenderer {
             if c.note != nil {
                 ctx.setFillColor(theme.accent.withAlphaComponent(0.7).cgColor)
                 ctx.fillEllipse(in: CGRect(x: after + 5, y: mid - 2, width: 4, height: 4))
+                after += 10
+            }
+            for marker in card.markers(i) {
+                drawSymbol(symbol(marker), color: theme.secondaryText, center: CGPoint(x: after + 9, y: mid), pointSize: 9)
+                after += markerWidth
             }
         }
         if table.columns.isEmpty {
@@ -169,12 +198,19 @@ enum TableRenderer {
         ctx.restoreGState()
 
         // Header text, note icon and engine badge.
-        let titleColor = card.isEmbed ? theme.text : headerTextColor(header)
+        let titleColor = isWashed(card) ? theme.text : headerTextColor(header)
         let headerText = attributedHeader(card, color: titleColor)
         let badge = badgeSpace(card)
         let noteSpace: CGFloat = table.note != nil ? 22 : 0
-        headerText.draw(with: CGRect(x: Metrics.padding, y: Metrics.headerHeight / 2 - 9, width: size.width - Metrics.padding * 2 - noteSpace - badge, height: 18),
+        // With a subtitle the title moves up and the subtitle sits under it.
+        let titleY = card.subtitle == nil ? Metrics.headerHeight / 2 - 9 : 3.5
+        let titleWidth = size.width - Metrics.padding * 2 - noteSpace - badge
+        headerText.draw(with: CGRect(x: Metrics.padding, y: titleY, width: titleWidth, height: 18),
                         options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+        if let subtitle = card.subtitle {
+            attributedSubtitle(subtitle, color: titleColor)
+                .draw(with: CGRect(x: Metrics.padding, y: 21, width: titleWidth, height: 12), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+        }
         if table.note != nil {
             drawSymbol("text.bubble.fill", color: titleColor.withAlphaComponent(0.75),
                         center: CGPoint(x: size.width - Metrics.padding - badge - 6, y: Metrics.headerHeight / 2), pointSize: 11)
@@ -185,6 +221,9 @@ enum TableRenderer {
         if card.isEmbed {
             ctx.setStrokeColor(theme.embedAccent(header).withAlphaComponent(0.85).cgColor)
             ctx.setLineDash(phase: 0, lengths: Theme.embedDash)
+        } else if card.isViewLike {
+            // A view keeps a solid outline in its own color.
+            ctx.setStrokeColor(theme.embedAccent(header).withAlphaComponent(0.9).cgColor)
         } else {
             ctx.setStrokeColor(theme.tableBorder.cgColor)
         }
@@ -221,13 +260,35 @@ enum EdgeGeometry {
         /// Nil: no marker (the field end of an embedding).
         var cardinality: Cardinality?
         var isOptional = false
+        /// Draw an arrowhead at this end: where data flows into the table (lineage).
+        var arrow = false
 
         /// Length of the straight piece leaving the table; optional ends need room for the circle.
         var stub: CGFloat { isOptional ? 30 : 16 }
     }
 
     static func path(from a: Anchor, to b: Anchor, sameTable: Bool) -> CGPath {
+        sides(from: a, to: b, sameTable: sameTable).path
+    }
+
+    /// The tip and direction of an arrowhead: at the table edge, pointing into the table.
+    struct Arrow { var tip: CGPoint; var direction: CGFloat }
+
+    /// Filled triangle for an arrowhead.
+    static func arrowPath(_ a: Arrow) -> CGPath {
+        let p = CGMutablePath()
+        let length: CGFloat = 11, half: CGFloat = 5
+        p.move(to: a.tip)
+        p.addLine(to: CGPoint(x: a.tip.x + a.direction * length, y: a.tip.y - half))
+        p.addLine(to: CGPoint(x: a.tip.x + a.direction * length, y: a.tip.y + half))
+        p.closeSubpath()
+        return p
+    }
+
+    /// The line, and the arrowhead of an end that asks for one.
+    static func sides(from a: Anchor, to b: Anchor, sameTable: Bool) -> (path: CGPath, arrow: Arrow?) {
         let path = CGMutablePath()
+        var arrow: Arrow?
 
         if sameTable {
             let x = a.rect.maxX
@@ -238,7 +299,8 @@ enum EdgeGeometry {
             path.addCurve(to: s2, control1: CGPoint(x: x + reach, y: p1.y), control2: CGPoint(x: x + reach, y: p2.y))
             addEnd(path, at: p1, direction: 1, a)
             addEnd(path, at: p2, direction: 1, b)
-            return path
+            if a.arrow { arrow = Arrow(tip: p1, direction: 1) } else if b.arrow { arrow = Arrow(tip: p2, direction: 1) }
+            return (path, arrow)
         }
 
         // Pick sides: face each other when horizontally separated, otherwise loop around the right.
@@ -261,7 +323,8 @@ enum EdgeGeometry {
                       control2: CGPoint(x: s2.x + db * reach, y: s2.y))
         addEnd(path, at: p1, direction: da, a)
         addEnd(path, at: p2, direction: db, b)
-        return path
+        if a.arrow { arrow = Arrow(tip: p1, direction: da) } else if b.arrow { arrow = Arrow(tip: p2, direction: db) }
+        return (path, arrow)
     }
 
     /// The straight stub from the table edge `p` out to where the curve starts, with markers:
@@ -319,8 +382,18 @@ struct DiagramScene {
         guard schema.table(id: ref.from.table) != nil, schema.table(id: ref.to.table) != nil else { return nil }
         func anchor(_ e: RefEnd, marker: Cardinality?) -> EdgeGeometry.Anchor {
             let r = rect(e.table)
-            let y = e.columnIndexes.first.map { r.minY + TableRenderer.rowCenterY($0) } ?? (r.minY + Metrics.headerHeight / 2)
+            // A composite key leaves from the middle of its rows.
+            let y = e.columnIndexes.first.map { first in
+                r.minY + (TableRenderer.rowCenterY(first) + TableRenderer.rowCenterY(e.columnIndexes.last ?? first)) / 2
+            } ?? (r.minY + Metrics.headerHeight / 2)
             return .init(rect: r, rowY: y, cardinality: marker, isOptional: e.isOptional && ref.kind == .reference)
+        }
+        // Lineage: no cardinality, an arrowhead where the data arrives.
+        if ref.kind == .lineage {
+            var from = anchor(ref.from, marker: nil), to = anchor(ref.to, marker: nil)
+            from.arrow = false
+            to.arrow = true
+            return (from, to)
         }
         // An embedding starts at its field with no marker and ends at the embed: a crow's foot for an array, a bar for one.
         if ref.kind == .embedding { return (anchor(ref.from, marker: nil), anchor(ref.to, marker: ref.to.cardinality)) }
@@ -332,14 +405,24 @@ struct DiagramScene {
         theme.edgeColor(for: ref, embedHeader: style.headerColors[ref.to.table])
     }
 
-    /// Embedding lines are dashed like embed borders; lines between databases have their own dash.
+    /// Embedding lines are dashed like embed borders, lineage is dotted, lines between databases have their own dash.
     func edgeDash(_ ref: DiagramRef) -> [CGFloat] {
-        ref.kind == .embedding ? Theme.embedDash : ref.crossDatabase ? Theme.crossDatabaseDash : []
+        switch ref.kind {
+        case .embedding: Theme.embedDash
+        case .lineage: Theme.lineageDash
+        case .reference: ref.crossDatabase ? Theme.crossDatabaseDash : []
+        }
     }
 
     func edgePath(_ ref: DiagramRef) -> CGPath? {
+        edgeShape(ref)?.path
+    }
+
+    /// The line of a relationship and, for lineage, the filled arrowhead at the end where data arrives.
+    func edgeShape(_ ref: DiagramRef) -> (path: CGPath, arrow: CGPath?)? {
         guard let (a, b) = anchors(ref) else { return nil }
-        return EdgeGeometry.path(from: a, to: b, sameTable: ref.from.table == ref.to.table)
+        let s = EdgeGeometry.sides(from: a, to: b, sameTable: ref.from.table == ref.to.table)
+        return (s.path, s.arrow.map(EdgeGeometry.arrowPath))
     }
 
     func groupFrame(_ g: DiagramGroup) -> CGRect? {

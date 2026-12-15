@@ -34,6 +34,8 @@ final class DiagramCanvas: NSView {
     /// The primary table (inspector, sidebar) and every selected table.
     var onSelect: ((String?, Set<String>) -> Void)?
     var onSelectRef: ((Int?) -> Void)?
+    /// The user cleared the selection (click on empty canvas, Esc), also when nothing was selected on the canvas.
+    var onClear: (() -> Void)?
     /// Tables were dragged or nudged: positions before and after, for the tables that moved.
     var onTablesMoved: ((_ old: [String: CGPoint], _ new: [String: CGPoint], _ isNudge: Bool) -> Void)?
     var onViewportChanged: ((CGFloat, CGPoint) -> Void)?
@@ -52,6 +54,8 @@ final class DiagramCanvas: NSView {
     private var tableLayers: [String: TableLayer] = [:]
     private var edgeLayers: [CAShapeLayer] = []
     private var edgeBaseColors: [CGColor] = []
+    /// The arrowheads of lineage lines, by edge index. A child of the edge layer, so opacity follows it.
+    private var edgeArrows: [Int: CAShapeLayer] = [:]
     /// World-space bounds of each edge path, for cheap hit-test rejection.
     private var edgeBoxes: [CGRect] = []
     private var edgesByTable: [String: [Int]] = [:]
@@ -220,6 +224,7 @@ final class DiagramCanvas: NSView {
         edgeLayers.forEach { $0.removeFromSuperlayer() }
         edgeLayers = []
         edgeBoxes = []
+        edgeArrows = [:]
         edgesByTable = [:]
         guard let scene else { return }
         for (i, ref) in scene.schema.refs.enumerated() {
@@ -227,17 +232,38 @@ final class DiagramCanvas: NSView {
             l.fillColor = nil
             l.lineCap = .round
             l.lineJoin = .round
-            l.path = scene.edgePath(ref)
             let dash = scene.edgeDash(ref)
             l.lineDashPattern = dash.isEmpty ? nil : dash.map { NSNumber(value: Double($0)) }
             edgesLayer.addSublayer(l)
             edgeLayers.append(l)
-            edgeBoxes.append(l.path?.boundingBoxOfPath ?? .null)
+            edgeBoxes.append(.null)
+            setEdgeShape(i)
             edgesByTable[ref.from.table, default: []].append(i)
             if ref.to.table != ref.from.table { edgesByTable[ref.to.table, default: []].append(i) }
         }
         cacheEdgeColors()
         styleEdges()
+    }
+
+    /// Paths edge `i` from the current table positions, with the arrowhead of a lineage line.
+    private func setEdgeShape(_ i: Int) {
+        guard let scene else { return }
+        let shape = scene.edgeShape(scene.schema.refs[i])
+        edgeLayers[i].path = shape?.path
+        edgeBoxes[i] = shape?.path.boundingBoxOfPath ?? .null
+        if let arrow = shape?.arrow {
+            let a = edgeArrows[i] ?? {
+                let layer = CAShapeLayer()
+                layer.strokeColor = nil
+                edgeLayers[i].addSublayer(layer)
+                edgeArrows[i] = layer
+                return layer
+            }()
+            a.path = arrow
+            a.fillColor = edgeLayers[i].strokeColor
+        } else if let a = edgeArrows.removeValue(forKey: i) {
+            a.removeFromSuperlayer()
+        }
     }
 
     private func cacheEdgeColors() {
@@ -336,6 +362,7 @@ final class DiagramCanvas: NSView {
         let l = edgeLayers[i]
         let related = highlightedEdges.contains(i)
         l.strokeColor = related ? theme.accent.cgColor : edgeBaseColors[i]
+        edgeArrows[i]?.fillColor = l.strokeColor
         l.lineWidth = edgeWidth(i)
         l.opacity = highlightedFocus == nil || related ? 1 : 0.18
         l.zPosition = related ? 1 : 0
@@ -542,6 +569,7 @@ final class DiagramCanvas: NSView {
 
     func clearSelection() {
         select(nil)
+        onClear?()
     }
 
     private func toWorld(_ p: CGPoint) -> CGPoint {
@@ -764,10 +792,7 @@ final class DiagramCanvas: NSView {
                 edges.formUnion(edgesByTable[id] ?? [])
                 groups.formUnion(scene!.style.groupsOf[id] ?? [])
             }
-            for i in edges {
-                edgeLayers[i].path = scene!.edgePath(scene!.schema.refs[i])
-                edgeBoxes[i] = edgeLayers[i].path?.boundingBoxOfPath ?? .null
-            }
+            for i in edges { setEdgeShape(i) }
             for g in groups { updateGroupFrames(only: g) }
         }
     }
@@ -878,7 +903,11 @@ final class DiagramCanvas: NSView {
             if c.notNull { details.append("not null") }
             if c.unique { details.append("unique") }
             if let d = c.default { details.append("default \(d.text)") }
-            text = c.note.map { Self.tooltipText(title: c.name, detail: details.joined(separator: " · "), body: $0) }
+            // The note, then the engine-specific options (`check`, `codec`, `ttl`…) and the values of an enum.
+            var lines = [c.note].compactMap { $0 }
+            lines += SchemaText.columnOptions(of: c).map(\.text)
+            if let e = scene.schema.enumType(of: c) { lines.append("enum \(e.name): " + e.values.map(\.name).joined(separator: " | ")) }
+            text = lines.isEmpty ? nil : Self.tooltipText(title: c.name, detail: details.joined(separator: " · "), body: lines.joined(separator: "\n"))
         }
         showTooltip(text, key: "\(id)#\(row)", at: p)
     }
@@ -886,7 +915,9 @@ final class DiagramCanvas: NSView {
     private func updateEdgeTooltip(at p: CGPoint, ref i: Int) {
         guard let scene, drag == nil, i < scene.schema.refs.count else { hideTooltip(); return }
         let r = RelationText(scene.schema.refs[i], model: scene.schema)
-        showTooltip(Self.tooltipText(title: "\(r.from) → \(r.to)", detail: r.kind, body: "Click to inspect, double-click to show both tables"),
+        let hint = "Click to inspect, double-click to show both tables"
+        let body = r.ref.kind == .lineage ? r.sentence + "\n" + hint : hint
+        showTooltip(Self.tooltipText(title: "\(r.from) \(r.ref.kind == .lineage ? "⇢" : "→") \(r.to)", detail: r.kind, body: body),
                     key: "ref#\(i)", at: p)
     }
 

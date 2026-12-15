@@ -13,6 +13,10 @@ struct Theme: Equatable {
     var edge: NSColor
     /// Relationships between databases.
     var crossEdge: NSColor
+    /// Data flow of views: `from` -> view -> `to`.
+    var lineage: NSColor
+    /// Columns whose type is an enum.
+    var enumType: NSColor
     var accent: NSColor
     var pk: NSColor
     var fk: NSColor
@@ -32,6 +36,8 @@ struct Theme: Equatable {
         divider: NSColor(hex: "#EEF0F3")!,
         edge: NSColor(hex: "#A3ABB7")!,
         crossEdge: NSColor(hex: "#D9480F")!,
+        lineage: NSColor(hex: "#7C3AED")!,
+        enumType: NSColor(hex: "#C2255C")!,
         accent: NSColor(hex: "#2F6FEB")!,
         pk: NSColor(hex: "#D99A0B")!,
         fk: NSColor(hex: "#5B8DEF")!,
@@ -49,6 +55,8 @@ struct Theme: Equatable {
         divider: NSColor(hex: "#292D35")!,
         edge: NSColor(hex: "#58606E")!,
         crossEdge: NSColor(hex: "#FF922B")!,
+        lineage: NSColor(hex: "#B197FC")!,
+        enumType: NSColor(hex: "#F783AC")!,
         accent: NSColor(hex: "#5B9BFF")!,
         pk: NSColor(hex: "#F2B84B")!,
         fk: NSColor(hex: "#7EA6F5")!,
@@ -58,6 +66,9 @@ struct Theme: Equatable {
 
     /// Dash pattern of relationships between databases.
     static let crossDatabaseDash: [CGFloat] = [7, 5]
+
+    /// Dotted lines of data lineage (round caps make the dots).
+    static let lineageDash: [CGFloat] = [0.5, 6]
 
     /// Dash pattern of embedding lines and embed borders.
     static let embedDash: [CGFloat] = [5, 4]
@@ -81,7 +92,7 @@ struct Theme: Equatable {
 
     /// Own color of the relationship, else the cross-database color, else the plain line color.
     func edgeColor(for ref: DiagramRef) -> NSColor {
-        ref.color.flatMap(NSColor.init(hex:)) ?? (ref.crossDatabase ? crossEdge : edge)
+        ref.color.flatMap(NSColor.init(hex:)) ?? (ref.kind == .lineage ? lineage : ref.crossDatabase ? crossEdge : edge)
     }
 
     static func current(_ appearance: NSAppearance) -> Theme {
@@ -103,6 +114,7 @@ enum Metrics {
     static let columnFont = NSFont.systemFont(ofSize: 12.5, weight: .regular)
     static let pkColumnFont = NSFont.systemFont(ofSize: 12.5, weight: .semibold)
     static let typeFont = NSFont.monospacedSystemFont(ofSize: 11.5, weight: .regular)
+    static let subtitleFont = NSFont.systemFont(ofSize: 10.5, weight: .regular)
     static let badgeFont = NSFont.systemFont(ofSize: 10, weight: .bold)
     static let groupFont = NSFont.systemFont(ofSize: 15, weight: .bold)
 }

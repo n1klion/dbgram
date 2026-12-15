@@ -83,6 +83,15 @@ struct ContentView: View {
         }
     }
 
+    /// The enums of a database that match the search, shown under its tables.
+    private func enums(of database: Database) -> [SchmEnum] {
+        let q = search.trimmingCharacters(in: .whitespaces).lowercased()
+        return model.schema.enums.filter { e in
+            model.schema.file.databases.indices.contains(e.database) && model.schema.file.databases[e.database].name == database.name
+                && (q.isEmpty || e.name.lowercased().contains(q) || e.values.contains { $0.name.lowercased().contains(q) })
+        }
+    }
+
     private var sidebar: some View {
         VStack(spacing: 0) {
             HStack(spacing: 6) {
@@ -116,6 +125,9 @@ struct ContentView: View {
                                         else { model.select(t.id, focus: true) }
                                     }
                                     .id(t.id)
+                                }
+                                ForEach(enums(of: section.database), id: \.id) { e in
+                                    EnumSidebarRow(item: e, selected: model.selectedEnum == e.id) { model.selectEnum(e.id) }
                                 }
                             } header: {
                                 HStack(spacing: 6) {
@@ -270,6 +282,35 @@ struct PasteWindowView: View {
     }
 }
 
+/// An enum in the sidebar, under the tables of its database.
+private struct EnumSidebarRow: View {
+    let item: SchmEnum
+    let selected: Bool
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "list.bullet.rectangle").font(.system(size: 10))
+                .foregroundStyle(selected ? AnyShapeStyle(.white) : AnyShapeStyle(Color(nsColor: Theme.current(NSApp.effectiveAppearance).enumType)))
+                .frame(width: 10)
+            Text(item.name).lineLimit(1).truncationMode(.middle)
+            Text("enum").font(.caption2).foregroundStyle(selected ? AnyShapeStyle(.white.opacity(0.8)) : AnyShapeStyle(.tertiary))
+            Spacer(minLength: 4)
+            Text("\(item.values.count)").font(.caption).monospacedDigit()
+                .foregroundStyle(selected ? AnyShapeStyle(.white.opacity(0.8)) : AnyShapeStyle(.tertiary))
+        }
+        .foregroundStyle(selected ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+        .padding(.horizontal, 8).padding(.vertical, 5)
+        .background(
+            RoundedRectangle(cornerRadius: 6)
+                .fill(selected ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(hovering ? Color.primary.opacity(0.06) : .clear)))
+        .contentShape(Rectangle())
+        .onTapGesture(perform: action)
+        .onHover { hovering = $0 }
+    }
+}
+
 private struct SidebarRow: View {
     let table: SchmTable
     let color: NSColor
@@ -286,7 +327,8 @@ private struct SidebarRow: View {
             } else {
                 RoundedRectangle(cornerRadius: 3).fill(Color(nsColor: color)).frame(width: 10, height: 10)
             }
-            Text(table.displayName).lineLimit(1).truncationMode(.middle)
+            (table.schema.map { Text($0 + ".").foregroundStyle(selected ? AnyShapeStyle(.white.opacity(0.65)) : AnyShapeStyle(.secondary)) } ?? Text(""))
+                + Text(table.schema == nil ? table.displayName : table.name)
             Spacer(minLength: 4)
             Text("\(table.columns.count)").font(.caption).monospacedDigit()
                 .foregroundStyle(selected ? AnyShapeStyle(.white.opacity(0.8)) : AnyShapeStyle(.tertiary))
@@ -308,12 +350,15 @@ struct CanvasRepresentable: NSViewRepresentable {
     func makeNSView(context: Context) -> DiagramCanvas {
         let canvas = DiagramCanvas(frame: .zero)
         canvas.onSelect = { [weak model] id, tables in
+            if id != nil, model?.selectedEnum != nil { model?.selectedEnum = nil }
             if model?.selection != id { model?.selection = id }
             if model?.selectedTables != tables { model?.selectedTables = tables }
         }
         canvas.onSelectRef = { [weak model] i in
+            if i != nil, model?.selectedEnum != nil { model?.selectedEnum = nil }
             if model?.selectedRef != i { model?.selectedRef = i }
         }
+        canvas.onClear = { [weak model] in if model?.selectedEnum != nil { model?.selectedEnum = nil } }
         canvas.onTablesMoved = { [weak model] old, new, isNudge in model?.tablesMoved(old: old, new: new, isNudge: isNudge) }
         canvas.onViewportChanged = { [weak model] z, o in model?.viewportChanged(zoom: z, offset: o) }
         model.canvas = canvas
@@ -433,7 +478,9 @@ struct InspectorView: View {
     let model: DocumentModel
 
     var body: some View {
-        if let i = model.selectedRef, i < model.schema.refs.count {
+        if let id = model.selectedEnum, let e = model.schema.enumType(id: id) {
+            EnumInspector(model: model, item: e)
+        } else if let i = model.selectedRef, i < model.schema.refs.count {
             RelationInspector(model: model, index: i, ref: model.schema.refs[i])
         } else if model.selectedTables.count > 1 {
             MultiTableInspector(model: model)
@@ -556,12 +603,19 @@ private struct TableInspector: View {
                     RoundedRectangle(cornerRadius: 4)
                         .fill(Color(nsColor: model.style?.headerColors[table.id] ?? Palette.neutral))
                         .frame(width: 14, height: 14)
-                    Text(table.localName).font(.title3.weight(.semibold)).textSelection(.enabled)
+                    (table.schema.map { Text($0 + ".").foregroundStyle(.secondary) } ?? Text(""))
+                        .font(.title3.weight(.semibold))
+                        + Text(table.schema == nil ? table.localName : table.name).font(.title3.weight(.semibold))
                 }
+                .textSelection(.enabled)
                 if let database {
                     HStack(spacing: 6) {
                         if table.kind == .embed { Badge(text: "embedded") } else { EngineBadge(engine: database.engine) }
+                        if SchemaText.isViewLike(table.kind) || table.kind == .dictionary { Badge(text: card?.badge ?? table.kind.keyword) }
                         Text("\(database.name) · \(kindText)").font(.callout).foregroundStyle(.secondary)
+                    }
+                    ForEach(Array(database.options.filter { $0.key != "color" && $0.key != "note" }.enumerated()), id: \.offset) { _, o in
+                        settingRow(SchemaText.setting(o), suffix: "database")
                     }
                 }
                 if let groups = model.style?.groupsOf[table.id] {
@@ -594,14 +648,18 @@ private struct TableInspector: View {
                 }
 
                 let isMongo = database?.engine == .mongoDb
-                if table.kind == .view, isMongo { viewSection }
+                if SchemaText.isViewLike(table.kind) { viewSection }
+                else if !isMongo, !options.isEmpty {
+                    section(SchemaText.settingsTitle(engine: database?.engine ?? .postgres, kind: table.kind))
+                    ForEach(Array(options.enumerated()), id: \.offset) { _, o in settingRow(o) }
+                }
 
                 section(isMongo ? "Fields" : "Columns")
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(table.columns.enumerated()), id: \.offset) { _, c in
-                        ColumnRow(column: c, typeText: model.schema.fieldType(c), enumValues: model.schema.enumType(of: c)?.values,
-                                  isMongo: isMongo, embed: c.embed.flatMap { model.schema.file.tables.indices.contains($0) ? model.schema.file.tables[$0] : nil },
-                                  onSelect: { model.select($0, focus: true) }, canSelect: { model.schema.table(id: $0) != nil })
+                        ColumnRow(column: c, typeText: model.schema.fieldType(c), enumType: model.schema.enumType(of: c),
+                                  options: SchemaText.columnOptions(of: c), isMongo: isMongo, embed: c.embed.flatMap { model.schema.file.tables.indices.contains($0) ? model.schema.file.tables[$0] : nil },
+                                  onSelect: { model.select($0, focus: true) }, onSelectEnum: { model.selectEnum($0) }, canSelect: { model.schema.table(id: $0) != nil })
                         Divider().opacity(0.5)
                     }
                 }
@@ -635,9 +693,9 @@ private struct TableInspector: View {
                     section("Indexes")
                     ForEach(Array(table.indexes.enumerated()), id: \.offset) { _, idx in
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Text(isMongo ? MongoText.indexTitle(idx) : "(\(idx.columns.map(\.expr).joined(separator: ", ")))")
+                            Text(SchemaText.indexTitle(idx))
                                 .font(.system(.callout, design: .monospaced))
-                            ForEach(isMongo ? MongoText.indexBadges(idx) : plainBadges(idx), id: \.self) { Badge(text: $0) }
+                            ForEach(SchemaText.indexBadges(idx, engine: database?.engine ?? .postgres), id: \.self) { Badge(text: $0) }
                             Spacer()
                         }
                         if let n = idx.name { Text(n).font(.caption).foregroundStyle(.secondary) }
@@ -660,8 +718,12 @@ private struct TableInspector: View {
                                         .foregroundStyle(r.crossDatabase ? Color(nsColor: Theme.current(NSApp.effectiveAppearance).crossEdge) : Color.accentColor)
                                     Spacer()
                                 }
-                                if isMongo || r.kind == .embedding {
+                                if isMongo || r.kind != .reference || isNotable(r) {
                                     Text(plainRelation(r)).font(.caption).foregroundStyle(.secondary)
+                                }
+                                if r.onDelete != nil || r.onUpdate != nil {
+                                    Text([r.onDelete.map { "on delete \($0)" }, r.onUpdate.map { "on update \($0)" }].compactMap { $0 }.joined(separator: " · "))
+                                        .font(.caption).foregroundStyle(.tertiary)
                                 }
                             }
                             .contentShape(Rectangle())
@@ -675,15 +737,18 @@ private struct TableInspector: View {
     }
 
     private var uses: [EmbedUse] { table.kind == .embed ? model.schema.embedUses(of: table.id) : [] }
-    private var options: [SettingLine] { MongoText.options(of: table) }
+    private var database: Database? { model.schema.database(of: table) }
+    private var options: [SettingLine] { SchemaText.settings(of: table, engine: database?.engine ?? .postgres) }
+    private var card: TableCard? { model.schema.table(id: table.id).map { model.schema.card($0) } }
+
+    /// A relationship worth a sentence of its own: composite, many-to-many or one-to-one.
+    private func isNotable(_ r: DiagramRef) -> Bool {
+        r.from.columns.count > 1 || r.from.cardinality == r.to.cardinality
+    }
 
     private var kindText: String {
         guard table.kind == .embed else { return table.kind.keyword }
         return table.isInlineEmbed ? "inline embed" : "named embed"
-    }
-
-    private func plainBadges(_ idx: SchmKit.Index) -> [String] {
-        [idx.pk ? "pk" : nil, idx.unique ? "unique" : nil, idx.kind].compactMap { $0 }
     }
 
     /// The relationship in plain words from this table's side: "array of subdocuments", "optional reference to products".
@@ -698,29 +763,38 @@ private struct TableInspector: View {
             return mineIsFrom ? text.kind.prefix(1).uppercased() + text.kind.dropFirst() + " to \(RelationText.name(r.to.table, model: model.schema))"
                 : "Referenced by \(RelationText.endpoint(r.from, model: model.schema))"
         case .lineage:
-            return text.sentence
+            return text.lineageSummary(for: table.id) ?? text.sentence
         }
     }
 
-    private func settingRow(_ o: SettingLine) -> some View {
+    private func settingRow(_ o: SettingLine, suffix: String? = nil) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(o.name).font(.system(.callout, design: .monospaced)).foregroundStyle(.secondary)
             if let v = o.value { Text(v).font(.system(.callout, design: .monospaced)).textSelection(.enabled).lineLimit(6) }
+            if let suffix { Text(suffix).font(.caption).foregroundStyle(.tertiary) }
             Spacer(minLength: 0)
         }
     }
 
+    /// A view: its settings, and the query (`as:`) or Mongo pipeline in a monospaced block.
     @ViewBuilder private var viewSection: some View {
-        section("View")
+        section(SchemaText.settingsTitle(engine: database?.engine ?? .postgres, kind: table.kind))
         ForEach(Array(options.enumerated()), id: \.offset) { _, o in
             if o.name == "pipeline", let v = o.value {
-                Text("pipeline").font(.caption).foregroundStyle(.secondary)
-                Text(v).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
-                    .padding(8).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 6).fill(.quaternary.opacity(0.5)))
+                codeBlock("pipeline", v)
             } else {
                 settingRow(o)
             }
+        }
+        if let query = table.query { codeBlock(database?.engine == .mongoDb ? "query" : "SQL", query) }
+    }
+
+    private func codeBlock(_ title: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(text).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                .padding(8).frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 6).fill(.quaternary.opacity(0.5)))
         }
     }
 
@@ -735,6 +809,71 @@ private struct TableInspector: View {
         case (.one, .many): return "←"
         case (.one, .one): return "—"
         case (.many, .many): return "⇄"
+        }
+    }
+
+    private func section(_ title: String) -> some View {
+        Text(title.uppercased()).font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 4)
+    }
+}
+
+/// An enum: its values with notes, and the columns that use it.
+private struct EnumInspector: View {
+    let model: DocumentModel
+    let item: SchmEnum
+
+    var body: some View {
+        let database = model.schema.file.databases.indices.contains(item.database) ? model.schema.file.databases[item.database] : nil
+        let uses = model.schema.enumUses(of: item.id)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 8) {
+                    Image(systemName: "list.bullet.rectangle").foregroundStyle(Color(nsColor: Theme.current(NSApp.effectiveAppearance).enumType))
+                    Text(item.name).font(.title3.weight(.semibold)).textSelection(.enabled)
+                }
+                if let database {
+                    HStack(spacing: 6) {
+                        EngineBadge(engine: database.engine)
+                        Text("\(database.name) · enum · \(item.values.count) values").font(.callout).foregroundStyle(.secondary)
+                    }
+                }
+                if let note = item.note {
+                    Text(note).font(.callout).textSelection(.enabled)
+                        .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(.quaternary.opacity(0.5)))
+                }
+                section("Values")
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(item.values.enumerated()), id: \.offset) { i, v in
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 8) {
+                                Text("\(i + 1)").font(.caption).monospacedDigit().foregroundStyle(.tertiary).frame(width: 18, alignment: .trailing)
+                                Text(v.name).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
+                            }
+                            if let n = v.note { Text(n).font(.caption).foregroundStyle(.secondary).padding(.leading, 26) }
+                        }
+                        .padding(.vertical, 5)
+                        Divider().opacity(0.5)
+                    }
+                }
+                section("Used by")
+                if uses.isEmpty {
+                    Text("No column has this type.").font(.callout).foregroundStyle(.secondary)
+                }
+                ForEach(Array(uses.enumerated()), id: \.offset) { _, u in
+                    Button { model.select(u.table, focus: true) } label: {
+                        HStack(spacing: 6) {
+                            Text("\(RelationText.name(u.table, model: model.schema)).\(u.columnName)")
+                                .font(.system(.callout, design: .monospaced)).foregroundStyle(Color.accentColor)
+                            Spacer()
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(model.schema.table(id: u.table) == nil)
+                }
+            }
+            .padding(16)
         }
     }
 
@@ -762,7 +901,7 @@ private struct RelationInspector: View {
                     Spacer()
                     if let line = model.schema.line(of: ref.span) { Text("line \(line)").font(.caption).foregroundStyle(.tertiary) }
                 }
-                Text(text.sentence).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(text.sentenceWithoutActions).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 if let note = ref.note {
                     Text(note).font(.callout).textSelection(.enabled)
                         .padding(10).frame(maxWidth: .infinity, alignment: .leading)
@@ -772,7 +911,7 @@ private struct RelationInspector: View {
                 EndpointCard(model: model, end: ref.from, showsCardinality: ref.kind == .reference)
                 HStack {
                     Spacer()
-                    Image(systemName: ref.kind == .embedding ? "arrow.down" : ref.from.cardinality == .many && ref.to.cardinality == .one ? "arrow.down" :
+                    Image(systemName: ref.kind != .reference ? "arrow.down" : ref.from.cardinality == .many && ref.to.cardinality == .one ? "arrow.down" :
                             ref.from.cardinality == .one && ref.to.cardinality == .many ? "arrow.up" : "arrow.up.arrow.down")
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -781,8 +920,14 @@ private struct RelationInspector: View {
 
                 if ref.onDelete != nil || ref.onUpdate != nil {
                     Text("ACTIONS").font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 4)
-                    if let d = ref.onDelete { Label("on delete: \(d)", systemImage: "trash").font(.callout) }
-                    if let u = ref.onUpdate { Label("on update: \(u)", systemImage: "arrow.triangle.2.circlepath").font(.callout) }
+                    if let d = ref.onDelete {
+                        Label("on delete: \(d)", systemImage: "trash").font(.callout)
+                        if let t = text.deleteSentence { Text(t).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+                    }
+                    if let u = ref.onUpdate {
+                        Label("on update: \(u)", systemImage: "arrow.triangle.2.circlepath").font(.callout)
+                        if let t = text.updateSentence { Text(t).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+                    }
                 }
 
                 Button { model.selectRef(index, reveal: true) } label: {
@@ -841,14 +986,27 @@ private struct EndpointCard: View {
     }
 }
 
+private func optionSymbol(_ name: String) -> String {
+    switch name {
+    case "ttl": "clock"
+    case "materialized", "alias", "ephemeral": "function"
+    case "codec": "archivebox"
+    case "check": "checkmark.circle"
+    default: "gearshape"
+    }
+}
+
 private struct ColumnRow: View {
     let column: SchmColumn
     let typeText: String
-    let enumValues: [EnumValue]?
+    let enumType: SchmEnum?
+    /// Engine-specific column options: `check`, `codec`, `materialized`, `alias`, `ttl`.
+    let options: [SettingLine]
     let isMongo: Bool
     /// The embedded document this field holds.
     let embed: SchmTable?
     let onSelect: (String) -> Void
+    let onSelectEnum: (String) -> Void
     let canSelect: (String) -> Bool
 
     var body: some View {
@@ -879,8 +1037,20 @@ private struct ColumnRow: View {
                 .buttonStyle(.plain).foregroundStyle(canSelect(embed.id) ? Color.accentColor : Color.secondary)
                 .disabled(!canSelect(embed.id))
             }
-            if let enumValues {
-                Text(enumValues.map(\.name).joined(separator: " | ")).font(.caption.monospaced()).foregroundStyle(.secondary)
+            if let enumType {
+                Button { onSelectEnum(enumType.id) } label: {
+                    Label("enum \(enumType.name)", systemImage: "list.bullet.rectangle").font(.caption)
+                }
+                .buttonStyle(.plain).foregroundStyle(Color(nsColor: Theme.current(NSApp.effectiveAppearance).enumType))
+                .help("Show the values of \(enumType.name)")
+                Text(enumType.values.map(\.name).joined(separator: " | ")).font(.caption.monospaced()).foregroundStyle(.secondary)
+            }
+            ForEach(Array(options.enumerated()), id: \.offset) { _, o in
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Image(systemName: optionSymbol(o.name)).font(.caption2).foregroundStyle(.secondary).frame(width: 12)
+                    Text(o.name).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
+                    if let v = o.value { Text(v).font(.system(.caption, design: .monospaced)).textSelection(.enabled) }
+                }
             }
             if let note = column.note {
                 Text(note).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)

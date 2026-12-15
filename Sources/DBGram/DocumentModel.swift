@@ -18,6 +18,9 @@ final class DocumentModel {
     var selectedTables: Set<String> = []
     /// Index into `schema.refs` of the selected relationship. Mutually exclusive with `selection`.
     var selectedRef: Int?
+    /// Id of the enum shown in the inspector (`db.name`). Enums have no card on the canvas, so they are picked
+    /// in the sidebar or from a column; mutually exclusive with a table or relationship selection.
+    var selectedEnum: String?
     var loadError: String?
     /// The auto-arrange style of this file: the last one used on it, else the last one used anywhere.
     var layoutStyle = DocumentModel.defaultLayoutStyle
@@ -210,6 +213,7 @@ final class DocumentModel {
         selection = nil
         selectedTables = []
         selectedRef = nil
+        selectedEnum = nil
         pendingViewport = store?.viewport(for: new.storageKey)
         ensurePositions(for: new)
         rebuild(fit: true)
@@ -397,14 +401,23 @@ final class DocumentModel {
 
     func selectRef(_ i: Int?, reveal: Bool) {
         selectedRef = i
-        if i != nil { selection = nil; selectedTables = [] }
+        if i != nil { selection = nil; selectedTables = []; selectedEnum = nil }
         canvas?.selectRef(i, reveal: reveal)
+    }
+
+    /// Shows an enum in the inspector and clears the canvas selection.
+    func selectEnum(_ id: String?) {
+        canvas?.select(nil)
+        selection = nil
+        selectedTables = []
+        selectedRef = nil
+        selectedEnum = id
     }
 
     func select(_ id: String?, focus: Bool) {
         selection = id
         selectedTables = id.map { [$0] } ?? []
-        if id != nil { selectedRef = nil }
+        if id != nil { selectedRef = nil; selectedEnum = nil }
         guard let canvas else { return }
         if let id, focus { canvas.focus(table: id) } else { canvas.select(id) }
     }

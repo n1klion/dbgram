@@ -36,12 +36,18 @@ enum ImageExporter {
         ctx.setLineCap(.round)
         ctx.setLineJoin(.round)
         for ref in scene.schema.refs {
-            guard let path = scene.edgePath(ref), path.boundingBoxOfPath.insetBy(dx: -edgeWidth, dy: -edgeWidth).intersects(bounds) else { continue }
-            ctx.addPath(path)
-            ctx.setStrokeColor(scene.edgeColor(ref, theme: theme).cgColor)
+            guard let shape = scene.edgeShape(ref), shape.path.boundingBoxOfPath.insetBy(dx: -edgeWidth, dy: -edgeWidth).intersects(bounds) else { continue }
+            let color = scene.edgeColor(ref, theme: theme).cgColor
+            ctx.addPath(shape.path)
+            ctx.setStrokeColor(color)
             ctx.setLineDash(phase: 0, lengths: scene.edgeDash(ref))
             ctx.strokePath()
             ctx.setLineDash(phase: 0, lengths: [])
+            if let arrow = shape.arrow {
+                ctx.addPath(arrow)
+                ctx.setFillColor(color)
+                ctx.fillPath()
+            }
         }
 
         for t in scene.schema.tables {

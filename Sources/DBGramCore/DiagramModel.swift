@@ -107,11 +107,21 @@ public struct TableCard: Equatable, Sendable {
     public var fieldTypes: [String] = []
     /// An inline embed that is an array of documents (`items object[] { … }`): its name gets a `[]`.
     public var isArrayEmbed = false
+    /// Columns whose type is an enum of the file (PostgreSQL).
+    public var enumColumns: Set<Int> = []
+    /// Marks on each column row, parallel to the columns: `ttl`, computed, `check`.
+    public var markers: [[ColumnMarker]] = []
 
     /// Embedded document types (named and inline) are drawn as dashed boxes.
     public var isEmbed: Bool { table.kind == .embed }
-    /// Label of the pill in the header: "embedded" for embeds, else the engine.
-    public var badge: String { isEmbed ? "embedded" : engine.badge }
+    /// A view or materialized view: drawn with a light header and a solid outline.
+    public var isViewLike: Bool { SchemaText.isViewLike(table.kind) }
+    /// Label of the pill in the header: "embedded", "view", "mat. view", "dictionary", else the engine.
+    public var badge: String { SchemaText.badge(of: table, engine: engine) }
+    /// Small second line under the title: the ClickHouse engine, where a view reads from, the dictionary layout.
+    public var subtitle: String? { SchemaText.subtitle(of: table, engine: engine) }
+
+    public func markers(_ i: Int) -> [ColumnMarker] { markers.indices.contains(i) ? markers[i] : [] }
     /// Mongo fields get required and array markers; other engines keep their rows plain.
     public var showsFieldFlags: Bool { engine == .mongoDb }
 
@@ -132,6 +142,7 @@ public struct DiagramModel: Sendable {
     private let index: [String: Int]
     private let lines: LineIndex?
     private let uses: [String: [EmbedUse]]
+    private let enumUseIndex: [String: [EnumUse]]
 
     /// Nil when the view names a diagram or group the file doesn't have.
     public init?(file: SchmKit.Schema, view: DiagramView = .main, source: String? = nil) {
@@ -155,6 +166,14 @@ public struct DiagramModel: Sendable {
         index = Dictionary(tables.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
         lines = source.map(LineIndex.init)
         uses = EmbedUse.index(of: file)
+        var enumUses: [String: [EnumUse]] = [:]
+        for t in file.tables {
+            for (i, c) in t.columns.enumerated() {
+                guard let e = c.enumType, file.enums.indices.contains(e) else { continue }
+                enumUses[file.enums[e].id, default: []].append(EnumUse(table: t.id, column: i, columnName: c.name))
+            }
+        }
+        enumUseIndex = enumUses
 
         func end(_ e: Endpoint) -> RefEnd {
             let t = file.tables[e.table]
@@ -201,6 +220,8 @@ public struct DiagramModel: Sendable {
         let db = database(of: table)
         var card = TableCard(table: table, database: db?.name ?? "", engine: db?.engine ?? .postgres, showsDatabase: showsDatabase)
         card.fieldTypes = table.columns.map { fieldType($0) }
+        card.enumColumns = Set(table.columns.indices.filter { table.columns[$0].enumType != nil })
+        card.markers = table.columns.map(SchemaText.markers)
         card.isArrayEmbed = table.kind == .embed && table.owner != nil && embedUses(of: table.id).first?.isArray == true
         return card
     }
@@ -242,6 +263,20 @@ public struct DiagramModel: Sendable {
     /// The enum a column's type names.
     public func enumType(of column: SchmKit.Column) -> SchmKit.Enum? {
         column.enumType.flatMap { file.enums.indices.contains($0) ? file.enums[$0] : nil }
+    }
+
+    /// The enum with this id (`db.name`).
+    public func enumType(id: String) -> SchmKit.Enum? { file.enums.first { $0.id == id } }
+
+    /// Columns (of the whole file) whose type is this enum, in file order.
+    public func enumUses(of id: String) -> [EnumUse] { enumUseIndex[id] ?? [] }
+
+    /// Enums by database, in file order of the databases; databases without enums are left out.
+    public var enumsByDatabase: [(database: Database, enums: [SchmKit.Enum])] {
+        file.databases.indices.compactMap { i in
+            let list = file.enums.filter { $0.database == i }
+            return list.isEmpty ? nil : (file.databases[i], list)
+        }
     }
 
     public func line(of span: Span) -> Int? {
