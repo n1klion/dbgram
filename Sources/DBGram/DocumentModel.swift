@@ -22,7 +22,8 @@ final class DocumentModel {
     /// in the sidebar or from a column; mutually exclusive with a table or relationship selection.
     var selectedEnum: String?
     var loadError: String?
-    /// The auto-arrange style of this file: the last one used on it, else the last one used anywhere.
+    /// The auto-arrange style of the layout on screen (each diagram has its own): the last one used on it,
+    /// else the last one used on this file, else the last one used anywhere.
     var layoutStyle = DocumentModel.defaultLayoutStyle
     var isPasted = false
     /// Bumped on every new scene so the canvas knows to reload.
@@ -47,6 +48,10 @@ final class DocumentModel {
     /// that are currently missing, so a table that disappears mid-edit comes back where it was.
     @ObservationIgnored private var rememberedPositions: [String: [String: CGPoint]] = [:]
     @ObservationIgnored private var emptyRecheck: DispatchWorkItem?
+    /// Styles chosen this session by layout key; the saved ones are in `store`.
+    @ObservationIgnored private var sessionStyles: [String: LayoutStyle] = [:]
+    /// Bumped by every arrange, so a slow background layout that was overtaken is dropped.
+    @ObservationIgnored private var arrangeSerial = 0
     /// Counts undo registrations, so a nudge only merges into the step registered just before it.
     @ObservationIgnored private var undoSerial = 0
     /// The undo step of the last arrow-key nudge while it can still absorb more presses.
@@ -95,8 +100,9 @@ final class DocumentModel {
         isPasted = false
         store = LayoutStore(for: url)
         rememberedPositions = [:]
-        layoutStyle = store?.style ?? Self.defaultLayoutStyle
+        sessionStyles = [:]
         view = store?.lastView ?? .main
+        layoutStyle = style(for: view)
         pendingViewport = store?.viewport(for: view.storageKey)
         lastSource = nil
         RecentFiles.add(url)
@@ -115,6 +121,7 @@ final class DocumentModel {
         store = nil
         isPasted = true
         rememberedPositions = [:]
+        sessionStyles = [:]
         layoutStyle = Self.defaultLayoutStyle
         view = .main
         lastSource = source
@@ -184,8 +191,8 @@ final class DocumentModel {
         let saved = rememberedPositions[key] ?? store?.positions(for: key) ?? [:]
         let graph = model.layoutGraph
         let positions = saved.isEmpty
-            ? SchemaLayout.compute(graph: graph, sizes: fileSizes, style: layoutStyle)
-            : SchemaLayout.placeNew(graph: graph, sizes: fileSizes, existing: saved, style: layoutStyle)
+            ? SchemaLayout.compute(graph: graph, sizes: fileSizes, style: style(for: view))
+            : SchemaLayout.placeNew(graph: graph, sizes: fileSizes, existing: saved, style: style(for: view))
         rememberedPositions[key] = saved.merging(positions) { _, new in new }
     }
 
@@ -209,6 +216,7 @@ final class DocumentModel {
     func selectView(_ new: DiagramView) {
         guard new != view, DiagramModel(file: file, view: new) != nil else { return }
         view = new
+        layoutStyle = style(for: new)
         store?.save(view: new)
         selection = nil
         selectedTables = []
@@ -272,12 +280,33 @@ final class DocumentModel {
     /// Re-arranges every table of the current layout in `style` (default: this file's style) and remembers the choice.
     /// In a group view the whole main layout changes too, since they share it.
     func arrange(_ style: LayoutStyle? = nil) {
-        guard let canvas, let model = layoutModel(for: view) else { return }
+        guard canvas != nil, let model = layoutModel(for: view) else { return }
         let style = style ?? layoutStyle
+        let graph = model.layoutGraph, sizes = fileSizes, target = view
+        arrangeSerial += 1
+        let serial = arrangeSerial
+        if graph.tableIDs.count < Self.backgroundLayoutThreshold {
+            finishArrange(SchemaLayout.compute(graph: graph, sizes: sizes, style: style), style: style)
+            return
+        }
+        // A big schema: compute off the main thread and apply when done, if nothing else happened meanwhile.
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let new = SchemaLayout.compute(graph: graph, sizes: sizes, style: style)
+            DispatchQueue.main.async {
+                guard let self, self.arrangeSerial == serial, self.view == target else { return }
+                self.finishArrange(new, style: style)
+            }
+        }
+    }
+
+    /// Tables above this count are arranged in the background.
+    private static let backgroundLayoutThreshold = 400
+
+    private func finishArrange(_ new: [String: CGPoint], style: LayoutStyle) {
+        guard let canvas else { return }
         let old = layoutPositions
         let oldViewport = (canvas.zoom, canvas.offset)
         let oldStyle = layoutStyle
-        let new = SchemaLayout.compute(graph: model.layoutGraph, sizes: fileSizes, style: style)
         setStyle(style)
         setPositions(new, animated: true)
         // Fit to where the tables end up, not where the slide starts.
@@ -291,9 +320,16 @@ final class DocumentModel {
         UserDefaults.standard.string(forKey: defaultStyleKey).flatMap(LayoutStyle.init(rawValue:)) ?? .leftRight
     }
 
+    /// The style of the layout a view shows.
+    private func style(for view: DiagramView) -> LayoutStyle {
+        let key = view.layoutKey
+        return sessionStyles[key] ?? store?.style(for: key) ?? Self.defaultLayoutStyle
+    }
+
     private func setStyle(_ style: LayoutStyle) {
         layoutStyle = style
-        store?.save(style: style)
+        sessionStyles[view.layoutKey] = style
+        store?.save(style: style, for: view.layoutKey)
         UserDefaults.standard.set(style.rawValue, forKey: Self.defaultStyleKey)
     }
 

@@ -130,7 +130,8 @@ final class LayoutStoreTests: XCTestCase {
         store.save(positions: ["main.users": CGPoint(x: 10, y: 20)], for: "main")
         store.save(positions: ["main.users": CGPoint(x: 99, y: 5)], for: "diagram:Checkout")
         store.save(viewport: .init(zoom: 0.5, x: 3, y: 4), for: "diagram:Checkout")
-        store.save(style: .compact)
+        store.save(style: .compact, for: "main")
+        store.save(style: .pipeline, for: "diagram:Checkout")
         store.save(view: .diagram("Checkout"))
         store.flush()
 
@@ -139,7 +140,11 @@ final class LayoutStoreTests: XCTestCase {
         XCTAssertEqual(again.positions(for: "diagram:Checkout")["main.users"], CGPoint(x: 99, y: 5))
         XCTAssertEqual(again.positions(for: "diagram:Other"), [:])
         XCTAssertEqual(again.viewport(for: "diagram:Checkout"), .init(zoom: 0.5, x: 3, y: 4))
-        XCTAssertEqual(again.style, .compact)
+        XCTAssertEqual(again.style, .pipeline)
+        XCTAssertEqual(again.style(for: "main"), .compact)
+        XCTAssertEqual(again.style(for: "diagram:Checkout"), .pipeline)
+        // A diagram without a style of its own takes the file's last-used one.
+        XCTAssertEqual(again.style(for: "diagram:Other"), .pipeline)
         XCTAssertEqual(again.lastView, .diagram("Checkout"))
         // Another file has its own layout.
         let other = try XCTUnwrap(LayoutStore(for: URL(fileURLWithPath: "/tmp/other.schm"), directory: dir))

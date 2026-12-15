@@ -10,11 +10,24 @@ public enum LayeredLayout {
         public init(id: String, size: CGSize) { self.id = id; self.size = size }
     }
 
+    /// A relationship: `parent` goes left of `child`. Two edges are the same when parent and child match;
+    /// their weights are added up.
     public struct Edge: Hashable, Sendable {
         public var parent: String
         public var child: String
-        public init(parent: String, child: String) { self.parent = parent; self.child = child }
+        /// How strongly the two nodes want to be close and level with each other.
+        public var weight: CGFloat
+        /// The direction must hold (data lineage): such a component is never folded into bands,
+        /// so the parent always ends up left of the child.
+        public var strict: Bool
+        public init(parent: String, child: String, weight: CGFloat = 1, strict: Bool = false) {
+            self.parent = parent; self.child = child; self.weight = weight; self.strict = strict
+        }
+        public static func == (a: Edge, b: Edge) -> Bool { a.parent == b.parent && a.child == b.child }
+        public func hash(into h: inout Hasher) { h.combine(parent); h.combine(child) }
     }
+
+    fileprivate struct Link { var a: Int; var b: Int; var weight: CGFloat; var strict: Bool }
 
     public struct Spacing {
         public var horizontal: CGFloat
@@ -40,11 +53,17 @@ public enum LayeredLayout {
     public static func layout(nodes: [Node], edges: [Edge], spacing: Spacing = Spacing(), options: Options = Options()) -> [String: CGPoint] {
         guard !nodes.isEmpty else { return [:] }
         let index = Dictionary(nodes.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
-        var edgeSet: Set<Edge> = []
-        var pairs: [(Int, Int)] = []
+        var linkAt: [Edge: Int] = [:]
+        var pairs: [Link] = []
         for e in edges where e.parent != e.child {
-            guard let a = index[e.parent], let b = index[e.child], edgeSet.insert(e).inserted else { continue }
-            pairs.append((a, b))
+            guard let a = index[e.parent], let b = index[e.child] else { continue }
+            if let i = linkAt[e] {
+                pairs[i].weight = min(pairs[i].weight + e.weight, 4)
+                pairs[i].strict = pairs[i].strict || e.strict
+            } else {
+                linkAt[e] = pairs.count
+                pairs.append(Link(a: a, b: b, weight: e.weight, strict: e.strict))
+            }
         }
 
         // Union-find for connected components.
@@ -54,15 +73,15 @@ public enum LayeredLayout {
             while root[x] != x { root[x] = root[root[x]]; x = root[x] }
             return x
         }
-        for (a, b) in pairs { root[find(a)] = find(b) }
+        for l in pairs { root[find(l.a)] = find(l.b) }
         var components: [Int: [Int]] = [:]
         for i in nodes.indices { components[find(i), default: []].append(i) }
+        var linksOf: [Int: [Link]] = [:]
+        for l in pairs { linksOf[find(l.a), default: []].append(l) }
 
         var placed: [(members: [Int], positions: [Int: CGPoint], size: CGSize)] = []
-        for members in components.values {
-            let memberSet = Set(members)
-            let local = pairs.filter { memberSet.contains($0.0) }
-            let positions = layoutComponent(members: members.sorted(), edges: local, nodes: nodes, spacing: spacing, options: options)
+        for (key, members) in components {
+            let positions = layoutComponent(members: members.sorted(), edges: linksOf[key] ?? [], nodes: nodes, spacing: spacing, options: options)
             var maxX: CGFloat = 0, maxY: CGFloat = 0
             for (i, p) in positions {
                 maxX = max(maxX, p.x + nodes[i].size.width)
@@ -96,17 +115,18 @@ public enum LayeredLayout {
         return result
     }
 
-    private static func layoutComponent(members: [Int], edges: [(Int, Int)], nodes: [Node], spacing: Spacing, options: Options) -> [Int: CGPoint] {
+    private static func layoutComponent(members: [Int], edges: [Link], nodes: [Node], spacing: Spacing, options: Options) -> [Int: CGPoint] {
         if members.count == 1 { return [members[0]: .zero] }
 
         var children: [Int: [Int]] = [:]
         var parents: [Int: [Int]] = [:]
-        var neighbors: [Int: [Int]] = [:]
-        for (a, b) in edges {
-            children[a, default: []].append(b)
-            neighbors[a, default: []].append(b)
-            neighbors[b, default: []].append(a)
+        var neighbors: [Int: [(n: Int, w: CGFloat)]] = [:]
+        for l in edges {
+            children[l.a, default: []].append(l.b)
+            neighbors[l.a, default: []].append((l.b, l.weight))
+            neighbors[l.b, default: []].append((l.a, l.weight))
         }
+        let hasStrict = edges.contains { $0.strict }
 
         // Break cycles: drop DFS back edges for layering purposes.
         var state: [Int: Int] = [:]  // 1 = on stack, 2 = done
@@ -130,10 +150,12 @@ public enum LayeredLayout {
         var indegree: [Int: Int] = [:]
         for n in members { indegree[n] = parents[n]?.count ?? 0 }
         var queue = members.filter { indegree[$0] == 0 }
+        var qHead = 0
         var topo: [Int] = []
         var layer: [Int: Int] = [:]
-        while !queue.isEmpty {
-            let n = queue.removeFirst()
+        while qHead < queue.count {
+            let n = queue[qHead]
+            qHead += 1
             topo.append(n)
             for c in dag[n] ?? [] {
                 layer[c] = max(layer[c] ?? 0, (layer[n] ?? 0) + 1)
@@ -166,10 +188,11 @@ public enum LayeredLayout {
             for li in range {
                 let current = layers[li]
                 let keys = current.map { n -> Double in
-                    let ns = (neighbors[n] ?? []).filter { sweep % 2 == 0 ? layer[$0]! < li : layer[$0]! > li }
-                    let use = ns.isEmpty ? (neighbors[n] ?? []).filter { layer[$0]! != li } : ns
+                    let ns = (neighbors[n] ?? []).filter { sweep % 2 == 0 ? layer[$0.n]! < li : layer[$0.n]! > li }
+                    let use = ns.isEmpty ? (neighbors[n] ?? []).filter { layer[$0.n]! != li } : ns
                     guard !use.isEmpty else { return order[n]! }
-                    return use.reduce(0) { $0 + order[$1]! } / Double(use.count)
+                    let total = use.reduce(0) { $0 + Double($1.w) }
+                    return use.reduce(0) { $0 + order[$1.n]! * Double($1.w) } / total
                 }
                 layers[li] = zip(current, keys).enumerated()
                     .sorted { $0.element.1 != $1.element.1 ? $0.element.1 < $1.element.1 : $0.offset < $1.offset }
@@ -222,9 +245,10 @@ public enum LayeredLayout {
             for ci in range {
                 let col = columns[ci]
                 let desired = col.map { n -> CGFloat in
-                    let ns = (neighbors[n] ?? []).filter { columnOf[$0] != ci }
+                    let ns = (neighbors[n] ?? []).filter { columnOf[$0.n] != ci }
                     guard !ns.isEmpty else { return y[n]! }
-                    let center = ns.reduce(CGFloat(0)) { $0 + y[$1]! + nodes[$1].size.height / 2 } / CGFloat(ns.count)
+                    let total = ns.reduce(CGFloat(0)) { $0 + $1.w }
+                    let center = ns.reduce(CGFloat(0)) { $0 + ($1.w) * (y[$1.n]! + nodes[$1.n].size.height / 2) } / total
                     return center - nodes[n].size.height / 2
                 }
                 let placed = resolveOverlaps(desired: desired, heights: col.map { nodes[$0].size.height }, gap: spacing.vertical)
@@ -237,7 +261,7 @@ public enum LayeredLayout {
         let totalWidth = colWidths.reduce(0) { $0 + $1 + spacing.horizontal }
         let targetWidth = (area * 16 / 10).squareRoot() * 1.3
         var bands: [[Int]] = [Array(columns.indices)]
-        if options.wrapBands, totalWidth > targetWidth * 1.5 {
+        if options.wrapBands, !hasStrict, totalWidth > targetWidth * 1.5 {
             bands = []
             var band: [Int] = [], w: CGFloat = 0
             for ci in columns.indices {
@@ -308,6 +332,7 @@ public enum LayoutStyle: String, CaseIterable, Sendable {
     }
 }
 
+
 /// What the layout needs to know about a diagram: its tables, the relationships between them and its groups.
 /// Independent of the schema model; `DiagramModel.layoutGraph` builds it from a `.schm` file.
 public struct LayoutGraph: Equatable, Sendable {
@@ -319,243 +344,355 @@ public struct LayoutGraph: Equatable, Sendable {
 
     /// Table ids in file order.
     public var tableIDs: [String]
-    /// Referenced (or upstream) table first, referencing (or downstream) table second.
+    /// Referenced (or upstream) table first, referencing (or downstream) table second. References, lineage
+    /// and cross-database references, never embedding (see `embedParents`).
     public var edges: [LayeredLayout.Edge]
     public var groups: [Group]
+    /// Embedded document id -> the table it is drawn beside (the first table that holds it). Embeds are not
+    /// laid out on their own: they form one block with their parent, nested embeds beside their parent embed.
+    public var embedParents: [String: String]
 
-    public init(tableIDs: [String], edges: [LayeredLayout.Edge] = [], groups: [Group] = []) {
+    public init(tableIDs: [String], edges: [LayeredLayout.Edge] = [], groups: [Group] = [], embedParents: [String: String] = [:]) {
         self.tableIDs = tableIDs
         self.edges = edges
         self.groups = groups
+        self.embedParents = embedParents
     }
 }
 
-/// Lays out a whole diagram: each group is laid out as its own cluster, ungrouped tables
-/// form clusters by connectivity, and the clusters are then arranged with the same algorithm.
+/// Lays out a whole diagram.
+///
+/// The unit of layout is a *block*: a table together with the embedded documents hanging off it (named and
+/// inline, nested ones beside their parent embed). Relationships of an embed count for its block. Blocks are
+/// then arranged by the style:
+/// - Left to Right: each group is a cluster, ungrouped blocks form clusters by connectivity; clusters and the
+///   blocks inside them are laid out in layers (referenced tables left, lineage flowing left to right).
+/// - Pipeline: each group is a stage, every ungrouped block its own stage; stages are layered left to right.
+/// - Compact: blocks packed in rows or columns, related ones next to each other, clusters packed likewise.
+///
+/// A table in several groups is placed with the first group (file order) that has it; the frame of the other
+/// groups still encloses it, so frames of groups that share tables are kept next to each other.
 public enum SchemaLayout {
     public static let groupPadding: CGFloat = 28
     public static let groupTitleHeight: CGFloat = 30
+    /// Space between an embed and the table (or embed) it sits beside, and between sibling embeds.
+    public static let embedGapX: CGFloat = 40
+    public static let embedGapY: CGFloat = 16
 
     public static func compute(graph: LayoutGraph, sizes: [String: CGSize], style: LayoutStyle = .leftRight) -> [String: CGPoint] {
+        let prepared = prepare(graph, sizes)
         switch style {
-        case .leftRight: return leftRight(graph: graph, sizes: sizes)
-        case .pipeline: return pipeline(graph: graph, sizes: sizes)
-        case .compact: return compact(graph: graph, sizes: sizes)
+        case .leftRight: return leftRight(prepared)
+        case .pipeline: return pipeline(prepared)
+        case .compact: return compact(prepared)
         }
     }
 
-    private typealias Cluster = (id: String, members: [String], isGroup: Bool)
+    private static func size(_ id: String, _ sizes: [String: CGSize]) -> CGSize { sizes[id] ?? CGSize(width: 200, height: 100) }
 
-    /// Each TableGroup is a cluster; ungrouped tables form clusters by connected component.
-    private static func clusters(graph: LayoutGraph, edges: [LayeredLayout.Edge], groups: [LayoutGraph.Group]) -> (clusters: [Cluster], clusterOf: [String: String]) {
-        var clusterOf: [String: String] = [:]
-        var clusters: [Cluster] = []
-        for g in groups {
-            let id = "group:\(g.name)"
-            clusters.append((id, g.tableIDs, true))
-            for t in g.tableIDs { clusterOf[t] = id }
+    // MARK: blocks
+
+    /// Something laid out as a whole: member positions relative to its top-left corner.
+    private struct Unit {
+        var id: String
+        var local: [String: CGPoint]
+        var size: CGSize
+    }
+
+    private struct Cluster {
+        var id: String
+        var units: [String]
+        var isGroup: Bool
+    }
+
+    private struct Prepared {
+        var graph: LayoutGraph
+        /// Blocks in file order of their root.
+        var blocks: [Unit]
+        var blockOf: [String: String]
+        /// Edges between blocks, aggregated.
+        var edges: [LayeredLayout.Edge]
+        /// Groups holding at least one block, with each table in the first group that lists it only.
+        var groups: [LayoutGraph.Group]
+        /// Index in `groups` of the group each block is placed with.
+        var groupOfBlock: [String: Int]
+    }
+
+    private static func prepare(_ graph: LayoutGraph, _ sizes: [String: CGSize]) -> Prepared {
+        let known = Set(graph.tableIDs)
+        // Embed -> parent, cutting cycles (a malformed schema) by making one table of the cycle a root.
+        var parent: [String: String] = [:]
+        for id in graph.tableIDs {
+            if let p = graph.embedParents[id], p != id, known.contains(p) { parent[id] = p }
         }
-        // Ungrouped tables: connected components over ungrouped-only edges.
-        let ungrouped = graph.tableIDs.filter { clusterOf[$0] == nil }
-        if !ungrouped.isEmpty {
-            let set = Set(ungrouped)
-            var root: [String: String] = Dictionary(uniqueKeysWithValues: ungrouped.map { ($0, $0) })
+        for id in graph.tableIDs where parent[id] != nil {
+            var seen: Set<String> = [id], cur = id
+            while let p = parent[cur] {
+                if !seen.insert(p).inserted { parent[id] = nil; break }
+                cur = p
+            }
+        }
+        var children: [String: [String]] = [:]
+        for id in graph.tableIDs { if let p = parent[id] { children[p, default: []].append(id) } }
+
+        var blockOf: [String: String] = [:]
+        var blocks: [Unit] = []
+        var memberOrder: [String: [String]] = [:]
+        for id in graph.tableIDs where parent[id] == nil {
+            let tree = treeLayout(id, children: children, sizes: sizes)
+            blocks.append(Unit(id: id, local: tree.local, size: tree.size))
+            memberOrder[id] = tree.order
+            for m in tree.order { blockOf[m] = id }
+        }
+
+        var edgeAt: [LayeredLayout.Edge: Int] = [:]
+        var edges: [LayeredLayout.Edge] = []
+        for e in graph.edges {
+            guard let a = blockOf[e.parent], let b = blockOf[e.child], a != b else { continue }
+            let be = LayeredLayout.Edge(parent: a, child: b, weight: e.weight, strict: e.strict)
+            if let i = edgeAt[be] {
+                edges[i].weight = min(edges[i].weight + e.weight, 4)
+                edges[i].strict = edges[i].strict || e.strict
+            } else {
+                edgeAt[be] = edges.count
+                edges.append(be)
+            }
+        }
+
+        // Groups: a table belongs to the first group that lists it.
+        var seen: Set<String> = []
+        var groups: [LayoutGraph.Group] = []
+        var groupOfTable: [String: Int] = [:]
+        for g in graph.groups {
+            let ids = g.tableIDs.filter { known.contains($0) && seen.insert($0).inserted }
+            guard !ids.isEmpty else { continue }
+            for t in ids { groupOfTable[t] = groups.count }
+            groups.append(.init(name: g.name, tableIDs: ids))
+        }
+        var groupOfBlock: [String: Int] = [:]
+        for b in blocks {
+            // The root decides; an embed in a group while its root isn't only matters then.
+            if let g = (memberOrder[b.id] ?? []).lazy.compactMap({ groupOfTable[$0] }).first { groupOfBlock[b.id] = g }
+        }
+        return Prepared(graph: graph, blocks: blocks, blockOf: blockOf, edges: edges, groups: groups, groupOfBlock: groupOfBlock)
+    }
+
+    /// A table with its embeds: embeds right of their parent, nested ones further right, siblings stacked.
+    /// A parent shorter than its embeds is centered on them.
+    private static func treeLayout(_ root: String, children: [String: [String]], sizes: [String: CGSize]) -> (local: [String: CGPoint], size: CGSize, order: [String]) {
+        var height: [String: CGFloat] = [:]
+        func subtree(_ id: String) -> CGFloat {
+            let own = size(id, sizes).height
+            let kids = children[id] ?? []
+            guard !kids.isEmpty else { height[id] = own; return own }
+            let stack = kids.reduce(CGFloat(0)) { $0 + subtree($1) } + embedGapY * CGFloat(kids.count - 1)
+            height[id] = max(own, stack)
+            return height[id]!
+        }
+        _ = subtree(root)
+        var local: [String: CGPoint] = [:]
+        var order: [String] = []
+        var width: CGFloat = 0
+        func place(_ id: String, x: CGFloat, top: CGFloat) {
+            let s = size(id, sizes)
+            let total = height[id]!
+            local[id] = CGPoint(x: x, y: (top + (total - s.height) / 2).rounded())
+            order.append(id)
+            width = max(width, x + s.width)
+            var y = top
+            for k in children[id] ?? [] {
+                place(k, x: x + s.width + embedGapX, top: y)
+                y += height[k]! + embedGapY
+            }
+        }
+        place(root, x: 0, top: 0)
+        return (local, CGSize(width: width, height: height[root]!), order)
+    }
+
+    // MARK: composing
+
+    /// Puts `parts` at `positions` inside one unit; a group box adds padding and room for the title.
+    private static func compose(_ id: String, parts: [Unit], positions: [String: CGPoint], padded: Bool) -> Unit {
+        let dx = padded ? groupPadding : 0, dy = padded ? groupPadding + groupTitleHeight : 0
+        var local: [String: CGPoint] = [:]
+        var w: CGFloat = 0, h: CGFloat = 0
+        for part in parts {
+            let o = positions[part.id] ?? .zero
+            for (m, p) in part.local { local[m] = CGPoint(x: o.x + p.x + dx, y: o.y + p.y + dy) }
+            w = max(w, o.x + part.size.width); h = max(h, o.y + part.size.height)
+        }
+        return Unit(id: id, local: local, size: CGSize(width: w + dx * 2, height: h + dy + (padded ? groupPadding : 0)))
+    }
+
+    private static func flatten(_ units: [Unit], at origins: [String: CGPoint]) -> [String: CGPoint] {
+        var result: [String: CGPoint] = [:]
+        result.reserveCapacity(units.reduce(0) { $0 + $1.local.count })
+        for u in units {
+            let o = origins[u.id] ?? .zero
+            for (m, p) in u.local { result[m] = CGPoint(x: o.x + p.x, y: o.y + p.y) }
+        }
+        return result
+    }
+
+    private static func nodes(_ units: [Unit]) -> [LayeredLayout.Node] { units.map { .init(id: $0.id, size: $0.size) } }
+
+    /// Each group is a cluster; ungrouped blocks form clusters by connected component.
+    private static func clusters(_ p: Prepared) -> (clusters: [Cluster], clusterOf: [String: String]) {
+        var clusters: [Cluster] = []
+        var clusterOf: [String: String] = [:]
+        var members: [[String]] = Array(repeating: [], count: p.groups.count)
+        for b in p.blocks { if let g = p.groupOfBlock[b.id] { members[g].append(b.id) } }
+        for (i, g) in p.groups.enumerated() where !members[i].isEmpty {
+            let id = "group:\(g.name)"
+            clusters.append(Cluster(id: id, units: members[i], isGroup: true))
+            for m in members[i] { clusterOf[m] = id }
+        }
+        let free = p.blocks.map(\.id).filter { p.groupOfBlock[$0] == nil }
+        if !free.isEmpty {
+            var root = Dictionary(uniqueKeysWithValues: free.map { ($0, $0) })
             func find(_ x: String) -> String {
                 var x = x
-                while root[x]! != x { x = root[x]! }
+                while root[x]! != x { root[x] = root[root[x]!]!; x = root[x]! }
                 return x
             }
-            for e in edges where set.contains(e.parent) && set.contains(e.child) { root[find(e.parent)] = find(e.child) }
+            for e in p.edges where root[e.parent] != nil && root[e.child] != nil { root[find(e.parent)] = find(e.child) }
             var comps: [String: [String]] = [:]
-            var orderKeys: [String] = []
-            for t in ungrouped {
+            var keys: [String] = []
+            for t in free {
                 let r = find(t)
-                if comps[r] == nil { orderKeys.append(r) }
+                if comps[r] == nil { keys.append(r) }
                 comps[r, default: []].append(t)
             }
-            for r in orderKeys {
+            for r in keys {
                 let id = "free:\(r)"
-                clusters.append((id, comps[r]!, false))
+                clusters.append(Cluster(id: id, units: comps[r]!, isGroup: false))
                 for t in comps[r]! { clusterOf[t] = id }
             }
         }
         return (clusters, clusterOf)
     }
 
-    private static func edges(_ graph: LayoutGraph) -> [LayeredLayout.Edge] { graph.edges }
-
-    private static func size(_ id: String, _ sizes: [String: CGSize]) -> CGSize { sizes[id] ?? CGSize(width: 200, height: 100) }
-
-    /// Group members (tables that exist, each in one group only), skipping empty groups.
-    private static func groups(_ graph: LayoutGraph) -> [LayoutGraph.Group] {
-        var seen: Set<String> = []
-        let known = Set(graph.tableIDs)
-        return graph.groups.compactMap { g in
-            var g = g
-            g.tableIDs = g.tableIDs.filter { known.contains($0) && seen.insert($0).inserted }
-            return g.tableIDs.isEmpty ? nil : g
+    /// Edges between clusters (or stages) from the block edges, plus a link between groups that share tables.
+    private static func unitEdges(_ p: Prepared, unitOf: [String: String]) -> [LayeredLayout.Edge] {
+        var out: [LayeredLayout.Edge] = []
+        for e in p.edges {
+            guard let a = unitOf[e.parent], let b = unitOf[e.child], a != b else { continue }
+            out.append(.init(parent: a, child: b, weight: e.weight, strict: e.strict))
         }
+        // A table listed in several groups sits with the first; keep the other groups next to it.
+        for g in p.graph.groups {
+            guard let mine = p.groups.firstIndex(where: { $0.name == g.name }) else { continue }
+            let myUnit = "group:\(p.groups[mine].name)"
+            for t in g.tableIDs {
+                guard let b = p.blockOf[t], let u = unitOf[b], u != myUnit else { continue }
+                out.append(.init(parent: min(u, myUnit), child: max(u, myUnit), weight: 1.5))
+            }
+        }
+        return out
     }
 
-    /// Positions relative to a group box's top-left corner, and the box size.
-    private static func boxed(_ positions: [String: CGPoint], sizes: [String: CGSize]) -> (positions: [String: CGPoint], size: CGSize) {
-        var w: CGFloat = 0, h: CGFloat = 0
-        for (id, p) in positions {
-            let s = size(id, sizes)
-            w = max(w, p.x + s.width); h = max(h, p.y + s.height)
-        }
-        return (positions.mapValues { CGPoint(x: $0.x + groupPadding, y: $0.y + groupPadding + groupTitleHeight) },
-                CGSize(width: w + groupPadding * 2, height: h + groupPadding * 2 + groupTitleHeight))
-    }
+    // MARK: styles
 
     /// Referenced tables on the left, referencing tables on the right; groups are clusters.
-    private static func leftRight(graph: LayoutGraph, sizes: [String: CGSize]) -> [String: CGPoint] {
-        let edges = edges(graph)
-        let nodes = graph.tableIDs.map { LayeredLayout.Node(id: $0, size: size($0, sizes)) }
-        let groups = groups(graph)
-        if groups.isEmpty { return LayeredLayout.layout(nodes: nodes, edges: edges) }
-        let (clusters, clusterOf) = clusters(graph: graph, edges: edges, groups: groups)
-
-        var local: [String: [String: CGPoint]] = [:]
-        var clusterSizes: [String: CGSize] = [:]
-        for c in clusters {
-            let members = Set(c.members)
-            let positions = LayeredLayout.layout(
-                nodes: nodes.filter { members.contains($0.id) },
-                edges: edges.filter { members.contains($0.parent) && members.contains($0.child) })
-            var w: CGFloat = 0, h: CGFloat = 0
-            for (id, p) in positions {
-                let s = sizes[id] ?? .zero
-                w = max(w, p.x + s.width); h = max(h, p.y + s.height)
-            }
-            if c.isGroup {
-                local[c.id] = positions.mapValues { CGPoint(x: $0.x + groupPadding, y: $0.y + groupPadding + groupTitleHeight) }
-                clusterSizes[c.id] = CGSize(width: w + groupPadding * 2, height: h + groupPadding * 2 + groupTitleHeight)
-            } else {
-                local[c.id] = positions
-                clusterSizes[c.id] = CGSize(width: w, height: h)
-            }
+    private static func leftRight(_ p: Prepared) -> [String: CGPoint] {
+        let blockByID = Dictionary(uniqueKeysWithValues: p.blocks.map { ($0.id, $0) })
+        if p.groups.isEmpty {
+            return flatten(p.blocks, at: LayeredLayout.layout(nodes: nodes(p.blocks), edges: p.edges))
         }
-
-        let clusterEdges = edges.compactMap { e -> LayeredLayout.Edge? in
-            guard let a = clusterOf[e.parent], let b = clusterOf[e.child], a != b else { return nil }
-            return LayeredLayout.Edge(parent: a, child: b)
+        let (clusters, clusterOf) = clusters(p)
+        var units: [Unit] = []
+        for c in clusters {
+            let members = Set(c.units)
+            let parts = c.units.compactMap { blockByID[$0] }
+            let positions = LayeredLayout.layout(
+                nodes: nodes(parts), edges: p.edges.filter { members.contains($0.parent) && members.contains($0.child) })
+            units.append(compose(c.id, parts: parts, positions: positions, padded: c.isGroup))
         }
         let origins = LayeredLayout.layout(
-            nodes: clusters.map { LayeredLayout.Node(id: $0.id, size: clusterSizes[$0.id]!) },
-            edges: clusterEdges,
+            nodes: nodes(units), edges: unitEdges(p, unitOf: clusterOf),
             spacing: .init(horizontal: 160, vertical: 60, component: 120))
-
-        var result: [String: CGPoint] = [:]
-        for c in clusters {
-            let o = origins[c.id] ?? .zero
-            for (id, p) in local[c.id] ?? [:] { result[id] = CGPoint(x: o.x + p.x, y: o.y + p.y) }
-        }
-        return result
+        return flatten(units, at: origins)
     }
 
-    /// Left to right along the data lineage. Each TableGroup is a stage: its tables stacked in one
-    /// column, upstream tables on top. Every ungrouped table is its own stage. A stage sits right of
-    /// every stage it depends on (except along cycles); stages at the same depth share a column.
-    private static func pipeline(graph: LayoutGraph, sizes: [String: CGSize]) -> [String: CGPoint] {
-        let edges = edges(graph)
+    /// Left to right along the data lineage. Each group is a stage: its blocks stacked in one column, upstream
+    /// first (a group with lineage inside keeps its own columns, so data still flows left to right). Every
+    /// ungrouped block is its own stage. A stage sits right of every stage it depends on (except along
+    /// cycles); stages at the same depth share a column.
+    private static func pipeline(_ p: Prepared) -> [String: CGPoint] {
+        let blockByID = Dictionary(uniqueKeysWithValues: p.blocks.map { ($0.id, $0) })
+        var units: [Unit] = []
         var unitOf: [String: String] = [:]
-        var local: [String: [String: CGPoint]] = [:]
-        var units: [LayeredLayout.Node] = []
         let gap = LayeredLayout.Spacing().vertical
-        for g in groups(graph) {
-            let id = "group:\(g.name)"
-            let members = Set(g.tableIDs)
-            // Lineage order inside the stage: the left-right layout's columns, read top to bottom.
-            let inner = LayeredLayout.layout(
-                nodes: g.tableIDs.map { LayeredLayout.Node(id: $0, size: size($0, sizes)) },
-                edges: edges.filter { members.contains($0.parent) && members.contains($0.child) },
-                options: .init(splitTallLayers: false, wrapBands: false))
-            let order = g.tableIDs.sorted { a, b in
-                let pa = inner[a] ?? .zero, pb = inner[b] ?? .zero
-                return pa.x != pb.x ? pa.x < pb.x : pa.y < pb.y
+        let (clusters, _) = clusters(p)
+        for c in clusters {
+            if c.isGroup {
+                let members = Set(c.units)
+                let parts = c.units.compactMap { blockByID[$0] }
+                let inner = p.edges.filter { members.contains($0.parent) && members.contains($0.child) }
+                let layered = LayeredLayout.layout(nodes: nodes(parts), edges: inner, options: .init(splitTallLayers: false, wrapBands: false))
+                var positions = layered
+                if !inner.contains(where: \.strict) {
+                    let order = parts.map(\.id).sorted { a, b in
+                        let pa = layered[a] ?? .zero, pb = layered[b] ?? .zero
+                        return pa.x != pb.x ? pa.x < pb.x : pa.y < pb.y
+                    }
+                    positions = [:]
+                    var y: CGFloat = 0
+                    for id in order { positions[id] = CGPoint(x: 0, y: y); y += blockByID[id]!.size.height + gap }
+                }
+                units.append(compose(c.id, parts: parts, positions: positions, padded: true))
+                for b in c.units { unitOf[b] = c.id }
             }
-            var column: [String: CGPoint] = [:]
-            var y: CGFloat = 0
-            for t in order { column[t] = CGPoint(x: 0, y: y); y += size(t, sizes).height + gap }
-            let box = boxed(column, sizes: sizes)
-            local[id] = box.positions
-            units.append(.init(id: id, size: box.size))
-            for t in g.tableIDs { unitOf[t] = id }
         }
-        for t in graph.tableIDs where unitOf[t] == nil {
-            let id = "table:\(t)"
-            local[id] = [t: .zero]
-            units.append(.init(id: id, size: size(t, sizes)))
-            unitOf[t] = id
-        }
-        let unitEdges = edges.compactMap { e -> LayeredLayout.Edge? in
-            guard let a = unitOf[e.parent], let b = unitOf[e.child], a != b else { return nil }
-            return LayeredLayout.Edge(parent: a, child: b)
+        for b in p.blocks where p.groupOfBlock[b.id] == nil {
+            units.append(b)
+            unitOf[b.id] = b.id
         }
         let origins = LayeredLayout.layout(
-            nodes: units, edges: unitEdges,
+            nodes: nodes(units), edges: unitEdges(p, unitOf: unitOf),
             spacing: .init(horizontal: 180, vertical: 50, component: 120),
             options: .init(splitTallLayers: false, wrapBands: false))
-        var result: [String: CGPoint] = [:]
-        for u in units {
-            let o = origins[u.id] ?? .zero
-            for (id, p) in local[u.id] ?? [:] { result[id] = CGPoint(x: o.x + p.x, y: o.y + p.y) }
-        }
-        return result
+        return flatten(units, at: origins)
     }
 
-    /// As little empty space as possible: each group (and each set of connected ungrouped tables)
-    /// is packed into rows with related tables next to each other, then the clusters are packed.
-    private static func compact(graph: LayoutGraph, sizes: [String: CGSize]) -> [String: CGPoint] {
-        let edges = edges(graph)
-        let (clusters, _) = clusters(graph: graph, edges: edges, groups: groups(graph))
+    /// As little empty space as possible: each group (and each set of connected ungrouped blocks) is packed
+    /// into rows or columns with related blocks next to each other, then the clusters are packed.
+    private static func compact(_ p: Prepared) -> [String: CGPoint] {
+        let blockByID = Dictionary(uniqueKeysWithValues: p.blocks.map { ($0.id, $0) })
+        let (clusters, _) = clusters(p)
         var neighbors: [String: [String]] = [:]
-        for e in edges where e.parent != e.child {
+        for e in p.edges {
             neighbors[e.parent, default: []].append(e.child)
             neighbors[e.child, default: []].append(e.parent)
         }
-        var local: [String: [String: CGPoint]] = [:]
-        var boxes: [(id: String, size: CGSize)] = []
+        var units: [Unit] = []
         for c in clusters {
-            let order = relatedOrder(c.members, neighbors: neighbors)
-            let packed = shelfPack(order.map { ($0, size($0, sizes)) }, gapX: 50, gapY: 40)
-            if c.isGroup {
-                let box = boxed(packed, sizes: sizes)
-                local[c.id] = box.positions
-                boxes.append((c.id, box.size))
-            } else {
-                local[c.id] = packed
-                var w: CGFloat = 0, h: CGFloat = 0
-                for (id, p) in packed { w = max(w, p.x + size(id, sizes).width); h = max(h, p.y + size(id, sizes).height) }
-                boxes.append((c.id, CGSize(width: w, height: h)))
-            }
+            let order = relatedOrder(c.units, neighbors: neighbors)
+            let parts = order.compactMap { blockByID[$0] }
+            let packed = shelfPack(parts.map { ($0.id, $0.size) }, gapX: 50, gapY: 36)
+            units.append(compose(c.id, parts: parts, positions: packed, padded: c.isGroup))
         }
         // Big clusters first; ties keep the order of the file.
-        let ordered = boxes.enumerated().sorted {
+        let ordered = units.enumerated().sorted {
             let a = $0.element.size.width * $0.element.size.height, b = $1.element.size.width * $1.element.size.height
             return a != b ? a > b : $0.offset < $1.offset
         }.map(\.element)
-        let origins = shelfPack(ordered, gapX: 70, gapY: 60)
-        var result: [String: CGPoint] = [:]
-        for c in clusters {
-            let o = origins[c.id] ?? .zero
-            for (id, p) in local[c.id] ?? [:] { result[id] = CGPoint(x: o.x + p.x, y: o.y + p.y) }
-        }
-        return result
+        let origins = shelfPack(ordered.map { ($0.id, $0.size) }, gapX: 70, gapY: 60)
+        return flatten(units, at: origins)
     }
 
     /// Breadth-first from the most connected table, so related tables end up next to each other.
     static func relatedOrder(_ members: [String], neighbors: [String: [String]]) -> [String] {
         let set = Set(members)
-        let degree = Dictionary(uniqueKeysWithValues: members.map { ($0, neighbors[$0]?.filter(set.contains).count ?? 0) })
+        let degree = Dictionary(members.map { ($0, neighbors[$0]?.filter(set.contains).count ?? 0) }, uniquingKeysWith: { a, _ in a })
         let byDegree = members.enumerated().sorted { degree[$0.element]! != degree[$1.element]! ? degree[$0.element]! > degree[$1.element]! : $0.offset < $1.offset }.map(\.element)
         var seen: Set<String> = [], order: [String] = []
         for start in byDegree where !seen.contains(start) {
-            var queue = [start]
+            var queue = [start], head = 0
             seen.insert(start)
-            while !queue.isEmpty {
-                let n = queue.removeFirst()
+            while head < queue.count {
+                let n = queue[head]
+                head += 1
                 order.append(n)
                 let next = (neighbors[n] ?? []).filter { set.contains($0) && !seen.contains($0) }
                 for m in next.sorted(by: { degree[$0]! > degree[$1]! }) where seen.insert(m).inserted { queue.append(m) }
@@ -564,46 +701,87 @@ public enum SchemaLayout {
         return order
     }
 
-    /// Rows of items in the given order. Tries every row width at which the wrapping changes and keeps
-    /// the one with the smallest bounding box, penalizing shapes far from 16:10.
+    /// Rows (or columns) of items in the given order. Tries every width (height) at which the wrapping
+    /// changes, in both directions, and keeps the smallest bounding box, penalizing shapes far from 16:10.
+    /// Columns suit blocks that are about as wide as each other but differ a lot in height.
     static func shelfPack(_ items: [(id: String, size: CGSize)], gapX: CGFloat, gapY: CGFloat) -> [String: CGPoint] {
-        func pack(_ limit: CGFloat) -> (positions: [String: CGPoint], size: CGSize) {
+        func pack(_ limit: CGFloat, columns: Bool) -> (positions: [String: CGPoint], size: CGSize) {
             var result: [String: CGPoint] = [:]
-            var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0, width: CGFloat = 0
+            result.reserveCapacity(items.count)
+            var main: CGFloat = 0, cross: CGFloat = 0, shelf: CGFloat = 0, extent: CGFloat = 0
+            let gapMain = columns ? gapY : gapX, gapCross = columns ? gapX : gapY
             for item in items {
-                if x > 0, x + item.size.width > limit {
-                    x = 0; y += rowHeight + gapY; rowHeight = 0
+                let len = columns ? item.size.height : item.size.width
+                let depth = columns ? item.size.width : item.size.height
+                if main > 0, main + len > limit {
+                    main = 0; cross += shelf + gapCross; shelf = 0
                 }
-                result[item.id] = CGPoint(x: x, y: y)
-                width = max(width, x + item.size.width)
-                x += item.size.width + gapX
-                rowHeight = max(rowHeight, item.size.height)
+                result[item.id] = columns ? CGPoint(x: cross, y: main) : CGPoint(x: main, y: cross)
+                extent = max(extent, main + len)
+                main += len + gapMain
+                shelf = max(shelf, depth)
             }
-            return (result, CGSize(width: width, height: y + rowHeight))
+            let size = CGSize(width: extent, height: cross + shelf)
+            return (result, columns ? CGSize(width: size.height, height: size.width) : size)
         }
         func score(_ s: CGSize) -> CGFloat {
             guard s.width > 0, s.height > 0 else { return 0 }
             let ratio = s.width / s.height
             return s.width * s.height * max(ratio / 1.6, 1.6 / ratio)
         }
-        // Candidate widths: the end of each prefix of items laid out in one row.
-        var candidates: [CGFloat] = []
-        var acc: CGFloat = 0
-        for item in items { acc += item.size.width; candidates.append(acc); acc += gapX }
-        // Big inputs: a sample of widths is plenty and keeps this linear-ish.
-        let stride = max(1, candidates.count / 200)
-        var best = pack(candidates.last ?? 0)
+        var best = pack(.infinity, columns: false)
         var bestScore = score(best.size)
-        for i in Swift.stride(from: 0, to: candidates.count, by: stride) {
-            let p = pack(candidates[i])
-            let sc = score(p.size)
-            if sc < bestScore { best = p; bestScore = sc }
+        for columns in [false, true] {
+            var candidates: [CGFloat] = []
+            var acc: CGFloat = 0
+            for item in items {
+                acc += columns ? item.size.height : item.size.width
+                candidates.append(acc)
+                acc += columns ? gapY : gapX
+            }
+            // Big inputs: a sample of limits is plenty and keeps this linear-ish.
+            let stride = max(1, candidates.count / 100)
+            for i in Swift.stride(from: 0, to: candidates.count, by: stride) {
+                let r = pack(candidates[i], columns: columns)
+                let sc = score(r.size)
+                if sc < bestScore { best = r; bestScore = sc }
+            }
         }
         return best.positions
     }
 
-    /// Places tables that have no position yet next to an already placed neighbor,
-    /// or to the right of everything, without moving existing tables.
+    // MARK: new tables
+
+    /// Free-space lookup on a coarse grid, so placing many new tables stays fast.
+    private struct Occupancy {
+        struct Cell: Hashable { var x: Int; var y: Int }
+        static let cell: CGFloat = 400
+        var grid: [Cell: [CGRect]] = [:]
+
+        private static func cells(_ r: CGRect) -> (x: ClosedRange<Int>, y: ClosedRange<Int>) {
+            (Int((r.minX / cell).rounded(.down))...Int((r.maxX / cell).rounded(.down)),
+             Int((r.minY / cell).rounded(.down))...Int((r.maxY / cell).rounded(.down)))
+        }
+
+        mutating func insert(_ r: CGRect) {
+            let c = Self.cells(r)
+            for x in c.x { for y in c.y { grid[Cell(x: x, y: y), default: []].append(r) } }
+        }
+
+        func isFree(_ r: CGRect, margin: CGFloat = 20) -> Bool {
+            let probe = r.insetBy(dx: -margin, dy: -margin)
+            let c = Self.cells(probe)
+            for x in c.x { for y in c.y {
+                if grid[Cell(x: x, y: y)]?.contains(where: { $0.intersects(probe) }) == true { return false }
+            } }
+            return true
+        }
+    }
+
+    /// Places tables that have no position yet, without moving existing tables. An embed goes right of its
+    /// parent (nested ones right of their parent embed); any other table goes next to its strongest placed
+    /// neighbor (left of it when the new table feeds it, right otherwise), else next to the other members of
+    /// its group, else to the right of everything.
     public static func placeNew(graph: LayoutGraph, sizes: [String: CGSize], existing: [String: CGPoint], style: LayoutStyle = .leftRight) -> [String: CGPoint] {
         let known = Set(graph.tableIDs)
         var result = existing.filter { known.contains($0.key) }
@@ -612,23 +790,61 @@ public enum SchemaLayout {
         if result.isEmpty { return compute(graph: graph, sizes: sizes, style: style) }
 
         func rect(_ id: String) -> CGRect { CGRect(origin: result[id]!, size: sizes[id] ?? .zero) }
-        func free(_ r: CGRect) -> Bool { !result.keys.contains { rect($0).insetBy(dx: -20, dy: -20).intersects(r) } }
+        var occupied = Occupancy()
+        for id in graph.tableIDs where result[id] != nil { occupied.insert(rect(id)) }
         let bounds = result.keys.map(rect).reduce(CGRect.null) { $0.union($1) }
         var fallbackX = bounds.maxX + 160
-        for id in missing {
+
+        var neighbors: [String: [(id: String, isChild: Bool, weight: CGFloat)]] = [:]
+        for e in graph.edges where e.parent != e.child {
+            neighbors[e.parent, default: []].append((e.child, true, e.weight))
+            neighbors[e.child, default: []].append((e.parent, false, e.weight))
+        }
+        var groupOf: [String: Int] = [:]
+        for (i, g) in graph.groups.enumerated() { for t in g.tableIDs where groupOf[t] == nil { groupOf[t] = i } }
+
+        // Parents before their embeds.
+        func depth(_ id: String) -> Int {
+            var d = 0, cur = id
+            while let p = graph.embedParents[cur], known.contains(p), d < 64 { d += 1; cur = p }
+            return d
+        }
+        var keyed: [(id: String, depth: Int, offset: Int)] = []
+        for (i, id) in missing.enumerated() { keyed.append((id, depth(id), i)) }
+        keyed.sort { $0.depth != $1.depth ? $0.depth < $1.depth : $0.offset < $1.offset }
+        let order = keyed.map(\.id)
+
+        func settle(_ id: String, _ origin: CGPoint, step: CGFloat) {
+            var candidate = CGRect(origin: origin, size: sizes[id] ?? CGSize(width: 200, height: 100))
+            for _ in 0..<400 where !occupied.isFree(candidate) { candidate.origin.y += step }
+            result[id] = candidate.origin
+            occupied.insert(candidate)
+        }
+
+        for id in order {
             let size = sizes[id] ?? CGSize(width: 200, height: 100)
-            let neighbor = graph.edges.lazy.compactMap { e -> String? in
-                if e.parent == id, result[e.child] != nil { return e.child }
-                if e.child == id, result[e.parent] != nil { return e.parent }
-                return nil
-            }.first
-            if let n = neighbor {
-                let nr = rect(n)
-                var candidate = CGRect(origin: CGPoint(x: nr.maxX + 110, y: nr.minY), size: size)
-                for _ in 0..<200 where !free(candidate) { candidate.origin.y += 40 }
-                result[id] = candidate.origin
+            if let p = graph.embedParents[id], p != id, result[p] != nil {
+                let pr = rect(p)
+                settle(id, CGPoint(x: pr.maxX + embedGapX, y: pr.minY), step: 20)
+                continue
+            }
+            let best = (neighbors[id] ?? []).filter { result[$0.id] != nil }
+                .reduce(nil as (id: String, isChild: Bool, weight: CGFloat)?) { $0 == nil || $1.weight > $0!.weight ? $1 : $0 }
+            if let n = best {
+                let nr = rect(n.id)
+                let x = n.isChild ? nr.minX - size.width - 110 : nr.maxX + 110
+                settle(id, CGPoint(x: x, y: nr.minY), step: 40)
+            } else if let g = groupOf[id] {
+                let placed = graph.groups[g].tableIDs.filter { result[$0] != nil }.map(rect)
+                if placed.isEmpty {
+                    settle(id, CGPoint(x: fallbackX, y: bounds.minY), step: 40)
+                    fallbackX += size.width + 60
+                } else {
+                    let u = placed.reduce(CGRect.null) { $0.union($1) }
+                    settle(id, CGPoint(x: u.maxX + groupPadding + 40, y: u.minY), step: 40)
+                }
             } else {
-                result[id] = CGPoint(x: fallbackX, y: bounds.minY)
+                settle(id, CGPoint(x: fallbackX, y: bounds.minY), step: 40)
                 fallbackX += size.width + 60
             }
         }
