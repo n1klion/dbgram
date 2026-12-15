@@ -420,7 +420,8 @@ final class DocumentModel {
     /// Shows what a `dbgram open` request asks for. Unknown names are ignored (the CLI checks them first).
     func reveal(_ request: OpenRequest) {
         guard let fileModel else { return }
-        if let g = request.group, let group = fileModel.findGroup(g) { selectView(.group(group.name)) }
+        if let d = request.diagram, let view = fileModel.findView(d) { selectView(view) }
+        else if let g = request.group, let group = fileModel.findGroup(g) { selectView(.group(group.name)) }
         if let name = request.table, let table = fileModel.findTable(name) {
             if schema.table(id: table.id) == nil { selectView(.main) }
             select(table.id, focus: true)

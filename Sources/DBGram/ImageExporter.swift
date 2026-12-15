@@ -77,56 +77,28 @@ enum ImageExporter {
         guard CGImageDestinationFinalize(dest) else { throw CocoaError(.fileWriteUnknown) }
     }
 
-    /// `DBGram --render input.schm output.png [--dark] [--scale N] [--style S] [--diagram NAME] [--group NAME]` (also `dbgram render …`)
-    static func runCommandLine(_ args: [String]) -> Int32 {
-        guard let i = args.firstIndex(of: "--render"), args.count > i + 2 else {
-            FileHandle.standardError.write("usage: dbgram render input.schm output.png [--dark] [--scale N] [--style leftRight|pipeline|compact] [--diagram NAME] [--group NAME]\n".data(using: .utf8)!)
-            return 2
+    /// `dbgram render FILE OUT.png …` (arguments already parsed). Names are checked before anything is drawn.
+    static func run(_ a: RenderArguments) throws -> Int32 {
+        let input = URL(fileURLWithPath: a.input), output = URL(fileURLWithPath: a.output)
+        let t0 = Date()
+        let source = try CLI.readSource(a.input)
+        let file = SchmKit.parse(source)
+        let names = try NameResolver(file: file).resolve(diagram: a.diagram, group: a.group, path: a.input)
+        guard let model = DiagramModel(file: file, view: names.view, source: source) else { return 1 }
+        let t1 = Date()
+        var scene = DiagramScene(schema: model, positions: [:])
+        scene.positions = SchemaLayout.compute(graph: model.layoutGraph, sizes: scene.sizes, style: a.style)
+        let t2 = Date()
+        guard let image = render(scene, theme: a.dark ? .dark : .light, scale: CGFloat(a.scale)) else {
+            throw CLIError("\(a.input): nothing to render", status: 1)
         }
-        let input = URL(fileURLWithPath: args[i + 1]), output = URL(fileURLWithPath: args[i + 2])
-        func option(_ name: String) -> String? {
-            args.firstIndex(of: name).flatMap { args.count > $0 + 1 ? args[$0 + 1] : nil }
-        }
-        let scale = option("--scale").flatMap(Double.init) ?? 2
-        guard let style = option("--style").map({ LayoutStyle(rawValue: $0) }) ?? .leftRight else {
-            FileHandle.standardError.write("unknown style; use one of: \(LayoutStyle.allCases.map(\.rawValue).joined(separator: ", "))\n".data(using: .utf8)!)
-            return 2
-        }
-        do {
-            let t0 = Date()
-            let source = try String(contentsOf: input, encoding: .utf8)
-            let file = SchmKit.parse(source)
-            var view = DiagramView.main
-            if let name = option("--diagram") {
-                guard let d = file.diagrams.first(where: { $0.name == name }) else {
-                    FileHandle.standardError.write("error: no diagram '\(name)'; available: \(file.diagrams.map(\.name).joined(separator: ", "))\n".data(using: .utf8)!)
-                    return 1
-                }
-                view = .diagram(d.name)
-            } else if let name = option("--group") {
-                guard let g = DiagramModel(file: file)?.findGroup(name) else {
-                    FileHandle.standardError.write("error: no group '\(name)'; available: \(file.groups.map(\.name).joined(separator: ", "))\n".data(using: .utf8)!)
-                    return 1
-                }
-                view = .group(g.name)
-            }
-            guard let model = DiagramModel(file: file, view: view, source: source) else { return 1 }
-            let t1 = Date()
-            var scene = DiagramScene(schema: model, positions: [:])
-            scene.positions = SchemaLayout.compute(graph: model.layoutGraph, sizes: scene.sizes, style: style)
-            let t2 = Date()
-            guard let image = render(scene, theme: args.contains("--dark") ? .dark : .light, scale: CGFloat(scale)) else { return 1 }
-            try writePNG(image, to: output)
-            let t3 = Date()
-            for d in file.diagnostics { print(DiagnosticFormat.cli(d, path: input.path)) }
-            print(String(format: "%d tables, %d refs | parse %.1fms, measure+layout %.1fms, render %.1fms",
-                         model.tables.count, model.refs.count,
-                         t1.timeIntervalSince(t0) * 1000, t2.timeIntervalSince(t1) * 1000, t3.timeIntervalSince(t2) * 1000))
-            return 0
-        } catch {
-            FileHandle.standardError.write("error: \(error.localizedDescription)\n".data(using: .utf8)!)
-            return 1
-        }
+        do { try writePNG(image, to: output) } catch { throw CLIError("\(a.output): can't write the image: \(error.localizedDescription)", status: 1) }
+        let t3 = Date()
+        for d in file.diagnostics { print(DiagnosticFormat.cli(d, path: input.path)) }
+        print(String(format: "%d tables, %d refs | parse %.1fms, measure+layout %.1fms, render %.1fms",
+                     model.tables.count, model.refs.count,
+                     t1.timeIntervalSince(t0) * 1000, t2.timeIntervalSince(t1) * 1000, t3.timeIntervalSince(t2) * 1000))
+        return 0
     }
 }
 
