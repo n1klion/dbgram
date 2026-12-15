@@ -57,14 +57,14 @@ postgres shop {
     slug varchar [unique, not null]
   }
 
-  table products {
+  table products [color: #0E9F8E, note: 'What customers browse'] {
     id uuid [pk]
     category_id integer [not null, ref: > categories.id]
     name varchar [not null]
     description text
     is_active boolean [not null, default: true]
     created_at timestamptz [not null, default: `now()`]
-    note: 'What customers browse. Price and stock live on the variant.'
+    note: 'Price and stock live on the variant.'
   }
 
   table product_variants {
@@ -97,7 +97,7 @@ postgres shop {
     }
   }
 
-  table orders {
+  table orders [color: #D6409F] {
     id uuid [pk]
     customer_id uuid [ref: > customers.id, note: 'Empty for guest checkout']
     shipping_address_id uuid [not null, ref: > addresses.id]
@@ -140,6 +140,22 @@ postgres shop {
     percent_off smallint [not null]
     expires_at timestamptz
   }
+
+  view order_totals [from: (orders, order_items)] {
+    order_id uuid
+    items integer
+    total_cents bigint
+    as: '''
+      SELECT o.id AS order_id, sum(i.quantity) AS items, sum(i.quantity * i.unit_price_cents) AS total_cents
+      FROM orders o JOIN order_items i ON i.order_id = o.id GROUP BY o.id
+    '''
+  }
+
+  materialized view top_variants [from: order_items] {
+    variant_id uuid
+    sold bigint
+    as: 'SELECT variant_id, sum(quantity) AS sold FROM order_items GROUP BY variant_id'
+  }
 }
 
 group customers [color: #3E63DD] {
@@ -151,5 +167,14 @@ group catalog [color: #0E9F8E] {
 }
 
 group orders [color: #D6409F] {
-  orders, order_items, payments, shipments, coupons
+  orders, order_items, payments, shipments, coupons, order_totals
+}
+
+diagram "Checkout" {
+  shop.customers, shop.carts, shop.cart_items, shop.product_variants, shop.orders, shop.coupons
+  note: 'From the cart to the order'
+}
+
+diagram "Reports" {
+  shop.orders, shop.order_items, shop.order_totals, shop.top_variants
 }
