@@ -4,8 +4,8 @@ import AppKit
 /// `scripts/screenshots.sh` uses them to regenerate the README images.
 enum DebugHooks {
     /// DBGRAM_SCREENSHOT=out.png renders the whole window to a PNG a few seconds after opening, then quits.
-    /// Optional: DBGRAM_APPEARANCE=light|dark, DBGRAM_SELECT_TABLE=name,
-    /// DBGRAM_SELECT_REF=table.column (a relationship by its source column), DBGRAM_VIEW_GROUP=name.
+    /// Optional: DBGRAM_APPEARANCE=light|dark, DBGRAM_SELECT_TABLE=db.name,
+    /// DBGRAM_SELECT_REF=table.column (a relationship by its source column), DBGRAM_VIEW=diagram or group name, DBGRAM_SHOW_ISSUES=1.
     static func screenshotIfRequested(_ model: DocumentModel) {
         let env = ProcessInfo.processInfo.environment
         guard let out = env["DBGRAM_SCREENSHOT"] else { return }
@@ -14,12 +14,14 @@ enum DebugHooks {
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
             model.canvas?.window?.setContentSize(NSSize(width: 1440, height: 860))
-            if let g = env["DBGRAM_VIEW_GROUP"] { model.selectView(g) }
+            if let g = env["DBGRAM_VIEW"] ?? env["DBGRAM_VIEW_GROUP"] { model.selectView(named: g) }
             if let t = env["DBGRAM_SELECT_TABLE"] { model.select(t, focus: false) }
             if let r = env["DBGRAM_SELECT_REF"] {
-                let parts = r.split(separator: ".", maxSplits: 1).map(String.init)
-                if parts.count == 2, let i = model.schema.refs.firstIndex(where: { $0.from.tableID == parts[0] && $0.from.columns == [parts[1]] }) {
-                    model.selectRef(i, reveal: false)
+                if let dot = r.lastIndex(of: ".") {
+                    let table = String(r[..<dot]), column = String(r[r.index(after: dot)...])
+                    if let i = model.schema.refs.firstIndex(where: { $0.from.table == table && $0.from.columns == [column] }) {
+                        model.selectRef(i, reveal: false)
+                    }
                 }
             }
         }

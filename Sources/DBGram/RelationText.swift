@@ -1,15 +1,21 @@
-import DBMLKit
+import DBGramCore
+import SchmKit
 
 /// Human-readable pieces of a relationship, shared by the canvas tooltip and the inspector.
 struct RelationText {
-    let ref: Ref
+    let ref: DiagramRef
 
-    init(_ ref: Ref) { self.ref = ref }
+    init(_ ref: DiagramRef) { self.ref = ref }
 
     var from: String { Self.endpoint(ref.from) }
     var to: String { Self.endpoint(ref.to) }
 
     var kind: String {
+        switch ref.kind {
+        case .embedding: return "embedded document"
+        case .lineage: return "data lineage"
+        case .reference: break
+        }
         let base: String
         switch (ref.from.cardinality, ref.to.cardinality) {
         case (.many, .one): base = "many-to-one"
@@ -17,34 +23,50 @@ struct RelationText {
         case (.one, .one): base = "one-to-one"
         case (.many, .many): base = "many-to-many"
         }
-        return ref.from.isOptional || ref.to.isOptional ? base + ", optional" : base
+        var text = ref.from.isOptional || ref.to.isOptional ? base + ", optional" : base
+        if ref.crossDatabase { text += ", across databases" }
+        return text
     }
 
     /// "one", "many", "zero or one", "zero or many".
-    static func side(_ e: RefEndpoint) -> String {
+    static func side(_ e: RefEnd) -> String {
         let base = e.cardinality == .many ? "many" : "one"
         return e.isOptional ? "zero or \(base)" : base
     }
 
-    /// The DBML operator as written: `>`, `<`, `-` or `<>`.
+    /// The operator as written in a `ref`: `>`, `<`, `-` or `<>`.
     var op: String {
-        let core: String
-        switch (ref.from.cardinality, ref.to.cardinality) {
-        case (.many, .one): core = ">"
-        case (.one, .many): core = "<"
-        case (.one, .one): core = "-"
-        case (.many, .many): core = "<>"
+        switch ref.kind {
+        case .embedding: return "⊃"
+        case .lineage: return "⇢"
+        case .reference: break
         }
-        return (ref.from.isOptional ? "?" : "") + core + (ref.to.isOptional ? "?" : "")
+        switch (ref.from.cardinality, ref.to.cardinality) {
+        case (.many, .one): return ">"
+        case (.one, .many): return "<"
+        case (.one, .one): return "-"
+        case (.many, .many): return "<>"
+        }
     }
 
     /// A plain-language explanation, e.g. "Each row of sessions points to one row of users;
     /// a row of users can have many rows of sessions."
     var sentence: String {
-        // `?` on a side means that side may be absent, so rows on the *other* side may have no match.
+        switch ref.kind {
+        case .embedding:
+            return "\(Self.endpoint(ref.from)) holds \(ref.from.cardinality == .many ? "an array of " : "a ")document of type \(ref.to.table). The document is stored inside its parent, not in a collection of its own."
+        case .lineage:
+            return "Data flows from \(ref.from.table) into \(ref.to.table)."
+        case .reference:
+            break
+        }
         var notes: [String] = []
-        if ref.to.isOptional { notes.append("A row of \(ref.from.tableID) may have no matching \(ref.to.tableID).") }
-        if ref.from.isOptional { notes.append("A row of \(ref.to.tableID) may have no matching \(ref.from.tableID).") }
+        // The side that is pointed at is optional: a row on the other side may have no match.
+        if ref.to.isOptional { notes.append("A row of \(ref.from.table) may have no matching \(ref.to.table).") }
+        if ref.from.isOptional { notes.append("A row of \(ref.to.table) may have no matching \(ref.from.table).") }
+        if ref.crossDatabase {
+            notes.append("The two tables are in different databases, so no database enforces this relationship.")
+        }
         return ([baseSentence] + notes).joined(separator: " ")
     }
 
@@ -52,15 +74,16 @@ struct RelationText {
         let child = ref.child, parent = ref.parent
         switch (ref.from.cardinality, ref.to.cardinality) {
         case (.one, .one):
-            return "Each row of \(ref.from.tableID) matches at most one row of \(ref.to.tableID), and the other way round."
+            return "Each row of \(ref.from.table) matches at most one row of \(ref.to.table), and the other way round."
         case (.many, .many):
-            return "Rows of \(ref.from.tableID) and \(ref.to.tableID) can be linked in any combination."
+            return "Rows of \(ref.from.table) and \(ref.to.table) can be linked in any combination."
         default:
-            return "Each row of \(child.tableID) points to one row of \(parent.tableID); a row of \(parent.tableID) can have many rows of \(child.tableID)."
+            return "Each row of \(child.table) points to one row of \(parent.table); a row of \(parent.table) can have many rows of \(child.table)."
         }
     }
 
-    static func endpoint(_ e: RefEndpoint) -> String {
-        e.columns.count == 1 ? "\(e.tableID).\(e.columns[0])" : "\(e.tableID).(\(e.columns.joined(separator: ", ")))"
+    static func endpoint(_ e: RefEnd) -> String {
+        if e.columns.isEmpty { return e.table }
+        return e.columns.count == 1 ? "\(e.table).\(e.columns[0])" : "\(e.table).(\(e.columns.joined(separator: ", ")))"
     }
 }

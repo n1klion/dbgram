@@ -1,5 +1,6 @@
 import AppKit
-import DBMLKit
+import DBGramCore
+import SchmKit
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -26,6 +27,12 @@ struct ContentView: View {
                 if !model.hasContent { EmptyStateView(open: openPanel, paste: pasteFromClipboard, openRecent: open) }
                 if let error = model.loadError { banner(error, systemImage: "exclamationmark.triangle.fill", color: .red) }
                 else if !model.schema.diagnostics.isEmpty { issuesButton }
+                // Screenshots can't capture a popover, so DBGRAM_SHOW_ISSUES=1 pins the list on the canvas.
+                if ProcessInfo.processInfo.environment["DBGRAM_SHOW_ISSUES"] != nil, !model.schema.diagnostics.isEmpty {
+                    DiagnosticsList(diagnostics: model.schema.diagnostics, path: model.diagnosticsPath)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+                        .padding(.bottom, 60).padding(.leading, 14)
+                }
             }
         }
         .inspector(isPresented: $showInspector) {
@@ -62,26 +69,18 @@ struct ContentView: View {
     private var subtitle: String {
         guard model.hasContent else { return "" }
         let counts = "\(model.schema.tables.count) tables · \(model.schema.refs.count) refs"
-        return model.viewGroup.map { "\($0) · \(counts)" } ?? counts
+        return model.view == .main ? counts : "\(model.title(of: model.view)) · \(counts)"
     }
 
-    private var filteredGroups: [(name: String, color: Color?, tables: [DBMLKit.Table])] {
+    /// The sidebar content: tables of the current view that match the search, grouped by database.
+    private var filteredSections: [(database: Database, tables: [SchmTable])] {
         let q = search.trimmingCharacters(in: .whitespaces).lowercased()
-        let matches: (DBMLKit.Table) -> Bool = { t in
-            q.isEmpty || t.displayName.lowercased().contains(q) || t.columns.contains { $0.name.lowercased().contains(q) }
+        return model.schema.tablesByDatabase.compactMap { section in
+            let shown = q.isEmpty ? section.tables : section.tables.filter { t in
+                t.displayName.lowercased().contains(q) || t.columns.contains { $0.name.lowercased().contains(q) }
+            }
+            return shown.isEmpty ? nil : (section.database, shown)
         }
-        let style = model.style
-        var result: [(String, Color?, [DBMLKit.Table])] = []
-        var grouped: Set<String> = []
-        for g in model.schema.groups {
-            let tables = g.tableIDs.compactMap { model.schema.table(id: $0) }
-            grouped.formUnion(g.tableIDs)
-            let shown = tables.filter(matches)
-            if !shown.isEmpty { result.append((g.name, style?.groupColors[g.name].map(Color.init(nsColor:)), shown)) }
-        }
-        let rest = model.schema.tables.filter { !grouped.contains($0.id) && matches($0) }
-        if !rest.isEmpty { result.append((model.schema.groups.isEmpty ? "Tables" : "Other", nil, rest)) }
-        return result
     }
 
     private var sidebar: some View {
@@ -92,7 +91,7 @@ struct ContentView: View {
                     .textFieldStyle(.plain)
                     .focused($searchFocused)
                     .onSubmit {
-                        if let first = filteredGroups.first?.tables.first { model.select(first.id, focus: true) }
+                        if let first = filteredSections.first?.tables.first { model.select(first.id, focus: true) }
                     }
                 if !search.isEmpty {
                     Button { search = "" } label: { Image(systemName: "xmark.circle.fill") }
@@ -107,9 +106,9 @@ struct ContentView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 1, pinnedViews: [.sectionHeaders]) {
-                        ForEach(filteredGroups, id: \.name) { group in
+                        ForEach(filteredSections, id: \.database.name) { section in
                             Section {
-                                ForEach(group.tables) { t in
+                                ForEach(section.tables, id: \.id) { t in
                                     SidebarRow(table: t, color: model.style?.headerColors[t.id] ?? Palette.neutral,
                                                selected: model.selectedTables.contains(t.id)) {
                                         // ⌘/⇧-click adds to the selection, like on the canvas.
@@ -120,9 +119,10 @@ struct ContentView: View {
                                 }
                             } header: {
                                 HStack(spacing: 6) {
-                                    if let c = group.color { Circle().fill(c).frame(width: 7, height: 7) }
-                                    Text(group.name).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                                    EngineBadge(engine: section.database.engine)
+                                    Text(section.database.name).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                                     Spacer()
+                                    Text("\(section.tables.count)").font(.caption).monospacedDigit().foregroundStyle(.tertiary)
                                 }
                                 .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 4)
                                 .background(.bar)
@@ -143,17 +143,23 @@ struct ContentView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .navigation) {
-            if !model.file.groups.isEmpty {
-                Picker("Group", selection: Binding(get: { model.viewGroup ?? "" }, set: { model.selectView($0.isEmpty ? nil : $0) })) {
-                    Text("All Tables  (\(model.file.tables.count))").tag("")
-                    Divider()
-                    ForEach(model.file.groups, id: \.name) { g in
-                        Text("\(g.name)  (\(g.tableIDs.count))").tag(g.name)
+            if model.views.count > 1 {
+                Picker("Diagram", selection: Binding(get: { model.view.storageKey }, set: { key in
+                    if let v = DiagramView(storageKey: key) { model.selectView(v) }
+                })) {
+                    ForEach(model.diagramViews, id: \.storageKey) { v in
+                        Text("\(model.title(of: v))  (\(model.tableCount(of: v)))").tag(v.storageKey)
+                    }
+                    if !model.groupViews.isEmpty {
+                        Divider()
+                        ForEach(model.groupViews, id: \.storageKey) { v in
+                            Text("\(model.title(of: v))  (\(model.tableCount(of: v)))").tag(v.storageKey)
+                        }
                     }
                 }
                 .pickerStyle(.menu)
-                .frame(minWidth: 160)
-                .help("Show one table group (⌘[ and ⌘] switch)")
+                .frame(minWidth: 180)
+                .help("Show a diagram or group (⌘[ and ⌘] switch)")
             }
         }
         ToolbarItemGroup(placement: .primaryAction) {
@@ -177,7 +183,7 @@ struct ContentView: View {
             .help("Auto-arrange tables (\(model.layoutStyle.title), ⌘⇧L). Use the arrow to pick a style.")
             Menu {
                 Button("Open…", action: openPanel)
-                Button("Paste DBML from Clipboard", action: pasteFromClipboard)
+                Button("Paste Schema from Clipboard", action: pasteFromClipboard)
                 Divider()
                 Button("Export PNG…") { model.exportPNG() }
                 Button("Export Visible Area as PNG…") { model.exportPNG(visibleOnly: true) }
@@ -187,28 +193,19 @@ struct ContentView: View {
     }
 
     private var issuesButton: some View {
-        Button { showIssues.toggle() } label: {
-            Label("\(model.schema.diagnostics.count) issue\(model.schema.diagnostics.count == 1 ? "" : "s")", systemImage: "exclamationmark.triangle.fill")
+        let diagnostics = model.schema.diagnostics
+        let hasErrors = diagnostics.contains { $0.severity == .error }
+        return Button { showIssues.toggle() } label: {
+            Label(DiagnosticFormat.summary(diagnostics), systemImage: hasErrors ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
                 .font(.callout.weight(.medium))
                 .padding(.horizontal, 12).padding(.vertical, 7)
                 .background(.regularMaterial, in: Capsule())
-                .foregroundStyle(.orange)
+                .foregroundStyle(hasErrors ? .red : .orange)
         }
         .buttonStyle(.plain)
         .padding(14)
         .popover(isPresented: $showIssues) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(Array(model.schema.diagnostics.enumerated()), id: \.offset) { _, d in
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text("\(d.line)").font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 36, alignment: .trailing)
-                            Text(d.message).font(.callout).foregroundStyle(d.severity == .error ? .red : .primary)
-                        }
-                    }
-                }
-                .padding(12)
-            }
-            .frame(width: 420, height: min(300, CGFloat(model.schema.diagnostics.count) * 24 + 30))
+            DiagnosticsList(diagnostics: diagnostics, path: model.diagnosticsPath)
         }
     }
 
@@ -246,7 +243,7 @@ struct ContentView: View {
 
     private func openPanel() {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [UTType(filenameExtension: "dbml") ?? .plainText, .plainText]
+        panel.allowedContentTypes = [UTType("dev.n1klion.schm") ?? UTType(filenameExtension: "schm") ?? .plainText, .plainText]
         panel.allowsMultipleSelection = true
         guard panel.runModal() == .OK else { return }
         for url in panel.urls { open(url) }
@@ -264,7 +261,7 @@ struct ContentView: View {
     }
 }
 
-/// Window for DBML pasted from the clipboard.
+/// Window for a schema pasted from the clipboard.
 struct PasteWindowView: View {
     @State private var url: URL?
     @State private var text = Opener.takePaste()
@@ -274,7 +271,7 @@ struct PasteWindowView: View {
 }
 
 private struct SidebarRow: View {
-    let table: DBMLKit.Table
+    let table: SchmTable
     let color: NSColor
     let selected: Bool
     let action: () -> Void
@@ -332,14 +329,14 @@ struct EmptyStateView: View {
                 .font(.system(size: 54, weight: .light))
                 .foregroundStyle(.secondary)
             VStack(spacing: 6) {
-                Text("Open a DBML schema").font(.title2.weight(.semibold))
-                Text("Drop a .dbml file here, open one, or paste DBML from the clipboard.\nThe diagram reloads automatically when the file changes.")
+                Text("Open a Schematic schema").font(.title2.weight(.semibold))
+                Text("Drop a .schm file here, open one, or paste schema text from the clipboard.\nThe diagram reloads automatically when the file changes.")
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
             }
             HStack(spacing: 10) {
                 Button("Open File…", action: open).keyboardShortcut("o").controlSize(.large).buttonStyle(.borderedProminent)
-                Button("Paste DBML", action: paste).controlSize(.large)
+                Button("Paste Schema", action: paste).controlSize(.large)
             }
             let recents = RecentFiles.all
             if !recents.isEmpty {
@@ -371,6 +368,59 @@ struct EmptyStateView: View {
     }
 }
 
+// MARK: diagnostics
+
+/// `line:col severity[code] message`, one row each. Clicking a row copies `path:line:col`.
+struct DiagnosticsList: View {
+    let diagnostics: [Diagnostic]
+    let path: String
+    @State private var copied: Int?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(Array(diagnostics.enumerated()), id: \.offset) { i, d in
+                    Button {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(DiagnosticFormat.location(d, path: path), forType: .string)
+                        copied = i
+                    } label: {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text("\(d.line):\(d.col)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                                .frame(width: 52, alignment: .trailing)
+                            Text("\(d.severity.rawValue)[\(d.code)]").font(.caption.monospaced().weight(.semibold))
+                                .foregroundStyle(d.severity == .error ? Color.red : Color.orange)
+                            Text(d.message).font(.callout).fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 0)
+                            if copied == i { Text("copied").font(.caption).foregroundStyle(.secondary) }
+                        }
+                        .padding(.vertical, 3).padding(.horizontal, 4)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Copy \(DiagnosticFormat.location(d, path: path))")
+                }
+            }
+            .padding(10)
+        }
+        .frame(width: 560, height: min(320, CGFloat(diagnostics.count) * 26 + 24))
+    }
+}
+
+/// The engine of a database as a small pill: PG, Mongo, CH.
+struct EngineBadge: View {
+    let engine: Engine
+
+    var body: some View {
+        Text(engine.badge)
+            .font(.system(size: 9.5, weight: .bold))
+            .padding(.horizontal, 5).padding(.vertical, 1.5)
+            .background(RoundedRectangle(cornerRadius: 4).fill(Color(nsColor: Palette.engine(engine))))
+            .foregroundStyle(.white)
+            .help(engine.title)
+    }
+}
+
 // MARK: inspector
 
 struct InspectorView: View {
@@ -384,30 +434,41 @@ struct InspectorView: View {
         } else if let id = model.selection, let table = model.schema.table(id: id) {
             TableInspector(model: model, table: table)
         } else {
-            VStack(alignment: .leading, spacing: 14) {
-                if let p = model.schema.project {
-                    Text(p.name.isEmpty ? "Project" : p.name).font(.title3.weight(.semibold))
-                    if let db = p.databaseType { Label(db, systemImage: "cylinder.split.1x2").foregroundStyle(.secondary) }
-                    if let note = p.note { Text(note).textSelection(.enabled).font(.callout) }
-                    Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    if let p = model.schema.project {
+                        Text(p.name ?? "Project").font(.title3.weight(.semibold))
+                        if let note = p.note { Text(note).textSelection(.enabled).font(.callout) }
+                        Divider()
+                    }
+                    ForEach(model.schema.tablesByDatabase, id: \.database.name) { section in
+                        HStack(spacing: 8) {
+                            EngineBadge(engine: section.database.engine)
+                            Text(section.database.name).fontWeight(.medium)
+                            Spacer()
+                            Text("\(section.tables.count) \(section.tables.count == 1 ? "table" : "tables")").font(.caption).foregroundStyle(.secondary)
+                        }
+                        if let note = section.database.note { Text(note).font(.callout).foregroundStyle(.secondary) }
+                    }
+                    if !model.schema.tables.isEmpty { Divider() }
+                    Text("Select a table to see its columns, notes and relationships.")
+                        .foregroundStyle(.secondary).font(.callout)
+                    VStack(alignment: .leading, spacing: 6) {
+                        shortcut("Pan", "two-finger scroll / space + drag / right-drag")
+                        shortcut("Zoom", "pinch / ⌘ + scroll / mouse wheel")
+                        shortcut("Fit", "⌘0 or F")
+                        shortcut("Find", "⌘F")
+                        shortcut("Diagrams", "⌘[ and ⌘] switch")
+                        shortcut("Focus table", "double-click")
+                        shortcut("Select", "drag a rectangle; ⌘/⇧-click; ⌘A")
+                        shortcut("Move", "drag, or arrow keys (⇧ = 10 pt)")
+                        shortcut("Relationship", "click a line; double-click to show both ends")
+                    }
+                    .font(.caption)
                 }
-                Text("Select a table to see its columns, notes and relationships.")
-                    .foregroundStyle(.secondary).font(.callout)
-                VStack(alignment: .leading, spacing: 6) {
-                    shortcut("Pan", "two-finger scroll / space + drag / right-drag")
-                    shortcut("Zoom", "pinch / ⌘ + scroll / mouse wheel")
-                    shortcut("Fit", "⌘0 or F")
-                    shortcut("Find", "⌘F")
-                    shortcut("Focus table", "double-click")
-                    shortcut("Select", "drag a rectangle; ⌘/⇧-click; ⌘A")
-                    shortcut("Move", "drag, or arrow keys (⇧ = 10 pt)")
-                    shortcut("Relationship", "click a line; double-click to show both ends")
-                }
-                .font(.caption)
-                Spacer()
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -426,7 +487,7 @@ private struct MultiTableInspector: View {
     var body: some View {
         let tables = model.schema.tables.filter { model.selectedTables.contains($0.id) }
         let refs = model.schema.refs.enumerated().filter {
-            model.selectedTables.contains($0.element.from.tableID) && model.selectedTables.contains($0.element.to.tableID)
+            model.selectedTables.contains($0.element.from.table) && model.selectedTables.contains($0.element.to.table)
         }
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
@@ -436,13 +497,13 @@ private struct MultiTableInspector: View {
 
                 section("Tables")
                 VStack(alignment: .leading, spacing: 2) {
-                    ForEach(tables) { t in
+                    ForEach(tables, id: \.id) { t in
                         Button { model.canvas?.center(on: t.id) } label: {
                             HStack(spacing: 8) {
                                 RoundedRectangle(cornerRadius: 3)
                                     .fill(Color(nsColor: model.style?.headerColors[t.id] ?? Palette.neutral))
                                     .frame(width: 10, height: 10)
-                                Text(t.displayName).lineLimit(1).truncationMode(.middle)
+                                Text(t.id).lineLimit(1).truncationMode(.middle)
                                 Spacer()
                                 Text("\(t.columns.count)").font(.caption).monospacedDigit().foregroundStyle(.tertiary)
                             }
@@ -450,7 +511,7 @@ private struct MultiTableInspector: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .help("Show \(t.displayName)")
+                        .help("Show \(t.id)")
                     }
                 }
 
@@ -458,7 +519,7 @@ private struct MultiTableInspector: View {
                     section("Relationships between them")
                     ForEach(refs, id: \.offset) { index, r in
                         Button { model.selectRef(index, reveal: true) } label: {
-                            Text("\(r.from.tableID).\(r.from.columns.joined(separator: ", ")) \(RelationText(r).op) \(r.to.tableID).\(r.to.columns.joined(separator: ", "))")
+                            Text("\(RelationText(r).from) \(RelationText(r).op) \(RelationText(r).to)")
                                 .font(.system(.callout, design: .monospaced))
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .contentShape(Rectangle())
@@ -478,20 +539,27 @@ private struct MultiTableInspector: View {
 
 private struct TableInspector: View {
     let model: DocumentModel
-    let table: DBMLKit.Table
+    let table: SchmTable
 
     var body: some View {
-        let refs = model.schema.refs.enumerated().filter { $0.element.from.tableID == table.id || $0.element.to.tableID == table.id }
+        let refs = model.schema.refs.enumerated().filter { $0.element.from.table == table.id || $0.element.to.table == table.id }
+        let database = model.schema.database(of: table)
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 8) {
                     RoundedRectangle(cornerRadius: 4)
                         .fill(Color(nsColor: model.style?.headerColors[table.id] ?? Palette.neutral))
                         .frame(width: 14, height: 14)
-                    Text(table.displayName).font(.title3.weight(.semibold)).textSelection(.enabled)
+                    Text(table.localName).font(.title3.weight(.semibold)).textSelection(.enabled)
                 }
-                if let g = model.style?.groupOf[table.id] {
-                    Label(g, systemImage: "square.dashed").font(.callout).foregroundStyle(.secondary)
+                if let database {
+                    HStack(spacing: 6) {
+                        EngineBadge(engine: database.engine)
+                        Text("\(database.name) · \(table.kind.keyword)").font(.callout).foregroundStyle(.secondary)
+                    }
+                }
+                if let groups = model.style?.groupsOf[table.id] {
+                    Label(groups.joined(separator: ", "), systemImage: "square.dashed").font(.callout).foregroundStyle(.secondary)
                 }
                 if let note = table.note {
                     Text(note).font(.callout).textSelection(.enabled)
@@ -502,7 +570,7 @@ private struct TableInspector: View {
                 section("Columns")
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(table.columns.enumerated()), id: \.offset) { _, c in
-                        ColumnRow(column: c, enumValues: model.schema.enums.first { $0.name == c.type || $0.id == c.type }?.values)
+                        ColumnRow(column: c, enumValues: model.schema.enumType(of: c)?.values)
                         Divider().opacity(0.5)
                     }
                 }
@@ -511,10 +579,10 @@ private struct TableInspector: View {
                     section("Indexes")
                     ForEach(Array(table.indexes.enumerated()), id: \.offset) { _, idx in
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Text("(\(idx.columns.joined(separator: ", ")))").font(.system(.callout, design: .monospaced))
-                            if idx.isPrimaryKey { Badge(text: "pk") }
-                            if idx.isUnique { Badge(text: "unique") }
-                            if let t = idx.type { Badge(text: t) }
+                            Text("(\(idx.columns.map(\.expr).joined(separator: ", ")))").font(.system(.callout, design: .monospaced))
+                            if idx.pk { Badge(text: "pk") }
+                            if idx.unique { Badge(text: "unique") }
+                            if let t = idx.kind { Badge(text: t) }
                             Spacer()
                         }
                         if let n = idx.name { Text(n).font(.caption).foregroundStyle(.secondary) }
@@ -524,15 +592,15 @@ private struct TableInspector: View {
                 if !refs.isEmpty {
                     section("Relationships")
                     ForEach(refs, id: \.offset) { index, r in
-                        let other = r.from.tableID == table.id ? r.to : r.from
-                        let mine = r.from.tableID == table.id ? r.from : r.to
+                        let other = r.from.table == table.id ? r.to : r.from
+                        let mine = r.from.table == table.id ? r.from : r.to
                         Button { model.selectRef(index, reveal: true) } label: {
                             HStack(spacing: 6) {
-                                Text(mine.columns.joined(separator: ", ")).font(.system(.callout, design: .monospaced))
-                                Text(symbol(mine.cardinality, other.cardinality)).foregroundStyle(.secondary)
-                                Text("\(other.tableID).\(other.columns.joined(separator: ", "))")
+                                Text(mine.columns.isEmpty ? "·" : mine.columns.joined(separator: ", ")).font(.system(.callout, design: .monospaced))
+                                Text(symbol(r, mine: mine, other: other)).foregroundStyle(.secondary)
+                                Text(RelationText.endpoint(other))
                                     .font(.system(.callout, design: .monospaced))
-                                    .foregroundStyle(Color.accentColor)
+                                    .foregroundStyle(r.crossDatabase ? Color(nsColor: Theme.current(NSApp.effectiveAppearance).crossEdge) : Color.accentColor)
                                 Spacer()
                             }
                             .contentShape(Rectangle())
@@ -545,8 +613,13 @@ private struct TableInspector: View {
         }
     }
 
-    private func symbol(_ a: Cardinality, _ b: Cardinality) -> String {
-        switch (a, b) {
+    private func symbol(_ r: DiagramRef, mine: RefEnd, other: RefEnd) -> String {
+        switch r.kind {
+        case .embedding: return r.from.table == table.id ? "⊃" : "⊂"
+        case .lineage: return r.from.table == table.id ? "⇢" : "⇠"
+        case .reference: break
+        }
+        switch (mine.cardinality, other.cardinality) {
         case (.many, .one): return "→"
         case (.one, .many): return "←"
         case (.one, .one): return "—"
@@ -562,7 +635,7 @@ private struct TableInspector: View {
 private struct RelationInspector: View {
     let model: DocumentModel
     let index: Int
-    let ref: Ref
+    let ref: DiagramRef
 
     var body: some View {
         let text = RelationText(ref)
@@ -576,11 +649,16 @@ private struct RelationInspector: View {
                     Badge(text: text.kind)
                     Text(text.op).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
                     Spacer()
-                    Text("line \(ref.line)").font(.caption).foregroundStyle(.tertiary)
+                    if let line = model.schema.line(of: ref.span) { Text("line \(line)").font(.caption).foregroundStyle(.tertiary) }
                 }
                 Text(text.sentence).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                if let note = ref.note {
+                    Text(note).font(.callout).textSelection(.enabled)
+                        .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(.quaternary.opacity(0.5)))
+                }
 
-                EndpointCard(model: model, end: ref.from)
+                EndpointCard(model: model, end: ref.from, showsCardinality: ref.kind == .reference)
                 HStack {
                     Spacer()
                     Image(systemName: ref.from.cardinality == .many && ref.to.cardinality == .one ? "arrow.down" :
@@ -588,7 +666,7 @@ private struct RelationInspector: View {
                         .foregroundStyle(.secondary)
                     Spacer()
                 }
-                EndpointCard(model: model, end: ref.to)
+                EndpointCard(model: model, end: ref.to, showsCardinality: ref.kind == .reference)
 
                 if ref.onDelete != nil || ref.onUpdate != nil {
                     Text("ACTIONS").font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 4)
@@ -609,36 +687,37 @@ private struct RelationInspector: View {
 /// One side of a relationship: its table (click to jump there), cardinality and column details.
 private struct EndpointCard: View {
     let model: DocumentModel
-    let end: RefEndpoint
+    let end: RefEnd
+    let showsCardinality: Bool
 
     var body: some View {
-        let table = model.schema.table(id: end.tableID)
+        let table = model.schema.table(id: end.table)
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 RoundedRectangle(cornerRadius: 3)
-                    .fill(Color(nsColor: model.style?.headerColors[end.tableID] ?? Palette.neutral))
+                    .fill(Color(nsColor: model.style?.headerColors[end.table] ?? Palette.neutral))
                     .frame(width: 10, height: 10)
-                Button { model.select(end.tableID, focus: true) } label: {
-                    Text(table?.displayName ?? end.tableID).fontWeight(.semibold).foregroundStyle(Color.accentColor)
+                Button { model.select(end.table, focus: true) } label: {
+                    Text(end.table).fontWeight(.semibold).foregroundStyle(Color.accentColor)
                 }
                 .buttonStyle(.plain)
                 .help("Go to table")
                 Spacer()
-                Text(RelationText.side(end)).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                if showsCardinality { Text(RelationText.side(end)).font(.caption.weight(.medium)).foregroundStyle(.secondary) }
             }
-            ForEach(end.columns, id: \.self) { name in
-                let column = table?.columnIndex(named: name).map { table!.columns[$0] }
+            ForEach(Array(end.columnIndexes.enumerated()), id: \.offset) { _, i in
+                let column = table.flatMap { $0.columns.indices.contains(i) ? $0.columns[i] : nil }
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        if column?.isPrimaryKey == true { Image(systemName: "key.fill").font(.caption2).foregroundStyle(.orange) }
-                        else if column?.isForeignKey == true { Image(systemName: "link").font(.caption2).foregroundStyle(.blue) }
-                        Text(name).font(.system(.callout, design: .monospaced))
+                        if column?.pk == true { Image(systemName: "key.fill").font(.caption2).foregroundStyle(.orange) }
+                        else if column?.fk == true { Image(systemName: "link").font(.caption2).foregroundStyle(.blue) }
+                        Text(column?.name ?? "?").font(.system(.callout, design: .monospaced))
                         Spacer()
-                        Text(column?.type ?? "missing column").font(.system(.caption, design: .monospaced))
+                        Text(column?.ty.text ?? "missing column").font(.system(.caption, design: .monospaced))
                             .foregroundStyle(column == nil ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
                     }
                     if let c = column {
-                        let flags = [c.isNotNull || c.isPrimaryKey ? "not null" : "nullable", c.isUnique ? "unique" : nil].compactMap { $0 }
+                        let flags = [c.notNull || c.pk ? "not null" : "nullable", c.unique ? "unique" : nil].compactMap { $0 }
                         Text(flags.joined(separator: " · ")).font(.caption).foregroundStyle(.tertiary)
                         if let note = c.note { Text(note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
                     }
@@ -652,20 +731,20 @@ private struct EndpointCard: View {
 }
 
 private struct ColumnRow: View {
-    let column: Column
+    let column: SchmColumn
     let enumValues: [EnumValue]?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                if column.isPrimaryKey { Image(systemName: "key.fill").font(.caption2).foregroundStyle(.orange) }
-                else if column.isForeignKey { Image(systemName: "link").font(.caption2).foregroundStyle(.blue) }
-                Text(column.name).fontWeight(column.isPrimaryKey ? .semibold : .regular).textSelection(.enabled)
+                if column.pk { Image(systemName: "key.fill").font(.caption2).foregroundStyle(.orange) }
+                else if column.fk { Image(systemName: "link").font(.caption2).foregroundStyle(.blue) }
+                Text(column.name).fontWeight(column.pk ? .semibold : .regular).textSelection(.enabled)
                 Spacer()
-                Text(column.type).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
+                Text(column.ty.text).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
             }
-            let flags = [column.isNotNull ? "not null" : nil, column.isUnique ? "unique" : nil, column.isIncrement ? "increment" : nil,
-                         column.defaultValue.map { "default \($0)" }].compactMap { $0 }
+            let flags = [column.notNull ? "not null" : nil, column.unique ? "unique" : nil, column.increment ? "increment" : nil,
+                         column.default.map { "default \($0.text)" }].compactMap { $0 }
             if !flags.isEmpty {
                 Text(flags.joined(separator: " · ")).font(.caption).foregroundStyle(.tertiary)
             }

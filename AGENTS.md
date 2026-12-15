@@ -48,7 +48,7 @@ Tested with Xcode 26 (Swift 6), macOS 14+.
 
 ```sh
 swift test                         # all tests
-swift run DBGram samples/shop.dbml # run the app from source
+swift run DBGram samples/shop-postgres.schm # run the app from source
 scripts/build-app.sh               # -> build/DBGram.app (--install, --universal)
 scripts/screenshots.sh             # regenerate docs/images
 ```
@@ -61,6 +61,7 @@ The app binary is also the `dbgram` CLI (`dbgram help`). Use `dbgram check` to v
 - `Sources/DBMLKit`: DBML parser, model and auto layout (pure Swift). In 2.0 it is only used by `dbgram convert`.
 - `Sources/SchmKit` (2.0): Swift port of [schematic-core](https://github.com/n1klion/schematic/tree/main/crates/core),
   pinned to a schematic commit and checked against it by golden tests.
+- `Sources/DBGramCore`: app logic without UI (diagram model on SchmKit, auto layout, layout storage, diagnostics formatting); tested by `DBGramCoreTests`.
 - `Sources/DBGram`: the app (AppKit canvas, SwiftUI window) and the CLI.
 - `samples/`: example schemas, also parsed by the tests. `scripts/`: bundling, screenshots, generators.
 

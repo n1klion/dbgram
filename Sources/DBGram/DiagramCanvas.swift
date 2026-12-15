@@ -1,10 +1,11 @@
 import AppKit
-import DBMLKit
+import DBGramCore
+import SchmKit
 
 /// One cached bitmap per table. It is redrawn only when its content, theme or resolution changes,
 /// never while panning, zooming or dragging.
 final class TableLayer: CALayer {
-    var table: Table!
+    var card: TableCard!
     var header: NSColor = Palette.neutral
     var theme: Theme = .light
 
@@ -19,12 +20,12 @@ final class TableLayer: CALayer {
     required init?(coder: NSCoder) { fatalError() }
 
     override func draw(in ctx: CGContext) {
-        guard let table else { return }
+        guard let card else { return }
         if !contentsAreFlipped() {
             ctx.translateBy(x: 0, y: bounds.height)
             ctx.scaleBy(x: 1, y: -1)
         }
-        TableRenderer.draw(table, size: bounds.size, header: header, theme: theme, in: ctx)
+        TableRenderer.draw(card, size: bounds.size, header: header, theme: theme, in: ctx)
     }
 }
 
@@ -155,7 +156,7 @@ final class DiagramCanvas: NSView {
     /// Installs a new scene. Table layers whose table didn't change are reused as-is.
     func load(_ newScene: DiagramScene) {
         stopSlide()
-        let oldTables = scene.map { Dictionary(uniqueKeysWithValues: $0.schema.tables.map { ($0.id, $0) }) } ?? [:]
+        let oldCards = scene.map { old in Dictionary(old.schema.tables.map { ($0.id, old.schema.card($0)) }, uniquingKeysWith: { a, _ in a }) } ?? [:]
         let oldStyle = scene?.style
         let oldRef = selectedRef.flatMap { i in scene.flatMap { i < $0.schema.refs.count ? $0.schema.refs[i] : nil } }
         scene = newScene
@@ -165,12 +166,13 @@ final class DiagramCanvas: NSView {
             for t in newScene.schema.tables {
                 let header = newScene.style.headerColors[t.id] ?? Palette.neutral
                 let layer: TableLayer
-                if let existing = tableLayers[t.id], oldTables[t.id] == t, oldStyle?.headerColors[t.id] == header {
+                let card = newScene.schema.card(t)
+                if let existing = tableLayers[t.id], oldCards[t.id] == card, oldStyle?.headerColors[t.id] == header {
                     layer = existing
                 } else {
                     tableLayers[t.id]?.removeFromSuperlayer()
                     layer = TableLayer()
-                    layer.table = t
+                    layer.card = card
                     layer.header = header
                     layer.theme = theme
                     layer.contentsScale = desiredContentsScale()
@@ -226,18 +228,19 @@ final class DiagramCanvas: NSView {
             l.lineCap = .round
             l.lineJoin = .round
             l.path = scene.edgePath(ref)
+            l.lineDashPattern = ref.crossDatabase ? Theme.crossDatabaseDash.map { NSNumber(value: Double($0)) } : nil
             edgesLayer.addSublayer(l)
             edgeLayers.append(l)
             edgeBoxes.append(l.path?.boundingBoxOfPath ?? .null)
-            edgesByTable[ref.from.tableID, default: []].append(i)
-            if ref.to.tableID != ref.from.tableID { edgesByTable[ref.to.tableID, default: []].append(i) }
+            edgesByTable[ref.from.table, default: []].append(i)
+            if ref.to.table != ref.from.table { edgesByTable[ref.to.table, default: []].append(i) }
         }
         cacheEdgeColors()
         styleEdges()
     }
 
     private func cacheEdgeColors() {
-        edgeBaseColors = (scene?.schema.refs ?? []).map { ($0.color.flatMap(NSColor.init(hex:)) ?? theme.edge).cgColor }
+        edgeBaseColors = (scene?.schema.refs ?? []).map { theme.edgeColor(for: $0).cgColor }
     }
 
     private func rebuildGroups() {
@@ -344,9 +347,8 @@ final class DiagramCanvas: NSView {
             guard let i = selectedRef, let scene, i < scene.schema.refs.count else { return }
             let ref = scene.schema.refs[i]
             for end in [ref.from, ref.to] {
-                guard let table = scene.schema.table(id: end.tableID), let layer = tableLayers[end.tableID] else { continue }
-                for name in end.columns {
-                    guard let row = table.columnIndex(named: name) else { continue }
+                guard let layer = tableLayers[end.table] else { continue }
+                for row in end.columnIndexes {
                     let h = CALayer()
                     h.frame = CGRect(x: 3, y: Metrics.headerHeight + CGFloat(row) * Metrics.rowHeight + 1,
                                      width: layer.bounds.width - 6, height: Metrics.rowHeight - 2)
@@ -387,13 +389,13 @@ final class DiagramCanvas: NSView {
             for id in ids {
                 for i in edgesByTable[id] ?? [] {
                     edges.insert(i)
-                    related.insert(scene.schema.refs[i].from.tableID)
-                    related.insert(scene.schema.refs[i].to.tableID)
+                    related.insert(scene.schema.refs[i].from.table)
+                    related.insert(scene.schema.refs[i].to.table)
                 }
             }
         case .ref(let i) where i < scene.schema.refs.count:
             edges.insert(i)
-            related = [scene.schema.refs[i].from.tableID, scene.schema.refs[i].to.tableID]
+            related = [scene.schema.refs[i].from.table, scene.schema.refs[i].to.table]
         default:
             break
         }
@@ -532,7 +534,7 @@ final class DiagramCanvas: NSView {
         }
         if reveal, let i {
             let ref = scene.schema.refs[i]
-            fit(scene.rect(ref.from.tableID).union(scene.rect(ref.to.tableID)), maxZoom: max(zoom, 1), animated: true)
+            fit(scene.rect(ref.from.table).union(scene.rect(ref.to.table)), maxZoom: max(zoom, 1), animated: true)
         }
     }
 
@@ -610,7 +612,7 @@ final class DiagramCanvas: NSView {
         if let s = selection, scene.rect(s).contains(p) { return s }
         // Topmost first: later sublayers draw on top.
         for l in (tablesLayer.sublayers ?? []).reversed() {
-            if let t = l as? TableLayer, l.frame.contains(p) { return t.table.id }
+            if let t = l as? TableLayer, l.frame.contains(p) { return t.card.table.id }
         }
         return nil
     }
@@ -758,7 +760,7 @@ final class DiagramCanvas: NSView {
                 scene!.positions[id] = origin
                 tableLayers[id]?.position = origin
                 edges.formUnion(edgesByTable[id] ?? [])
-                if let g = scene!.style.groupOf[id] { groups.insert(g) }
+                groups.formUnion(scene!.style.groupsOf[id] ?? [])
             }
             for i in edges {
                 edgeLayers[i].path = scene!.edgePath(scene!.schema.refs[i])
@@ -867,11 +869,11 @@ final class DiagramCanvas: NSView {
             text = table.note.map { Self.tooltipText(title: table.displayName, detail: nil, body: $0) }
         } else {
             let c = table.columns[row]
-            var details: [String] = [c.type]
-            if c.isPrimaryKey { details.append("PK") }
-            if c.isNotNull { details.append("not null") }
-            if c.isUnique { details.append("unique") }
-            if let d = c.defaultValue { details.append("default \(d)") }
+            var details: [String] = [c.ty.text]
+            if c.pk { details.append("PK") }
+            if c.notNull { details.append("not null") }
+            if c.unique { details.append("unique") }
+            if let d = c.default { details.append("default \(d.text)") }
             text = c.note.map { Self.tooltipText(title: c.name, detail: details.joined(separator: " · "), body: $0) }
         }
         showTooltip(text, key: "\(id)#\(row)", at: p)

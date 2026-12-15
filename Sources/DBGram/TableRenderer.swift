@@ -1,14 +1,27 @@
 import AppKit
-import DBMLKit
+import DBGramCore
+import SchmKit
 
 /// Measures and draws one table card. Drawing assumes a y-down context.
 enum TableRenderer {
-    static func size(of table: Table) -> CGSize {
-        let header = attributedHeader(table, color: .black).size().width + Metrics.padding * 2 + (table.note != nil ? 22 : 0)
+    /// Width of the engine badge, with the gap before it.
+    static func badgeSpace(_ card: TableCard) -> CGFloat {
+        badgeSize(card.engine).width + 8
+    }
+
+    static func badgeSize(_ engine: Engine) -> CGSize {
+        let w = (engine.badge as NSString).size(withAttributes: [.font: Metrics.badgeFont]).width
+        return CGSize(width: ceil(w) + 12, height: 16)
+    }
+
+    static func size(of card: TableCard) -> CGSize {
+        let table = card.table
+        let header = attributedHeader(card, color: .black).size().width + Metrics.padding * 2
+            + (table.note != nil ? 22 : 0) + badgeSpace(card)
         var rowWidth: CGFloat = 0
         for c in table.columns {
-            let name = (c.name as NSString).size(withAttributes: [.font: c.isPrimaryKey ? Metrics.pkColumnFont : Metrics.columnFont]).width
-            let type = (c.type as NSString).size(withAttributes: [.font: Metrics.typeFont]).width
+            let name = (c.name as NSString).size(withAttributes: [.font: c.pk ? Metrics.pkColumnFont : Metrics.columnFont]).width
+            let type = (c.ty.text as NSString).size(withAttributes: [.font: Metrics.typeFont]).width
             rowWidth = max(rowWidth, Metrics.iconColumn + name + (c.note != nil ? 10 : 0) + 28 + type)
         }
         let width = min(Metrics.maxWidth, max(Metrics.minWidth, header, rowWidth + Metrics.padding * 2)).rounded(.up)
@@ -21,7 +34,7 @@ enum TableRenderer {
     }
 
     /// Row under a point in table-local coordinates; -1 for the header.
-    static func row(at y: CGFloat, in table: Table) -> Int? {
+    static func row(at y: CGFloat, in table: SchmKit.Table) -> Int? {
         if y < Metrics.headerHeight { return -1 }
         let i = Int((y - Metrics.headerHeight) / Metrics.rowHeight)
         return i < table.columns.count ? i : nil
@@ -31,29 +44,46 @@ enum TableRenderer {
         header.luminance > 0.62 ? NSColor(white: 0.1, alpha: 0.92) : .white
     }
 
-    private static func attributedHeader(_ table: Table, color: NSColor) -> NSAttributedString {
+    private static func attributedHeader(_ card: TableCard, color: NSColor) -> NSAttributedString {
         let s = NSMutableAttributedString()
-        if let schema = table.schema {
-            s.append(NSAttributedString(string: schema + ".", attributes: [.font: Metrics.schemaFont, .foregroundColor: color.withAlphaComponent(0.7)]))
+        var prefix = ""
+        if card.showsDatabase { prefix += card.database + "." }
+        if let schema = card.table.schema { prefix += schema + "." }
+        if !prefix.isEmpty {
+            s.append(NSAttributedString(string: prefix, attributes: [.font: Metrics.schemaFont, .foregroundColor: color.withAlphaComponent(0.7)]))
         }
-        s.append(NSAttributedString(string: table.name, attributes: [.font: Metrics.headerFont, .foregroundColor: color]))
+        s.append(NSAttributedString(string: card.table.name, attributes: [.font: Metrics.headerFont, .foregroundColor: color]))
         return s
     }
 
-    static func draw(_ table: Table, size: CGSize, header: NSColor, theme: Theme, in ctx: CGContext) {
+    /// The engine label in a small pill at the right end of the header.
+    private static func drawBadge(_ engine: Engine, header: NSColor, in size: CGSize) {
+        let text = headerTextColor(header)
+        let b = badgeSize(engine)
+        let rect = CGRect(x: size.width - Metrics.padding - b.width, y: (Metrics.headerHeight - b.height) / 2, width: b.width, height: b.height)
+        let dark = text.luminance > 0.5
+        (dark ? NSColor.white.withAlphaComponent(0.2) : NSColor.black.withAlphaComponent(0.16)).setFill()
+        NSBezierPath(roundedRect: rect, xRadius: 5, yRadius: 5).fill()
+        let label = NSAttributedString(string: engine.badge, attributes: [.font: Metrics.badgeFont, .foregroundColor: text])
+        let ls = label.size()
+        label.draw(at: CGPoint(x: rect.midX - ls.width / 2, y: rect.midY - ls.height / 2))
+    }
+
+    static func draw(_ card: TableCard, size: CGSize, header: NSColor, theme: Theme, in ctx: CGContext) {
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: true)
         defer { NSGraphicsContext.restoreGraphicsState() }
 
+        let table = card.table
         let bounds = CGRect(origin: .zero, size: size)
-        let card = CGPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), cornerWidth: Metrics.cornerRadius, cornerHeight: Metrics.cornerRadius, transform: nil)
+        let cardPath = CGPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), cornerWidth: Metrics.cornerRadius, cornerHeight: Metrics.cornerRadius, transform: nil)
 
         ctx.saveGState()
-        ctx.addPath(card)
+        ctx.addPath(cardPath)
         ctx.setFillColor(theme.tableBody.cgColor)
         ctx.fillPath()
 
-        ctx.addPath(card)
+        ctx.addPath(cardPath)
         ctx.clip()
         ctx.setFillColor(header.cgColor)
         ctx.fill(CGRect(x: 0, y: 0, width: size.width, height: Metrics.headerHeight))
@@ -71,19 +101,19 @@ enum TableRenderer {
             }
             let mid = top + Metrics.rowHeight / 2
 
-            if c.isPrimaryKey {
+            if c.pk {
                 drawSymbol("key.fill", color: theme.pk, center: CGPoint(x: Metrics.padding + 6, y: mid), pointSize: 9.5)
-            } else if c.isForeignKey {
+            } else if c.fk {
                 drawSymbol("link", color: theme.fk, center: CGPoint(x: Metrics.padding + 6, y: mid), pointSize: 9.5)
             }
 
-            let type = NSAttributedString(string: c.type, attributes: [.font: Metrics.typeFont, .foregroundColor: theme.secondaryText])
+            let type = NSAttributedString(string: c.ty.text, attributes: [.font: Metrics.typeFont, .foregroundColor: theme.secondaryText])
             let typeWidth = min(type.size().width, (size.width - Metrics.padding * 2 - Metrics.iconColumn) * 0.55)
             let typeRect = CGRect(x: size.width - Metrics.padding - typeWidth, y: mid - 7.5, width: typeWidth, height: 15)
             type.draw(with: typeRect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
 
-            var nameAttrs: [NSAttributedString.Key: Any] = [.font: c.isPrimaryKey ? Metrics.pkColumnFont : Metrics.columnFont, .foregroundColor: textColor]
-            if !c.isNotNull && !c.isPrimaryKey { nameAttrs[.foregroundColor] = textColor.withAlphaComponent(0.82) }
+            var nameAttrs: [NSAttributedString.Key: Any] = [.font: c.pk ? Metrics.pkColumnFont : Metrics.columnFont, .foregroundColor: textColor]
+            if !c.notNull && !c.pk { nameAttrs[.foregroundColor] = textColor.withAlphaComponent(0.82) }
             let name = NSAttributedString(string: c.name, attributes: nameAttrs)
             let nameX = Metrics.padding + Metrics.iconColumn
             let maxName = typeRect.minX - nameX - 12 - (c.note != nil ? 10 : 0)
@@ -101,17 +131,19 @@ enum TableRenderer {
         }
         ctx.restoreGState()
 
-        // Header text.
-        let headerText = attributedHeader(table, color: headerTextColor(header))
+        // Header text, note icon and engine badge.
+        let headerText = attributedHeader(card, color: headerTextColor(header))
+        let badge = badgeSpace(card)
         let noteSpace: CGFloat = table.note != nil ? 22 : 0
-        headerText.draw(with: CGRect(x: Metrics.padding, y: Metrics.headerHeight / 2 - 9, width: size.width - Metrics.padding * 2 - noteSpace, height: 18),
+        headerText.draw(with: CGRect(x: Metrics.padding, y: Metrics.headerHeight / 2 - 9, width: size.width - Metrics.padding * 2 - noteSpace - badge, height: 18),
                         options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
         if table.note != nil {
             drawSymbol("text.bubble.fill", color: headerTextColor(header).withAlphaComponent(0.75),
-                        center: CGPoint(x: size.width - Metrics.padding - 6, y: Metrics.headerHeight / 2), pointSize: 11)
+                        center: CGPoint(x: size.width - Metrics.padding - badge - 6, y: Metrics.headerHeight / 2), pointSize: 11)
         }
+        drawBadge(card.engine, header: header, in: size)
 
-        ctx.addPath(card)
+        ctx.addPath(cardPath)
         ctx.setStrokeColor(theme.tableBorder.cgColor)
         ctx.setLineWidth(1)
         ctx.strokePath()
@@ -212,20 +244,20 @@ enum EdgeGeometry {
 
 /// Everything needed to draw a diagram, shared by the live canvas and the PNG exporter.
 struct DiagramScene {
-    var schema: Schema
+    var schema: DiagramModel
     var style: SceneStyle
     var sizes: [String: CGSize]
     var positions: [String: CGPoint]
 
-    init(schema: Schema, positions: [String: CGPoint]) {
+    init(schema: DiagramModel, positions: [String: CGPoint]) {
         self.schema = schema
-        style = SceneStyle(schema: schema)
-        sizes = Dictionary(uniqueKeysWithValues: schema.tables.map { ($0.id, TableRenderer.size(of: $0)) })
+        style = SceneStyle(model: schema)
+        sizes = Dictionary(schema.tables.map { ($0.id, TableRenderer.size(of: schema.card($0))) }, uniquingKeysWith: { a, _ in a })
         self.positions = positions
     }
 
     /// A scene showing part of a bigger one, with the colors and measurements of the whole.
-    init(schema: Schema, style: SceneStyle, sizes: [String: CGSize], positions: [String: CGPoint]) {
+    init(schema: DiagramModel, style: SceneStyle, sizes: [String: CGSize], positions: [String: CGPoint]) {
         self.schema = schema
         self.style = style
         self.sizes = sizes.filter { schema.table(id: $0.key) != nil }
@@ -236,23 +268,22 @@ struct DiagramScene {
         CGRect(origin: positions[id] ?? .zero, size: sizes[id] ?? .zero)
     }
 
-    func anchors(_ ref: Ref) -> (EdgeGeometry.Anchor, EdgeGeometry.Anchor)? {
-        guard let ta = schema.table(id: ref.from.tableID), let tb = schema.table(id: ref.to.tableID) else { return nil }
-        func anchor(_ t: Table, _ e: RefEndpoint) -> EdgeGeometry.Anchor {
-            let r = rect(t.id)
-            let row = e.columns.first.flatMap { t.columnIndex(named: $0) }
-            let y = row.map { r.minY + TableRenderer.rowCenterY($0) } ?? (r.minY + Metrics.headerHeight / 2)
+    func anchors(_ ref: DiagramRef) -> (EdgeGeometry.Anchor, EdgeGeometry.Anchor)? {
+        guard schema.table(id: ref.from.table) != nil, schema.table(id: ref.to.table) != nil else { return nil }
+        func anchor(_ e: RefEnd) -> EdgeGeometry.Anchor {
+            let r = rect(e.table)
+            let y = e.columnIndexes.first.map { r.minY + TableRenderer.rowCenterY($0) } ?? (r.minY + Metrics.headerHeight / 2)
             return .init(rect: r, rowY: y, cardinality: e.cardinality, isOptional: e.isOptional)
         }
-        return (anchor(ta, ref.from), anchor(tb, ref.to))
+        return (anchor(ref.from), anchor(ref.to))
     }
 
-    func edgePath(_ ref: Ref) -> CGPath? {
+    func edgePath(_ ref: DiagramRef) -> CGPath? {
         guard let (a, b) = anchors(ref) else { return nil }
-        return EdgeGeometry.path(from: a, to: b, sameTable: ref.from.tableID == ref.to.tableID)
+        return EdgeGeometry.path(from: a, to: b, sameTable: ref.from.table == ref.to.table)
     }
 
-    func groupFrame(_ g: TableGroup) -> CGRect? {
+    func groupFrame(_ g: DiagramGroup) -> CGRect? {
         let rects = g.tableIDs.filter { positions[$0] != nil }.map(rect)
         guard !rects.isEmpty else { return nil }
         let u = rects.reduce(CGRect.null) { $0.union($1) }
