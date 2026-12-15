@@ -1,0 +1,26 @@
+name: Bug report
+description: Something doesn't work
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: schema
+    attributes:
+      label: Schema
+      description: The smallest schema that shows the problem.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: DBGram version
+      description: Output of `dbgram --version`, or About DBGram.
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version and Mac (Apple Silicon or Intel)

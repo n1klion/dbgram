@@ -171,6 +171,12 @@ a release.
 - `samples/`: example schemas, also parsed by the tests.
 - `scripts/`: app bundling, screenshots, and `gen-stress.py` for big synthetic schemas.
 
+## Contributing
+
+Work is tracked in [GitHub issues](https://github.com/n1klion/dbgram/issues): every change starts from an
+issue and lands through a pull request into `develop`. The rules (branch names, commits, how to build and test)
+are in [AGENTS.md](AGENTS.md), for people and AI agents alike. The plan for 2.0 is in [PLAN.md](PLAN.md).
+
 ## License
 
 DBGram is released under the [MIT License](LICENSE). DBML and dbdiagram.io belong to Holistics;
