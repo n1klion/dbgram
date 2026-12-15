@@ -103,6 +103,22 @@ public struct TableCard: Equatable, Sendable {
     public var engine: Engine
     /// More than one database in the file: show where each table lives.
     public var showsDatabase: Bool
+    /// The type text shown for each column; a field holding an embedded document shows `Address[]` or `{…}`.
+    public var fieldTypes: [String] = []
+    /// An inline embed that is an array of documents (`items object[] { … }`): its name gets a `[]`.
+    public var isArrayEmbed = false
+
+    /// Embedded document types (named and inline) are drawn as dashed boxes.
+    public var isEmbed: Bool { table.kind == .embed }
+    /// Label of the pill in the header: "embedded" for embeds, else the engine.
+    public var badge: String { isEmbed ? "embedded" : engine.badge }
+    /// Mongo fields get required and array markers; other engines keep their rows plain.
+    public var showsFieldFlags: Bool { engine == .mongoDb }
+
+    /// Type text of a column.
+    public func fieldType(_ i: Int) -> String {
+        fieldTypes.indices.contains(i) ? fieldTypes[i] : table.columns[i].ty.text
+    }
 }
 
 /// The part of a `.schm` file on screen: the tables of one view, the relationships between them and their
@@ -115,6 +131,7 @@ public struct DiagramModel: Sendable {
     public let groups: [DiagramGroup]
     private let index: [String: Int]
     private let lines: LineIndex?
+    private let uses: [String: [EmbedUse]]
 
     /// Nil when the view names a diagram or group the file doesn't have.
     public init?(file: SchmKit.Schema, view: DiagramView = .main, source: String? = nil) {
@@ -137,6 +154,7 @@ public struct DiagramModel: Sendable {
         tables = kept.map { file.tables[$0] }
         index = Dictionary(tables.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
         lines = source.map(LineIndex.init)
+        uses = EmbedUse.index(of: file)
 
         func end(_ e: Endpoint) -> RefEnd {
             let t = file.tables[e.table]
@@ -153,6 +171,8 @@ public struct DiagramModel: Sendable {
                 if ref.from.cardinality == .one && ref.to.cardinality == .many { ref.from.isOptional = true }
                 else { ref.to.isOptional = true }
             }
+            // An optional embedding: the field may be absent from the document.
+            if r.optional, r.kind == .embedding { ref.from.isOptional = true }
             return ref
         }
 
@@ -179,7 +199,44 @@ public struct DiagramModel: Sendable {
 
     public func card(_ table: SchmKit.Table) -> TableCard {
         let db = database(of: table)
-        return TableCard(table: table, database: db?.name ?? "", engine: db?.engine ?? .postgres, showsDatabase: showsDatabase)
+        var card = TableCard(table: table, database: db?.name ?? "", engine: db?.engine ?? .postgres, showsDatabase: showsDatabase)
+        card.fieldTypes = table.columns.map { fieldType($0) }
+        card.isArrayEmbed = table.kind == .embed && table.owner != nil && embedUses(of: table.id).first?.isArray == true
+        return card
+    }
+
+    // MARK: embedded documents (MongoDB)
+
+    /// Where an embed is used: the fields of other tables that hold it, in file order.
+    /// Taken from the whole file, so an embed keeps its owner when a diagram shows only part of it.
+    public func embedUses(of id: String) -> [EmbedUse] { uses[id] ?? [] }
+
+    /// The embeds written in a table's fields, as `(column index, embed table)`.
+    public func embeds(in table: SchmKit.Table) -> [(column: Int, embed: SchmKit.Table)] {
+        table.columns.enumerated().compactMap { i, c in
+            guard let e = c.embed, file.tables.indices.contains(e) else { return nil }
+            return (i, file.tables[e])
+        }
+    }
+
+    /// The collection an embed belongs to: the first table that holds it, followed up through nested embeds.
+    /// A named embed used by several collections belongs to the first one in file order. Nil for an unused embed.
+    public func ownerCollection(of id: String) -> String? {
+        var current = id, seen: Set<String> = [id]
+        while let parent = uses[current]?.first?.parent {
+            if file.table(parent)?.kind != .embed { return parent }
+            guard seen.insert(parent).inserted else { return nil }
+            current = parent
+        }
+        return nil
+    }
+
+    /// The text for a field's type: a field that holds an embedded document shows the embed's name
+    /// (`Address[]`) or `{…}` / `{…}[]` for an inline one; every other field shows its type as written.
+    public func fieldType(_ column: SchmKit.Column) -> String {
+        guard let e = column.embed, file.tables.indices.contains(e) else { return column.ty.text }
+        let brackets = String(repeating: "[]", count: Int(column.ty.arrayDims))
+        return file.tables[e].owner != nil ? "{…}" + brackets : column.ty.text
     }
 
     /// The enum a column's type names.
@@ -268,4 +325,7 @@ public extension Engine {
 public extension SchmKit.Table {
     /// Name for lists and headers: `billing.invoices`, `orders.shipping`.
     var displayName: String { localName }
+
+    /// An inline embed (`shipping { … }`): written inside a field, named after its path.
+    var isInlineEmbed: Bool { kind == .embed && owner != nil }
 }

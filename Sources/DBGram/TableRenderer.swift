@@ -6,23 +6,26 @@ import SchmKit
 enum TableRenderer {
     /// Width of the engine badge, with the gap before it.
     static func badgeSpace(_ card: TableCard) -> CGFloat {
-        badgeSize(card.engine).width + 8
+        badgeSize(card).width + 8
     }
 
-    static func badgeSize(_ engine: Engine) -> CGSize {
-        let w = (engine.badge as NSString).size(withAttributes: [.font: Metrics.badgeFont]).width
+    static func badgeSize(_ card: TableCard) -> CGSize {
+        let w = (card.badge as NSString).size(withAttributes: [.font: Metrics.badgeFont]).width
         return CGSize(width: ceil(w) + 12, height: 16)
     }
+
+    /// Width of the `*` that marks a required field, with its gap.
+    private static let requiredWidth: CGFloat = 9
 
     static func size(of card: TableCard) -> CGSize {
         let table = card.table
         let header = attributedHeader(card, color: .black).size().width + Metrics.padding * 2
             + (table.note != nil ? 22 : 0) + badgeSpace(card)
         var rowWidth: CGFloat = 0
-        for c in table.columns {
+        for (i, c) in table.columns.enumerated() {
             let name = (c.name as NSString).size(withAttributes: [.font: c.pk ? Metrics.pkColumnFont : Metrics.columnFont]).width
-            let type = (c.ty.text as NSString).size(withAttributes: [.font: Metrics.typeFont]).width
-            rowWidth = max(rowWidth, Metrics.iconColumn + name + (c.note != nil ? 10 : 0) + 28 + type)
+            let type = (card.fieldType(i) as NSString).size(withAttributes: [.font: Metrics.typeFont]).width
+            rowWidth = max(rowWidth, Metrics.iconColumn + name + (c.note != nil ? 10 : 0) + (isRequired(c, card) ? requiredWidth : 0) + 28 + type)
         }
         let width = min(Metrics.maxWidth, max(Metrics.minWidth, header, rowWidth + Metrics.padding * 2)).rounded(.up)
         let height = Metrics.headerHeight + CGFloat(max(table.columns.count, 1)) * Metrics.rowHeight + 4
@@ -44,27 +47,42 @@ enum TableRenderer {
         header.luminance > 0.62 ? NSColor(white: 0.1, alpha: 0.92) : .white
     }
 
+    /// A required field of a MongoDB document: `not null`, not the `_id`.
+    private static func isRequired(_ c: SchmKit.Column, _ card: TableCard) -> Bool {
+        card.showsFieldFlags && c.notNull && !c.pk
+    }
+
+    /// The title. An inline embed shows its field path: the collection faded, the field in full, `[]` for an array.
     private static func attributedHeader(_ card: TableCard, color: NSColor) -> NSAttributedString {
         let s = NSMutableAttributedString()
+        let faded: [NSAttributedString.Key: Any] = [.font: Metrics.schemaFont, .foregroundColor: color.withAlphaComponent(0.7)]
         var prefix = ""
         if card.showsDatabase { prefix += card.database + "." }
         if let schema = card.table.schema { prefix += schema + "." }
-        if !prefix.isEmpty {
-            s.append(NSAttributedString(string: prefix, attributes: [.font: Metrics.schemaFont, .foregroundColor: color.withAlphaComponent(0.7)]))
+        var name = card.table.name
+        if card.table.isInlineEmbed, let dot = name.lastIndex(of: ".") {
+            prefix += name[...dot]
+            name = String(name[name.index(after: dot)...])
         }
-        s.append(NSAttributedString(string: card.table.name, attributes: [.font: Metrics.headerFont, .foregroundColor: color]))
+        if !prefix.isEmpty { s.append(NSAttributedString(string: prefix, attributes: faded)) }
+        s.append(NSAttributedString(string: name, attributes: [.font: Metrics.headerFont, .foregroundColor: color]))
+        if card.isArrayEmbed { s.append(NSAttributedString(string: "[]", attributes: faded)) }
         return s
     }
 
     /// The engine label in a small pill at the right end of the header.
-    private static func drawBadge(_ engine: Engine, header: NSColor, in size: CGSize) {
-        let text = headerTextColor(header)
-        let b = badgeSize(engine)
+    private static func drawBadge(_ card: TableCard, header: NSColor, theme: Theme, in size: CGSize) {
+        // On an embed's light wash the pill is the collection's color; on a solid header it is a shade of it.
+        let text = card.isEmbed ? theme.embedAccent(header) : headerTextColor(header)
+        let b = badgeSize(card)
         let rect = CGRect(x: size.width - Metrics.padding - b.width, y: (Metrics.headerHeight - b.height) / 2, width: b.width, height: b.height)
-        let dark = text.luminance > 0.5
-        (dark ? NSColor.white.withAlphaComponent(0.2) : NSColor.black.withAlphaComponent(0.16)).setFill()
+        if card.isEmbed {
+            header.withAlphaComponent(theme.isDark ? 0.28 : 0.16).setFill()
+        } else {
+            (text.luminance > 0.5 ? NSColor.white.withAlphaComponent(0.2) : NSColor.black.withAlphaComponent(0.16)).setFill()
+        }
         NSBezierPath(roundedRect: rect, xRadius: 5, yRadius: 5).fill()
-        let label = NSAttributedString(string: engine.badge, attributes: [.font: Metrics.badgeFont, .foregroundColor: text])
+        let label = NSAttributedString(string: card.badge, attributes: [.font: Metrics.badgeFont, .foregroundColor: text])
         let ls = label.size()
         label.draw(at: CGPoint(x: rect.midX - ls.width / 2, y: rect.midY - ls.height / 2))
     }
@@ -85,11 +103,17 @@ enum TableRenderer {
 
         ctx.addPath(cardPath)
         ctx.clip()
-        ctx.setFillColor(header.cgColor)
-        ctx.fill(CGRect(x: 0, y: 0, width: size.width, height: Metrics.headerHeight))
-        // Soft highlight at the top of the header gives it some depth.
-        ctx.setFillColor(NSColor.white.withAlphaComponent(theme.isDark ? 0.06 : 0.10).cgColor)
-        ctx.fill(CGRect(x: 0, y: 0, width: size.width, height: Metrics.headerHeight / 2))
+        if card.isEmbed {
+            // An embedded document: a light wash of its collection's color, no solid header.
+            ctx.setFillColor(theme.embedFill(header).cgColor)
+            ctx.fill(CGRect(x: 0, y: 0, width: size.width, height: Metrics.headerHeight))
+        } else {
+            ctx.setFillColor(header.cgColor)
+            ctx.fill(CGRect(x: 0, y: 0, width: size.width, height: Metrics.headerHeight))
+            // Soft highlight at the top of the header gives it some depth.
+            ctx.setFillColor(NSColor.white.withAlphaComponent(theme.isDark ? 0.06 : 0.10).cgColor)
+            ctx.fill(CGRect(x: 0, y: 0, width: size.width, height: Metrics.headerHeight / 2))
+        }
 
         // Rows.
         let textColor = theme.text
@@ -101,13 +125,19 @@ enum TableRenderer {
             }
             let mid = top + Metrics.rowHeight / 2
 
+            let icon = CGPoint(x: Metrics.padding + 6, y: mid)
+            let holdsEmbed = c.embed != nil
             if c.pk {
-                drawSymbol("key.fill", color: theme.pk, center: CGPoint(x: Metrics.padding + 6, y: mid), pointSize: 9.5)
+                drawSymbol("key.fill", color: theme.pk, center: icon, pointSize: 9.5)
             } else if c.fk {
-                drawSymbol("link", color: theme.fk, center: CGPoint(x: Metrics.padding + 6, y: mid), pointSize: 9.5)
+                drawSymbol("link", color: theme.fk, center: icon, pointSize: 9.5)
+            } else if holdsEmbed {
+                drawSymbol(c.ty.arrayDims > 0 ? "square.stack.3d.up.fill" : "curlybraces", color: theme.embedded, center: icon, pointSize: 9)
+            } else if card.showsFieldFlags && c.ty.arrayDims > 0 {
+                drawSymbol("square.stack.3d.up", color: theme.secondaryText, center: icon, pointSize: 9)
             }
 
-            let type = NSAttributedString(string: c.ty.text, attributes: [.font: Metrics.typeFont, .foregroundColor: theme.secondaryText])
+            let type = NSAttributedString(string: card.fieldType(i), attributes: [.font: Metrics.typeFont, .foregroundColor: holdsEmbed ? theme.embedded : theme.secondaryText])
             let typeWidth = min(type.size().width, (size.width - Metrics.padding * 2 - Metrics.iconColumn) * 0.55)
             let typeRect = CGRect(x: size.width - Metrics.padding - typeWidth, y: mid - 7.5, width: typeWidth, height: 15)
             type.draw(with: typeRect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
@@ -116,13 +146,20 @@ enum TableRenderer {
             if !c.notNull && !c.pk { nameAttrs[.foregroundColor] = textColor.withAlphaComponent(0.82) }
             let name = NSAttributedString(string: c.name, attributes: nameAttrs)
             let nameX = Metrics.padding + Metrics.iconColumn
-            let maxName = typeRect.minX - nameX - 12 - (c.note != nil ? 10 : 0)
-            let nameWidth = min(name.size().width, maxName)
+            let required = isRequired(c, card)
+            let maxName = typeRect.minX - nameX - 12 - (c.note != nil ? 10 : 0) - (required ? requiredWidth : 0)
+            let nameWidth = max(0, min(name.size().width, maxName))
             name.draw(with: CGRect(x: nameX, y: mid - 8, width: nameWidth, height: 16), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
 
+            var after = nameX + nameWidth
+            if required {
+                NSAttributedString(string: "*", attributes: [.font: Metrics.pkColumnFont, .foregroundColor: theme.required])
+                    .draw(at: CGPoint(x: after + 2, y: mid - 7))
+                after += requiredWidth
+            }
             if c.note != nil {
                 ctx.setFillColor(theme.accent.withAlphaComponent(0.7).cgColor)
-                ctx.fillEllipse(in: CGRect(x: nameX + nameWidth + 5, y: mid - 2, width: 4, height: 4))
+                ctx.fillEllipse(in: CGRect(x: after + 5, y: mid - 2, width: 4, height: 4))
             }
         }
         if table.columns.isEmpty {
@@ -132,21 +169,28 @@ enum TableRenderer {
         ctx.restoreGState()
 
         // Header text, note icon and engine badge.
-        let headerText = attributedHeader(card, color: headerTextColor(header))
+        let titleColor = card.isEmbed ? theme.text : headerTextColor(header)
+        let headerText = attributedHeader(card, color: titleColor)
         let badge = badgeSpace(card)
         let noteSpace: CGFloat = table.note != nil ? 22 : 0
         headerText.draw(with: CGRect(x: Metrics.padding, y: Metrics.headerHeight / 2 - 9, width: size.width - Metrics.padding * 2 - noteSpace - badge, height: 18),
                         options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
         if table.note != nil {
-            drawSymbol("text.bubble.fill", color: headerTextColor(header).withAlphaComponent(0.75),
+            drawSymbol("text.bubble.fill", color: titleColor.withAlphaComponent(0.75),
                         center: CGPoint(x: size.width - Metrics.padding - badge - 6, y: Metrics.headerHeight / 2), pointSize: 11)
         }
-        drawBadge(card.engine, header: header, in: size)
+        drawBadge(card, header: header, theme: theme, in: size)
 
         ctx.addPath(cardPath)
-        ctx.setStrokeColor(theme.tableBorder.cgColor)
+        if card.isEmbed {
+            ctx.setStrokeColor(theme.embedAccent(header).withAlphaComponent(0.85).cgColor)
+            ctx.setLineDash(phase: 0, lengths: Theme.embedDash)
+        } else {
+            ctx.setStrokeColor(theme.tableBorder.cgColor)
+        }
         ctx.setLineWidth(1)
         ctx.strokePath()
+        ctx.setLineDash(phase: 0, lengths: [])
     }
 
     private static var symbolCache: [String: NSImage] = [:]
@@ -174,7 +218,8 @@ enum EdgeGeometry {
     struct Anchor {
         var rect: CGRect
         var rowY: CGFloat
-        var cardinality: Cardinality
+        /// Nil: no marker (the field end of an embedding).
+        var cardinality: Cardinality?
         var isOptional = false
 
         /// Length of the straight piece leaving the table; optional ends need room for the circle.
@@ -233,6 +278,8 @@ enum EdgeGeometry {
         }
         path.addLine(to: pt(end.stub))
         switch end.cardinality {
+        case .none:
+            break
         case .one:
             path.move(to: pt(9, -5)); path.addLine(to: pt(9, 5))
         case .many:
@@ -270,12 +317,24 @@ struct DiagramScene {
 
     func anchors(_ ref: DiagramRef) -> (EdgeGeometry.Anchor, EdgeGeometry.Anchor)? {
         guard schema.table(id: ref.from.table) != nil, schema.table(id: ref.to.table) != nil else { return nil }
-        func anchor(_ e: RefEnd) -> EdgeGeometry.Anchor {
+        func anchor(_ e: RefEnd, marker: Cardinality?) -> EdgeGeometry.Anchor {
             let r = rect(e.table)
             let y = e.columnIndexes.first.map { r.minY + TableRenderer.rowCenterY($0) } ?? (r.minY + Metrics.headerHeight / 2)
-            return .init(rect: r, rowY: y, cardinality: e.cardinality, isOptional: e.isOptional)
+            return .init(rect: r, rowY: y, cardinality: marker, isOptional: e.isOptional && ref.kind == .reference)
         }
-        return (anchor(ref.from), anchor(ref.to))
+        // An embedding starts at its field with no marker and ends at the embed: a crow's foot for an array, a bar for one.
+        if ref.kind == .embedding { return (anchor(ref.from, marker: nil), anchor(ref.to, marker: ref.to.cardinality)) }
+        return (anchor(ref.from, marker: ref.from.cardinality), anchor(ref.to, marker: ref.to.cardinality))
+    }
+
+    /// The color of a relationship line: its own, else the embedded document's accent, else the theme's.
+    func edgeColor(_ ref: DiagramRef, theme: Theme) -> NSColor {
+        theme.edgeColor(for: ref, embedHeader: style.headerColors[ref.to.table])
+    }
+
+    /// Embedding lines are dashed like embed borders; lines between databases have their own dash.
+    func edgeDash(_ ref: DiagramRef) -> [CGFloat] {
+        ref.kind == .embedding ? Theme.embedDash : ref.crossDatabase ? Theme.crossDatabaseDash : []
     }
 
     func edgePath(_ ref: DiagramRef) -> CGPath? {

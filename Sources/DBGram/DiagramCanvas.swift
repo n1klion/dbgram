@@ -228,7 +228,8 @@ final class DiagramCanvas: NSView {
             l.lineCap = .round
             l.lineJoin = .round
             l.path = scene.edgePath(ref)
-            l.lineDashPattern = ref.crossDatabase ? Theme.crossDatabaseDash.map { NSNumber(value: Double($0)) } : nil
+            let dash = scene.edgeDash(ref)
+            l.lineDashPattern = dash.isEmpty ? nil : dash.map { NSNumber(value: Double($0)) }
             edgesLayer.addSublayer(l)
             edgeLayers.append(l)
             edgeBoxes.append(l.path?.boundingBoxOfPath ?? .null)
@@ -240,7 +241,8 @@ final class DiagramCanvas: NSView {
     }
 
     private func cacheEdgeColors() {
-        edgeBaseColors = (scene?.schema.refs ?? []).map { theme.edgeColor(for: $0).cgColor }
+        guard let scene else { edgeBaseColors = []; return }
+        edgeBaseColors = scene.schema.refs.map { scene.edgeColor($0, theme: theme).cgColor }
     }
 
     private func rebuildGroups() {
@@ -866,11 +868,13 @@ final class DiagramCanvas: NSView {
         guard let row = TableRenderer.row(at: local.y, in: table) else { hideTooltip(); return }
         let text: NSAttributedString?
         if row == -1 {
-            text = table.note.map { Self.tooltipText(title: table.displayName, detail: nil, body: $0) }
+            let detail = table.kind == .embed ? "embedded document" : nil
+            text = table.note.map { Self.tooltipText(title: table.displayName, detail: detail, body: $0) }
         } else {
             let c = table.columns[row]
-            var details: [String] = [c.ty.text]
+            var details: [String] = [scene.schema.fieldType(c)]
             if c.pk { details.append("PK") }
+            if c.ty.arrayDims > 0, c.embed == nil { details.append("array") }
             if c.notNull { details.append("not null") }
             if c.unique { details.append("unique") }
             if let d = c.default { details.append("default \(d.text)") }
@@ -881,7 +885,7 @@ final class DiagramCanvas: NSView {
 
     private func updateEdgeTooltip(at p: CGPoint, ref i: Int) {
         guard let scene, drag == nil, i < scene.schema.refs.count else { hideTooltip(); return }
-        let r = RelationText(scene.schema.refs[i])
+        let r = RelationText(scene.schema.refs[i], model: scene.schema)
         showTooltip(Self.tooltipText(title: "\(r.from) → \(r.to)", detail: r.kind, body: "Click to inspect, double-click to show both tables"),
                     key: "ref#\(i)", at: p)
     }

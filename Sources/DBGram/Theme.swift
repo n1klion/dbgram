@@ -16,6 +16,10 @@ struct Theme: Equatable {
     var accent: NSColor
     var pk: NSColor
     var fk: NSColor
+    /// Fields that hold an embedded document.
+    var embedded: NSColor
+    /// The required-field marker (MongoDB).
+    var required: NSColor
     var shadowOpacity: Float
 
     static let light = Theme(
@@ -31,6 +35,8 @@ struct Theme: Equatable {
         accent: NSColor(hex: "#2F6FEB")!,
         pk: NSColor(hex: "#D99A0B")!,
         fk: NSColor(hex: "#5B8DEF")!,
+        embedded: NSColor(hex: "#0E8F7E")!,
+        required: NSColor(hex: "#D9480F")!,
         shadowOpacity: 0.10)
 
     static let dark = Theme(
@@ -46,10 +52,32 @@ struct Theme: Equatable {
         accent: NSColor(hex: "#5B9BFF")!,
         pk: NSColor(hex: "#F2B84B")!,
         fk: NSColor(hex: "#7EA6F5")!,
+        embedded: NSColor(hex: "#3CC8B4")!,
+        required: NSColor(hex: "#FF8A5C")!,
         shadowOpacity: 0.45)
 
     /// Dash pattern of relationships between databases.
     static let crossDatabaseDash: [CGFloat] = [7, 5]
+
+    /// Dash pattern of embedding lines and embed borders.
+    static let embedDash: [CGFloat] = [5, 4]
+
+    /// The collection's color made readable as a line, border or label on this theme's background.
+    func embedAccent(_ header: NSColor) -> NSColor {
+        header.blended(withFraction: isDark ? 0.35 : 0.2, of: isDark ? .white : .black) ?? header
+    }
+
+    /// Fill of an embed: the body color with a light wash of the collection's color.
+    func embedFill(_ header: NSColor) -> NSColor {
+        tableBody.blended(withFraction: isDark ? 0.30 : 0.18, of: header) ?? header
+    }
+
+    /// Own color of the relationship, else the embed's accent for an embedding, else the cross-database color,
+    /// else the plain line color. `embedHeader` is the header color of the embedded document, for embedding lines.
+    func edgeColor(for ref: DiagramRef, embedHeader: NSColor?) -> NSColor {
+        if ref.kind == .embedding, ref.color == nil, let embedHeader { return embedAccent(embedHeader) }
+        return edgeColor(for: ref)
+    }
 
     /// Own color of the relationship, else the cross-database color, else the plain line color.
     func edgeColor(for ref: DiagramRef) -> NSColor {
@@ -133,10 +161,25 @@ struct SceneStyle {
                 groupsOf[t, default: []].append(g.name)
             }
         }
-        for t in model.tables {
+        for t in model.tables where t.kind != .embed {
             headerColors[t.id] = t.color.flatMap(NSColor.init(hex:))
                 ?? groupOf[t.id].flatMap { groupColors[$0] }
                 ?? Palette.engine(model.database(of: t)?.engine ?? .postgres)
         }
+        // An embed has its own `color`, else the color of the collection it lives in (the first one that holds
+        // it, for a named embed used by several), else its group's, else a neutral grey.
+        for t in model.tables where t.kind == .embed {
+            headerColors[t.id] = t.color.flatMap(NSColor.init(hex:))
+                ?? model.ownerCollection(of: t.id).map { Self.color(ofCollection: $0, model: model, known: headerColors) }
+                ?? groupOf[t.id].flatMap { groupColors[$0] }
+                ?? Palette.neutral
+        }
+    }
+
+    /// Header color of a collection, also when the diagram doesn't show it.
+    private static func color(ofCollection id: String, model: DiagramModel, known: [String: NSColor]) -> NSColor {
+        if let c = known[id] { return c }
+        guard let t = model.file.table(id) else { return Palette.neutral }
+        return t.color.flatMap(NSColor.init(hex:)) ?? Palette.engine(model.database(of: t)?.engine ?? .postgres)
     }
 }
