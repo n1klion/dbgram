@@ -1,7 +1,7 @@
 // Port of schematic-core `lower.rs`. Keep function names and order close to the Rust file so syncs stay easy.
 //
 // Lowering gives the generic syntax tree its meaning. Names are only collected here; they are resolved in
-// `resolve.rs` (not ported yet, see TODO(#10) in `SchmKit.swift`) once every table is known, so the order of
+// `Resolve.swift` once every table is known, so the order of
 // declarations never matters.
 
 /// A path as written, kept until resolution.
