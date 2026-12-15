@@ -2,6 +2,7 @@
 # Builds a release DBGram.app into ./build.
 # Usage: scripts/build-app.sh [--universal] [--install]
 #   --universal  Apple Silicon + Intel binary (used by CI)
+#   --install    copy to /Applications, register .dbml files, link the `dbgram` CLI into $CLI_DIR (/usr/local/bin)
 #   VERSION=1.2.3 sets the app version (CI passes the git tag)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -57,6 +58,13 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSHighResolutionCapable</key><true/>
   <key>NSPrincipalClass</key><string>NSApplication</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLName</key><string>dev.n1klion.dbgram</string>
+      <key>CFBundleURLSchemes</key><array><string>dbgram</string></array>
+    </dict>
+  </array>
   <key>UTExportedTypeDeclarations</key>
   <array>
     <dict>
@@ -88,4 +96,13 @@ if [[ $INSTALL == 1 ]]; then
   cp -R "$APP" /Applications/
   /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/DBGram.app
   echo "Installed to /Applications/DBGram.app"
+  # Command-line entry point: `dbgram open|check|render …` (see `dbgram help`).
+  CLI_DIR="${CLI_DIR:-/usr/local/bin}"
+  if [[ -d "$CLI_DIR" && -w "$CLI_DIR" ]]; then
+    ln -sf /Applications/DBGram.app/Contents/MacOS/DBGram "$CLI_DIR/dbgram"
+    echo "Linked $CLI_DIR/dbgram"
+  else
+    echo "To use the CLI: sudo ln -sf /Applications/DBGram.app/Contents/MacOS/DBGram $CLI_DIR/dbgram"
+    echo "  (or set CLI_DIR to a writable directory on your PATH, e.g. CLI_DIR=~/.local/bin)"
+  fi
 fi

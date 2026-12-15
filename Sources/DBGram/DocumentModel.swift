@@ -46,6 +46,8 @@ final class DocumentModel {
     @ObservationIgnored private var undoSerial = 0
     /// The undo step of the last arrow-key nudge while it can still absorb more presses.
     @ObservationIgnored private weak var lastNudge: MoveStep?
+    /// A group/table/relationship to show once the file is on the canvas (from `dbgram open --table …`).
+    @ObservationIgnored private var pendingReveal: OpenRequest?
 
     var title: String {
         if let url { return url.lastPathComponent }
@@ -67,6 +69,10 @@ final class DocumentModel {
         viewGroup = store?.load().view
         lastSource = nil
         RecentFiles.add(url)
+        pendingReveal = MainActor.assumeIsolated {
+            Opener.track(self)
+            return Opener.takeReveal(for: url)
+        }
         reload(initial: true)
         watcher = FileWatcher(url: url) { [weak self] in self?.reload(initial: false) }
     }
@@ -189,6 +195,11 @@ final class DocumentModel {
             // The view has no size yet; fit once it's laid out.
             DispatchQueue.main.async { canvas.zoomToFit(animated: false) }
         }
+        if let request = pendingReveal {
+            pendingReveal = nil
+            // After the initial fit (and window layout), so centering on a table isn't undone by it.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.reveal(request) }
+        }
         if let path = ProcessInfo.processInfo.environment["DBGRAM_SNAPSHOT"] {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak canvas] in canvas?.snapshot(to: URL(fileURLWithPath: path)) }
         }
@@ -305,6 +316,18 @@ final class DocumentModel {
 
     func viewportChanged(zoom: CGFloat, offset: CGPoint) {
         store?.save(viewport: .init(zoom: zoom, x: offset.x, y: offset.y))
+    }
+
+    /// Shows what a `dbgram open` request asks for. Unknown names are ignored (the CLI checks them first).
+    func reveal(_ request: OpenRequest) {
+        if let g = request.group, let group = file.findGroup(g) { selectView(group.name) }
+        if let name = request.table, let table = file.findTable(name) {
+            if schema.table(id: table.id) == nil { selectView(nil) }
+            select(table.id, focus: true)
+        } else if let spec = request.ref {
+            if schema.findRef(spec) == nil, file.findRef(spec) != nil { selectView(nil) }
+            if let i = schema.findRef(spec) { selectRef(i, reveal: true) }
+        }
     }
 
     func selectRef(_ i: Int?, reveal: Bool) {
