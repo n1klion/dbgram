@@ -1,0 +1,1 @@
+postgres main { table t { id int [pk, ref: > nope.id] } }

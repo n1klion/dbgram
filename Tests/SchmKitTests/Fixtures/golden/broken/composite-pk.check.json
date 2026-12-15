@@ -1,0 +1,18 @@
+[
+  {
+    "diagnostics": [
+      {
+        "code": "ref-mismatch",
+        "col": 1,
+        "line": 11,
+        "message": "the left side has 1 column(s) and the right side 2",
+        "severity": "error",
+        "span": {
+          "end": 288,
+          "start": 262
+        }
+      }
+    ],
+    "file": "composite-pk.schm"
+  }
+]

@@ -1,0 +1,29 @@
+[
+  {
+    "diagnostics": [
+      {
+        "code": "missing-type",
+        "col": 5,
+        "line": 3,
+        "message": "column `id` has no type",
+        "severity": "error",
+        "span": {
+          "end": 38,
+          "start": 36
+        }
+      },
+      {
+        "code": "missing-type",
+        "col": 5,
+        "line": 4,
+        "message": "column `name` has no type",
+        "severity": "error",
+        "span": {
+          "end": 47,
+          "start": 43
+        }
+      }
+    ],
+    "file": "missing-type.schm"
+  }
+]

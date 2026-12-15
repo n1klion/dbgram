@@ -1,0 +1,29 @@
+[
+  {
+    "diagnostics": [
+      {
+        "code": "unresolved",
+        "col": 22,
+        "line": 5,
+        "message": "no table `несуществует`",
+        "severity": "error",
+        "span": {
+          "end": 208,
+          "start": 181
+        }
+      },
+      {
+        "code": "unknown-setting",
+        "col": 18,
+        "line": 6,
+        "message": "unknown column setting `bogus` for postgres",
+        "severity": "warning",
+        "span": {
+          "end": 241,
+          "start": 230
+        }
+      }
+    ],
+    "file": "non-ascii.schm"
+  }
+]

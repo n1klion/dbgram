@@ -1,0 +1,7 @@
+mongodb app {
+  table users {
+    id int
+  }
+  enum e { a }
+  materialized view mv { id int }
+}

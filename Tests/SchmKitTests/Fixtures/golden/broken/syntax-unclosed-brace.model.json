@@ -1,0 +1,103 @@
+{
+  "databases": [
+    {
+      "engine": "postgres",
+      "name": "main",
+      "name_span": {
+        "end": 13,
+        "start": 9
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 48,
+        "start": 0
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "syntax",
+      "col": 15,
+      "line": 1,
+      "message": "unclosed `{`",
+      "severity": "error",
+      "span": {
+        "end": 15,
+        "start": 14
+      }
+    },
+    {
+      "code": "syntax",
+      "col": 15,
+      "line": 2,
+      "message": "unclosed `{`",
+      "severity": "error",
+      "span": {
+        "end": 31,
+        "start": 30
+      }
+    }
+  ],
+  "diagrams": [],
+  "enums": [],
+  "groups": [],
+  "project": null,
+  "refs": [],
+  "tables": [
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 38,
+            "start": 36
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 47,
+            "start": 36
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 42,
+              "start": 39
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.users",
+      "indexes": [],
+      "kind": "table",
+      "name": "users",
+      "name_span": {
+        "end": 29,
+        "start": 24
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 48,
+        "start": 18
+      }
+    }
+  ]
+}

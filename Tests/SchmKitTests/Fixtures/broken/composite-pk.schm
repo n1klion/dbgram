@@ -1,0 +1,11 @@
+postgres main {
+  table carts { id int, variant_id int, indexes { (id, variant_id) [pk] } }
+  table items {
+    cart_id int
+    variant_id int
+    qty int
+    indexes { (cart_id, variant_id) [pk] }
+  }
+}
+ref: items.(cart_id, variant_id) > carts.(id, variant_id)
+ref: items.cart_id > carts

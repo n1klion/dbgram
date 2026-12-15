@@ -1,0 +1,7 @@
+postgres main {
+  collection users {
+    id int
+  }
+  embed E { a int }
+  dictionary d { id int }
+}

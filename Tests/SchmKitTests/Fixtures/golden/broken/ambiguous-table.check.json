@@ -1,0 +1,29 @@
+[
+  {
+    "diagnostics": [
+      {
+        "code": "ambiguous",
+        "col": 21,
+        "line": 10,
+        "message": "`users` matches several tables: `a.users`, `b.users`; write the database name",
+        "severity": "error",
+        "span": {
+          "end": 183,
+          "start": 175
+        }
+      },
+      {
+        "code": "ambiguous",
+        "col": 18,
+        "line": 13,
+        "message": "`users` matches several tables: `a.users`, `b.users`; write the database name",
+        "severity": "error",
+        "span": {
+          "end": 216,
+          "start": 208
+        }
+      }
+    ],
+    "file": "ambiguous-table.schm"
+  }
+]

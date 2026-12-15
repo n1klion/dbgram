@@ -64,6 +64,23 @@ The app binary is also the `dbgram` CLI (`dbgram help`). Use `dbgram check` to v
 - `Sources/DBGram`: the app (AppKit canvas, SwiftUI window) and the CLI.
 - `samples/`: example schemas, also parsed by the tests. `scripts/`: bundling, screenshots, generators.
 
+## SchmKit and schematic
+
+`SCHEMATIC_VERSION` pins the schematic commit that SchmKit is ported from. `Tests/SchmKitTests/Fixtures` holds
+copies of schematic's examples and docs, a corpus of broken inputs, and the output of the Rust CLI for each
+file (`golden/`). `ConformanceTests` checks that SchmKit gives the same model and diagnostics.
+
+To bump schematic:
+
+1. Run `scripts/sync-schematic.sh` (uses `../schematic`, or `SCHEMATIC_DIR`, or an argument: a path or a commit).
+   It needs `cargo` and `jq`. It rewrites the fixtures and `SCHEMATIC_VERSION` and prints what changed.
+2. Fix SchmKit until `swift test` passes.
+3. Commit fixtures and code together. CI does not need Rust: the goldens are in the repository.
+
+Add a new broken input by dropping a `.schm` file into `Fixtures/broken` and running the script again.
+The parse benchmark is skipped by default: `SCHMKIT_BENCH=1 swift test -c release --filter testParse2200TablesPerformance`
+(budget: 300 ms).
+
 ## Style
 
 - Match the surrounding code; keep changes focused on the issue.

@@ -1,0 +1,478 @@
+{
+  "databases": [
+    {
+      "engine": "mongodb",
+      "name": "app",
+      "name_span": {
+        "end": 11,
+        "start": 8
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 138,
+        "start": 0
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "unknown-type",
+      "col": 10,
+      "line": 5,
+      "message": "unknown mongodb type `c`",
+      "severity": "warning",
+      "span": {
+        "end": 71,
+        "start": 70
+      }
+    }
+  ],
+  "diagrams": [],
+  "enums": [],
+  "groups": [],
+  "project": null,
+  "refs": [
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "one",
+        "columns": [
+          1
+        ],
+        "table": 0
+      },
+      "kind": "embedding",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": true,
+      "span": {
+        "end": 60,
+        "start": 59
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [],
+        "table": 1
+      }
+    },
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "one",
+        "columns": [
+          0
+        ],
+        "table": 1
+      },
+      "kind": "embedding",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": true,
+      "span": {
+        "end": 91,
+        "start": 90
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [],
+        "table": 2
+      }
+    },
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "one",
+        "columns": [
+          0
+        ],
+        "table": 2
+      },
+      "kind": "embedding",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": true,
+      "span": {
+        "end": 109,
+        "start": 108
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [],
+        "table": 1
+      }
+    },
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "one",
+        "columns": [
+          1
+        ],
+        "table": 2
+      },
+      "kind": "embedding",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": true,
+      "span": {
+        "end": 116,
+        "start": 113
+      },
+      "to": {
+        "cardinality": "many",
+        "columns": [],
+        "table": 3
+      }
+    },
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "one",
+        "columns": [
+          0
+        ],
+        "table": 3
+      },
+      "kind": "embedding",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": true,
+      "span": {
+        "end": 134,
+        "start": 133
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [],
+        "table": 3
+      }
+    }
+  ],
+  "tables": [
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "_id",
+          "name_span": {
+            "end": 38,
+            "start": 35
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 52,
+            "start": 35
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "ObjectId",
+            "span": {
+              "end": 47,
+              "start": 39
+            },
+            "text": "ObjectId"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": 1,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "a",
+          "name_span": {
+            "end": 58,
+            "start": 57
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 60,
+            "start": 57
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "A",
+            "span": {
+              "end": 60,
+              "start": 59
+            },
+            "text": "A"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "self",
+          "name_span": {
+            "end": 69,
+            "start": 65
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 71,
+            "start": 65
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "c",
+            "span": {
+              "end": 71,
+              "start": 70
+            },
+            "text": "c"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "app.c",
+      "indexes": [],
+      "kind": "collection",
+      "name": "c",
+      "name_span": {
+        "end": 28,
+        "start": 27
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 75,
+        "start": 16
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": 2,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "b",
+          "name_span": {
+            "end": 89,
+            "start": 88
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 91,
+            "start": 88
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "B",
+            "span": {
+              "end": 91,
+              "start": 90
+            },
+            "text": "B"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "app.A",
+      "indexes": [],
+      "kind": "embed",
+      "name": "A",
+      "name_span": {
+        "end": 85,
+        "start": 84
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 93,
+        "start": 78
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": 1,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "a",
+          "name_span": {
+            "end": 107,
+            "start": 106
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 109,
+            "start": 106
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "A",
+            "span": {
+              "end": 109,
+              "start": 108
+            },
+            "text": "A"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": 3,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "c",
+          "name_span": {
+            "end": 112,
+            "start": 111
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 116,
+            "start": 111
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 1,
+            "name": "C",
+            "span": {
+              "end": 116,
+              "start": 113
+            },
+            "text": "C[]"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "app.B",
+      "indexes": [],
+      "kind": "embed",
+      "name": "B",
+      "name_span": {
+        "end": 103,
+        "start": 102
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 118,
+        "start": 96
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": 3,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "c",
+          "name_span": {
+            "end": 132,
+            "start": 131
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 134,
+            "start": 131
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "C",
+            "span": {
+              "end": 134,
+              "start": 133
+            },
+            "text": "C"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "app.C",
+      "indexes": [],
+      "kind": "embed",
+      "name": "C",
+      "name_span": {
+        "end": 128,
+        "start": 127
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 136,
+        "start": 121
+      }
+    }
+  ]
+}

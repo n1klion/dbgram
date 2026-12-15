@@ -1,0 +1,10 @@
+postgres main {
+  table users {
+    id int [pk]
+    note: '''
+      multi
+      line
+    '''
+    bad int [ref: > ghost.id]
+  }
+}

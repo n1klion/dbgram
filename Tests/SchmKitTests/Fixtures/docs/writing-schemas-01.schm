@@ -1,0 +1,24 @@
+project demo {
+  note: 'What this schema is about'
+}
+
+postgres main {
+  table users [color: #3b82f6, note: 'Registered users'] {
+    id bigserial [pk]
+    email varchar(255) [unique, not null]
+    role user_role [not null, default: 'member']
+    created_at timestamp with time zone [not null, default: `now()`]
+    deleted_at timestamptz
+  }
+
+  enum user_role { admin, member }
+
+  table posts {
+    id bigserial [pk]
+    author_id bigint [not null, ref: > users.id]
+    title text [not null]
+    indexes {
+      (author_id, id desc)
+    }
+  }
+}

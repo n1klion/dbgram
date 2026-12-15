@@ -1,0 +1,222 @@
+{
+  "databases": [
+    {
+      "engine": "postgres",
+      "name": "main",
+      "name_span": {
+        "end": 13,
+        "start": 9
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 99,
+        "start": 0
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "not-supported",
+      "col": 14,
+      "line": 2,
+      "message": "`collection` is not available in a postgres database",
+      "severity": "error",
+      "span": {
+        "end": 34,
+        "start": 29
+      }
+    },
+    {
+      "code": "not-supported",
+      "col": 9,
+      "line": 5,
+      "message": "`embed` is not available in a postgres database",
+      "severity": "error",
+      "span": {
+        "end": 61,
+        "start": 60
+      }
+    },
+    {
+      "code": "not-supported",
+      "col": 14,
+      "line": 6,
+      "message": "`dictionary` is not available in a postgres database",
+      "severity": "error",
+      "span": {
+        "end": 86,
+        "start": 85
+      }
+    }
+  ],
+  "diagrams": [],
+  "enums": [],
+  "groups": [],
+  "project": null,
+  "refs": [],
+  "tables": [
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 43,
+            "start": 41
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 47,
+            "start": 41
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 47,
+              "start": 44
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.users",
+      "indexes": [],
+      "kind": "collection",
+      "name": "users",
+      "name_span": {
+        "end": 34,
+        "start": 29
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 51,
+        "start": 18
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "a",
+          "name_span": {
+            "end": 65,
+            "start": 64
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 69,
+            "start": 64
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 69,
+              "start": 66
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.E",
+      "indexes": [],
+      "kind": "embed",
+      "name": "E",
+      "name_span": {
+        "end": 61,
+        "start": 60
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 71,
+        "start": 54
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 91,
+            "start": 89
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 95,
+            "start": 89
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 95,
+              "start": 92
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.d",
+      "indexes": [],
+      "kind": "dictionary",
+      "name": "d",
+      "name_span": {
+        "end": 86,
+        "start": 85
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 97,
+        "start": 74
+      }
+    }
+  ]
+}

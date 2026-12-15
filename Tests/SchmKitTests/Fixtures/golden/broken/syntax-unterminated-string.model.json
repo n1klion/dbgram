@@ -1,0 +1,114 @@
+{
+  "databases": [
+    {
+      "engine": "postgres",
+      "name": "main",
+      "name_span": {
+        "end": 13,
+        "start": 9
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 76,
+        "start": 0
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "syntax",
+      "col": 12,
+      "line": 3,
+      "message": "unclosed `[`",
+      "severity": "error",
+      "span": {
+        "end": 44,
+        "start": 43
+      }
+    },
+    {
+      "code": "invalid-value",
+      "col": 13,
+      "line": 3,
+      "message": "`note` expects a string",
+      "severity": "error",
+      "span": {
+        "end": 71,
+        "start": 44
+      }
+    },
+    {
+      "code": "syntax",
+      "col": 19,
+      "line": 3,
+      "message": "unclosed string",
+      "severity": "error",
+      "span": {
+        "end": 56,
+        "start": 50
+      }
+    }
+  ],
+  "diagrams": [],
+  "enums": [],
+  "groups": [],
+  "project": null,
+  "refs": [],
+  "tables": [
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 38,
+            "start": 36
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 71,
+            "start": 36
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 42,
+              "start": 39
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.users",
+      "indexes": [],
+      "kind": "table",
+      "name": "users",
+      "name_span": {
+        "end": 29,
+        "start": 24
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 74,
+        "start": 18
+      }
+    }
+  ]
+}

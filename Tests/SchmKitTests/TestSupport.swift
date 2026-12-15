@@ -40,15 +40,8 @@ extension XCTestCase {
         return r
     }
 
-    /// Source of a file in the schematic repo's `spec/examples`, found next to this repository.
-    /// Skips the test when the schematic checkout is not there (the golden suite in #11 carries copies).
+    /// Source of a vendored schematic example (`Fixtures/schematic`), see `scripts/sync-schematic.sh`.
     func exampleSource(_ name: String) throws -> String {
-        var url = URL(fileURLWithPath: #filePath)
-        for _ in 0..<4 { url.deleteLastPathComponent() }  // dbgram/Tests/SchmKitTests/TestSupport.swift -> n1klion dir
-        let path = url.appendingPathComponent("schematic/spec/examples/\(name)").path
-        guard let src = try? String(contentsOfFile: path, encoding: .utf8) else {
-            throw XCTSkip("schematic checkout not found at \(path)")
-        }
-        return src
+        try Fixtures.source("schematic", name)
     }
 }

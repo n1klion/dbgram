@@ -1,0 +1,300 @@
+{
+  "databases": [
+    {
+      "engine": "postgres",
+      "name": "main",
+      "name_span": {
+        "end": 13,
+        "start": 9
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 307,
+        "start": 0
+      }
+    }
+  ],
+  "diagnostics": [],
+  "diagrams": [],
+  "enums": [],
+  "groups": [],
+  "project": null,
+  "refs": [
+    {
+      "color": null,
+      "cross_database": false,
+      "from": {
+        "cardinality": "many",
+        "columns": [
+          0,
+          1
+        ],
+        "table": 1
+      },
+      "kind": "reference",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": false,
+      "span": {
+        "end": 305,
+        "start": 246
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [
+          0,
+          1
+        ],
+        "table": 0
+      }
+    }
+  ],
+  "tables": [
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 38,
+            "start": 36
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 48,
+            "start": 36
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "uuid",
+            "span": {
+              "end": 43,
+              "start": 39
+            },
+            "text": "uuid"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "region",
+          "name_span": {
+            "end": 59,
+            "start": 53
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 69,
+            "start": 53
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "text",
+            "span": {
+              "end": 64,
+              "start": 60
+            },
+            "text": "text"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.carts",
+      "indexes": [],
+      "kind": "table",
+      "name": "carts",
+      "name_span": {
+        "end": 29,
+        "start": 24
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 73,
+        "start": 18
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": true,
+          "increment": false,
+          "name": "cart_id",
+          "name_span": {
+            "end": 107,
+            "start": 100
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 123,
+            "start": 100
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "uuid",
+            "span": {
+              "end": 112,
+              "start": 108
+            },
+            "text": "uuid"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": true,
+          "increment": false,
+          "name": "cart_region",
+          "name_span": {
+            "end": 139,
+            "start": 128
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 155,
+            "start": 128
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "text",
+            "span": {
+              "end": 144,
+              "start": 140
+            },
+            "text": "text"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "sku",
+          "name_span": {
+            "end": 163,
+            "start": 160
+          },
+          "not_null": true,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 179,
+            "start": 160
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "text",
+            "span": {
+              "end": 168,
+              "start": 164
+            },
+            "text": "text"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.cart_items",
+      "indexes": [
+        {
+          "columns": [
+            {
+              "expr": "cart_id",
+              "is_expression": false,
+              "order": null,
+              "span": {
+                "end": 208,
+                "start": 201
+              }
+            },
+            {
+              "expr": "cart_region",
+              "is_expression": false,
+              "order": null,
+              "span": {
+                "end": 221,
+                "start": 210
+              }
+            },
+            {
+              "expr": "sku",
+              "is_expression": false,
+              "order": null,
+              "span": {
+                "end": 226,
+                "start": 223
+              }
+            }
+          ],
+          "kind": null,
+          "name": null,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 232,
+            "start": 200
+          },
+          "unique": false
+        }
+      ],
+      "kind": "table",
+      "name": "cart_items",
+      "name_span": {
+        "end": 93,
+        "start": 83
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 242,
+        "start": 77
+      }
+    }
+  ]
+}

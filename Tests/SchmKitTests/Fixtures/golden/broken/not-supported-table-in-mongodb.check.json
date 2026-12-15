@@ -1,0 +1,29 @@
+[
+  {
+    "diagnostics": [
+      {
+        "code": "not-supported",
+        "col": 9,
+        "line": 2,
+        "message": "`table` is not available in a mongodb database",
+        "severity": "error",
+        "span": {
+          "end": 27,
+          "start": 22
+        }
+      },
+      {
+        "code": "not-supported",
+        "col": 21,
+        "line": 6,
+        "message": "`materialized view` is not available in a mongodb database",
+        "severity": "error",
+        "span": {
+          "end": 82,
+          "start": 80
+        }
+      }
+    ],
+    "file": "not-supported-table-in-mongodb.schm"
+  }
+]

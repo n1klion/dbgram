@@ -1,0 +1,408 @@
+{
+  "databases": [
+    {
+      "engine": "postgres",
+      "name": "main",
+      "name_span": {
+        "end": 13,
+        "start": 9
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 117,
+        "start": 0
+      }
+    },
+    {
+      "engine": "postgres",
+      "name": "main",
+      "name_span": {
+        "end": 131,
+        "start": 127
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 156,
+        "start": 118
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "duplicate",
+      "col": 5,
+      "line": 4,
+      "message": "column `id` is defined twice in `main.users`",
+      "severity": "error",
+      "span": {
+        "end": 49,
+        "start": 47
+      }
+    },
+    {
+      "code": "duplicate",
+      "col": 9,
+      "line": 6,
+      "message": "table `main.users` is defined twice",
+      "severity": "error",
+      "span": {
+        "end": 71,
+        "start": 66
+      }
+    },
+    {
+      "code": "duplicate",
+      "col": 15,
+      "line": 7,
+      "message": "value `a` is listed twice in `main.s`",
+      "severity": "error",
+      "span": {
+        "end": 98,
+        "start": 97
+      }
+    },
+    {
+      "code": "duplicate",
+      "col": 3,
+      "line": 8,
+      "message": "enum `main.s` is defined twice",
+      "severity": "error",
+      "span": {
+        "end": 115,
+        "start": 103
+      }
+    },
+    {
+      "code": "duplicate",
+      "col": 10,
+      "line": 10,
+      "message": "database `main` is defined twice",
+      "severity": "error",
+      "span": {
+        "end": 131,
+        "start": 127
+      }
+    },
+    {
+      "code": "duplicate",
+      "col": 1,
+      "line": 14,
+      "message": "group `g` is defined twice",
+      "severity": "error",
+      "span": {
+        "end": 202,
+        "start": 180
+      }
+    },
+    {
+      "code": "duplicate",
+      "col": 1,
+      "line": 16,
+      "message": "diagram `d` is defined twice",
+      "severity": "error",
+      "span": {
+        "end": 256,
+        "start": 230
+      }
+    }
+  ],
+  "diagrams": [
+    {
+      "name": "d",
+      "note": null,
+      "span": {
+        "end": 229,
+        "start": 203
+      },
+      "tables": [
+        0
+      ]
+    },
+    {
+      "name": "d",
+      "note": null,
+      "span": {
+        "end": 256,
+        "start": 230
+      },
+      "tables": [
+        0
+      ]
+    }
+  ],
+  "enums": [
+    {
+      "database": 0,
+      "id": "main.s",
+      "name": "s",
+      "note": null,
+      "span": {
+        "end": 100,
+        "start": 85
+      },
+      "values": [
+        {
+          "name": "a",
+          "note": null,
+          "span": {
+            "end": 95,
+            "start": 94
+          }
+        },
+        {
+          "name": "a",
+          "note": null,
+          "span": {
+            "end": 98,
+            "start": 97
+          }
+        }
+      ]
+    },
+    {
+      "database": 0,
+      "id": "main.s",
+      "name": "s",
+      "note": null,
+      "span": {
+        "end": 115,
+        "start": 103
+      },
+      "values": [
+        {
+          "name": "b",
+          "note": null,
+          "span": {
+            "end": 113,
+            "start": 112
+          }
+        }
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "color": null,
+      "name": "g",
+      "note": null,
+      "span": {
+        "end": 179,
+        "start": 157
+      },
+      "tables": [
+        0
+      ]
+    },
+    {
+      "color": null,
+      "name": "g",
+      "note": null,
+      "span": {
+        "end": 202,
+        "start": 180
+      },
+      "tables": [
+        0
+      ]
+    }
+  ],
+  "project": null,
+  "refs": [],
+  "tables": [
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 38,
+            "start": 36
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 42,
+            "start": 36
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 42,
+              "start": 39
+            },
+            "text": "int"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 49,
+            "start": 47
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 53,
+            "start": 47
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 53,
+              "start": 50
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.users",
+      "indexes": [],
+      "kind": "table",
+      "name": "users",
+      "name_span": {
+        "end": 29,
+        "start": 24
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 57,
+        "start": 18
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 76,
+            "start": 74
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 80,
+            "start": 74
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 80,
+              "start": 77
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.users",
+      "indexes": [],
+      "kind": "table",
+      "name": "users",
+      "name_span": {
+        "end": 71,
+        "start": 66
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 82,
+        "start": 60
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 148,
+            "start": 146
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 152,
+            "start": 146
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 152,
+              "start": 149
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 1,
+      "id": "main.x",
+      "indexes": [],
+      "kind": "table",
+      "name": "x",
+      "name_span": {
+        "end": 143,
+        "start": 142
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 154,
+        "start": 136
+      }
+    }
+  ]
+}

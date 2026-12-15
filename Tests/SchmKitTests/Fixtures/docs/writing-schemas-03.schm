@@ -1,0 +1,17 @@
+postgres main {
+  table carts {
+    id uuid [pk]
+    region text [pk]
+  }
+
+  table cart_items {
+    cart_id uuid [not null]
+    cart_region text [not null]
+    sku text [not null]
+    indexes {
+      (cart_id, cart_region, sku) [pk]
+    }
+  }
+
+  ref: cart_items.(cart_id, cart_region) > carts.(id, region)
+}

@@ -1,0 +1,235 @@
+{
+  "databases": [
+    {
+      "engine": "clickhouse",
+      "name": "ch",
+      "name_span": {
+        "end": 13,
+        "start": 11
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 159,
+        "start": 0
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "engine",
+      "col": 9,
+      "line": 2,
+      "message": "clickhouse table `ch.no_engine` has no `engine`",
+      "severity": "warning",
+      "span": {
+        "end": 33,
+        "start": 24
+      }
+    },
+    {
+      "code": "engine",
+      "col": 19,
+      "line": 5,
+      "message": "a MergeTree table needs `order_by` (use `order_by: tuple()` for no sorting)",
+      "severity": "warning",
+      "span": {
+        "end": 89,
+        "start": 72
+      }
+    }
+  ],
+  "diagrams": [],
+  "enums": [],
+  "groups": [],
+  "project": null,
+  "refs": [],
+  "tables": [
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 42,
+            "start": 40
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 49,
+            "start": 40
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "UInt64",
+            "span": {
+              "end": 49,
+              "start": 43
+            },
+            "text": "UInt64"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "ch.no_engine",
+      "indexes": [],
+      "kind": "table",
+      "name": "no_engine",
+      "name_span": {
+        "end": 33,
+        "start": 24
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 53,
+        "start": 18
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 99,
+            "start": 97
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 106,
+            "start": 97
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "UInt64",
+            "span": {
+              "end": 106,
+              "start": 100
+            },
+            "text": "UInt64"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "ch.no_order",
+      "indexes": [],
+      "kind": "table",
+      "name": "no_order",
+      "name_span": {
+        "end": 70,
+        "start": 62
+      },
+      "note": null,
+      "options": [
+        {
+          "key": "engine",
+          "span": {
+            "end": 89,
+            "start": 72
+          },
+          "value": {
+            "kind": "name",
+            "value": "MergeTree"
+          }
+        }
+      ],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 110,
+        "start": 56
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 146,
+            "start": 144
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 153,
+            "start": 144
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "UInt64",
+            "span": {
+              "end": 153,
+              "start": 147
+            },
+            "text": "UInt64"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "ch.fine",
+      "indexes": [],
+      "kind": "table",
+      "name": "fine",
+      "name_span": {
+        "end": 123,
+        "start": 119
+      },
+      "note": null,
+      "options": [
+        {
+          "key": "engine",
+          "span": {
+            "end": 136,
+            "start": 125
+          },
+          "value": {
+            "kind": "name",
+            "value": "Log"
+          }
+        }
+      ],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 157,
+        "start": 113
+      }
+    }
+  ]
+}

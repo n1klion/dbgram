@@ -1,0 +1,12 @@
+postgres main [weird: 1] {
+  table users [shade: red] {
+    id int [pk, sparkle: true]
+    indexes {
+      id [glitter]
+    }
+  }
+  enum e [foo: 1] {
+    a [bar: 2]
+  }
+}
+ref: users.id > users.id [spin: fast]

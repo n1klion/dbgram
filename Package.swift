@@ -18,6 +18,10 @@ let package = Package(
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .testTarget(name: "DBMLKitTests", dependencies: ["DBMLKit"]),
-        .testTarget(name: "SchmKitTests", dependencies: ["SchmKit"]),
+        .testTarget(
+            name: "SchmKitTests",
+            dependencies: ["SchmKit"],
+            resources: [.copy("Fixtures")]
+        ),
     ]
 )

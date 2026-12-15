@@ -1,0 +1,356 @@
+{
+  "databases": [
+    {
+      "engine": "postgres",
+      "name": "main",
+      "name_span": {
+        "end": 13,
+        "start": 9
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 45,
+        "start": 0
+      }
+    },
+    {
+      "engine": "mongodb",
+      "name": "app",
+      "name_span": {
+        "end": 57,
+        "start": 54
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 116,
+        "start": 46
+      }
+    },
+    {
+      "engine": "clickhouse",
+      "name": "ch",
+      "name_span": {
+        "end": 130,
+        "start": 128
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 223,
+        "start": 117
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "unresolved",
+      "col": 76,
+      "line": 6,
+      "message": "table `app.orders` has no primary key; write the column: `app.orders.column`",
+      "severity": "error",
+      "span": {
+        "end": 218,
+        "start": 208
+      }
+    }
+  ],
+  "diagrams": [],
+  "enums": [],
+  "groups": [],
+  "project": null,
+  "refs": [
+    {
+      "color": null,
+      "cross_database": true,
+      "from": {
+        "cardinality": "many",
+        "columns": [
+          0
+        ],
+        "table": 1
+      },
+      "kind": "reference",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": true,
+      "span": {
+        "end": 111,
+        "start": 91
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [
+          0
+        ],
+        "table": 0
+      }
+    },
+    {
+      "color": null,
+      "cross_database": true,
+      "from": {
+        "cardinality": "many",
+        "columns": [
+          0
+        ],
+        "table": 2
+      },
+      "kind": "reference",
+      "name": null,
+      "note": null,
+      "on_delete": null,
+      "on_update": null,
+      "optional": true,
+      "span": {
+        "end": 189,
+        "start": 169
+      },
+      "to": {
+        "cardinality": "one",
+        "columns": [
+          0
+        ],
+        "table": 0
+      }
+    },
+    {
+      "color": null,
+      "cross_database": true,
+      "from": {
+        "cardinality": "many",
+        "columns": [
+          0
+        ],
+        "table": 1
+      },
+      "kind": "reference",
+      "name": null,
+      "note": "x",
+      "on_delete": null,
+      "on_update": null,
+      "optional": false,
+      "span": {
+        "end": 272,
+        "start": 224
+      },
+      "to": {
+        "cardinality": "many",
+        "columns": [
+          0
+        ],
+        "table": 0
+      }
+    }
+  ],
+  "tables": [
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 32,
+            "start": 30
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 41,
+            "start": 30
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 36,
+              "start": 33
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.users",
+      "indexes": [],
+      "kind": "table",
+      "name": "users",
+      "name_span": {
+        "end": 27,
+        "start": 22
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 43,
+        "start": 16
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": true,
+          "increment": false,
+          "name": "uid",
+          "name_span": {
+            "end": 85,
+            "start": 82
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 112,
+            "start": 82
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 89,
+              "start": 86
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 1,
+      "id": "app.orders",
+      "indexes": [],
+      "kind": "collection",
+      "name": "orders",
+      "name_span": {
+        "end": 79,
+        "start": 73
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 114,
+        "start": 62
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": true,
+          "increment": false,
+          "name": "uid",
+          "name_span": {
+            "end": 163,
+            "start": 160
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 190,
+            "start": 160
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 167,
+              "start": 164
+            },
+            "text": "int"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "oid",
+          "name_span": {
+            "end": 195,
+            "start": 192
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 219,
+            "start": 192
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 199,
+              "start": 196
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 2,
+      "id": "ch.ev",
+      "indexes": [],
+      "kind": "table",
+      "name": "ev",
+      "name_span": {
+        "end": 143,
+        "start": 141
+      },
+      "note": null,
+      "options": [
+        {
+          "key": "engine",
+          "span": {
+            "end": 156,
+            "start": 145
+          },
+          "value": {
+            "kind": "name",
+            "value": "Log"
+          }
+        }
+      ],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 221,
+        "start": 135
+      }
+    }
+  ]
+}

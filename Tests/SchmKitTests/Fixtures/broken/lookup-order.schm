@@ -1,0 +1,16 @@
+postgres main {
+  table users { id int [pk] }
+  table orders {
+    id int [pk]
+    uid int [ref: > users.id]
+  }
+}
+postgres other {
+  table users { id int [pk] }
+  table items {
+    id int [pk]
+    uid int [ref: > users.id]
+    mid int [ref: > main.users.id]
+  }
+}
+ref: items.uid > orders.id

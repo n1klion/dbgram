@@ -1,0 +1,18 @@
+[
+  {
+    "diagnostics": [
+      {
+        "code": "unresolved",
+        "col": 76,
+        "line": 6,
+        "message": "table `app.orders` has no primary key; write the column: `app.orders.column`",
+        "severity": "error",
+        "span": {
+          "end": 218,
+          "start": 208
+        }
+      }
+    ],
+    "file": "cross-db-refs.schm"
+  }
+]

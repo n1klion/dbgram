@@ -1,0 +1,8 @@
+postgres main {
+  frobnicate users {
+    id int
+  }
+  table t {
+    id int
+  }
+}

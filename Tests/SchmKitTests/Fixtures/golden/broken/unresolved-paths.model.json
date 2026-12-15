@@ -1,0 +1,230 @@
+{
+  "databases": [
+    {
+      "engine": "postgres",
+      "name": "main",
+      "name_span": {
+        "end": 13,
+        "start": 9
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 117,
+        "start": 0
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "unresolved",
+      "col": 24,
+      "line": 4,
+      "message": "no table `orgs`",
+      "severity": "error",
+      "span": {
+        "end": 78,
+        "start": 71
+      }
+    },
+    {
+      "code": "unresolved",
+      "col": 21,
+      "line": 5,
+      "message": "table `main.users` has no column `nope`",
+      "severity": "error",
+      "span": {
+        "end": 110,
+        "start": 100
+      }
+    },
+    {
+      "code": "unresolved",
+      "col": 17,
+      "line": 8,
+      "message": "no table `ghost`",
+      "severity": "error",
+      "span": {
+        "end": 142,
+        "start": 134
+      }
+    },
+    {
+      "code": "unresolved",
+      "col": 6,
+      "line": 9,
+      "message": "no table `nodb.users`",
+      "severity": "error",
+      "span": {
+        "end": 161,
+        "start": 148
+      }
+    },
+    {
+      "code": "unresolved",
+      "col": 11,
+      "line": 10,
+      "message": "no table `main.missing`",
+      "severity": "error",
+      "span": {
+        "end": 195,
+        "start": 183
+      }
+    },
+    {
+      "code": "unresolved",
+      "col": 15,
+      "line": 11,
+      "message": "no database `nowhere`",
+      "severity": "error",
+      "span": {
+        "end": 221,
+        "start": 212
+      }
+    }
+  ],
+  "diagrams": [
+    {
+      "name": "d",
+      "note": null,
+      "span": {
+        "end": 223,
+        "start": 198
+      },
+      "tables": []
+    }
+  ],
+  "enums": [],
+  "groups": [
+    {
+      "color": null,
+      "name": "g",
+      "note": null,
+      "span": {
+        "end": 197,
+        "start": 173
+      },
+      "tables": []
+    }
+  ],
+  "project": null,
+  "refs": [],
+  "tables": [
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 38,
+            "start": 36
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 47,
+            "start": 36
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 42,
+              "start": 39
+            },
+            "text": "int"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "org_id",
+          "name_span": {
+            "end": 58,
+            "start": 52
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 79,
+            "start": 52
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 62,
+              "start": 59
+            },
+            "text": "int"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "bad",
+          "name_span": {
+            "end": 87,
+            "start": 84
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 111,
+            "start": 84
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 91,
+              "start": 88
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.users",
+      "indexes": [],
+      "kind": "table",
+      "name": "users",
+      "name_span": {
+        "end": 29,
+        "start": 24
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 115,
+        "start": 18
+      }
+    }
+  ]
+}

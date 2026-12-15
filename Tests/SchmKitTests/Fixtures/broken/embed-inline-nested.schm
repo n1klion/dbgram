@@ -1,0 +1,13 @@
+mongodb app {
+  collection orders {
+    _id ObjectId [pk]
+    shipping {
+      city string
+      geo { lat double, lng double }
+    }
+    history object[] {
+      at date
+      status string
+    }
+  }
+}

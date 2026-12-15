@@ -1,0 +1,230 @@
+{
+  "databases": [
+    {
+      "engine": "postgres",
+      "name": "main",
+      "name_span": {
+        "end": 13,
+        "start": 9
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 156,
+        "start": 0
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "unresolved",
+      "col": 21,
+      "line": 5,
+      "message": "no table `customres`; did you mean `customers`?",
+      "severity": "error",
+      "span": {
+        "end": 115,
+        "start": 103
+      }
+    },
+    {
+      "code": "unresolved",
+      "col": 20,
+      "line": 6,
+      "message": "table `main.customers` has no column `idd`; did you mean `id`?",
+      "severity": "error",
+      "span": {
+        "end": 149,
+        "start": 136
+      }
+    },
+    {
+      "code": "unresolved",
+      "col": 6,
+      "line": 9,
+      "message": "no table `ordrs`; did you mean `orders`?",
+      "severity": "error",
+      "span": {
+        "end": 170,
+        "start": 162
+      }
+    }
+  ],
+  "diagrams": [],
+  "enums": [],
+  "groups": [],
+  "project": null,
+  "refs": [],
+  "tables": [
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 38,
+            "start": 36
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 47,
+            "start": 36
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 42,
+              "start": 39
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.customers",
+      "indexes": [],
+      "kind": "table",
+      "name": "customers",
+      "name_span": {
+        "end": 33,
+        "start": 24
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 49,
+        "start": 18
+      }
+    },
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 73,
+            "start": 71
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 82,
+            "start": 71
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 77,
+              "start": 74
+            },
+            "text": "int"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "cid",
+          "name_span": {
+            "end": 90,
+            "start": 87
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 116,
+            "start": 87
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 94,
+              "start": 91
+            },
+            "text": "int"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "c2",
+          "name_span": {
+            "end": 123,
+            "start": 121
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 150,
+            "start": 121
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 127,
+              "start": 124
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.orders",
+      "indexes": [],
+      "kind": "table",
+      "name": "orders",
+      "name_span": {
+        "end": 64,
+        "start": 58
+      },
+      "note": null,
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 154,
+        "start": 52
+      }
+    }
+  ]
+}

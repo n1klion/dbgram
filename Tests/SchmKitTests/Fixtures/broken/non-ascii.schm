@@ -1,0 +1,8 @@
+// комментарий
+postgres main {
+  table пользователи [note: 'Привет, мир 日本語 🙂'] {
+    id int [pk, note: 'ключ']
+    имя text [ref: > несуществует.id]
+    emoji_😀 int [bogus: 'é']
+  }
+}

@@ -1,0 +1,177 @@
+{
+  "databases": [
+    {
+      "engine": "postgres",
+      "name": "main",
+      "name_span": {
+        "end": 39,
+        "start": 35
+      },
+      "note": null,
+      "options": [],
+      "span": {
+        "end": 248,
+        "start": 26
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "unresolved",
+      "col": 22,
+      "line": 5,
+      "message": "no table `несуществует`",
+      "severity": "error",
+      "span": {
+        "end": 208,
+        "start": 181
+      }
+    },
+    {
+      "code": "unknown-setting",
+      "col": 18,
+      "line": 6,
+      "message": "unknown column setting `bogus` for postgres",
+      "severity": "warning",
+      "span": {
+        "end": 241,
+        "start": 230
+      }
+    }
+  ],
+  "diagrams": [],
+  "enums": [],
+  "groups": [],
+  "project": null,
+  "refs": [],
+  "tables": [
+    {
+      "color": null,
+      "columns": [
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "id",
+          "name_span": {
+            "end": 129,
+            "start": 127
+          },
+          "not_null": false,
+          "note": "ключ",
+          "options": [],
+          "pk": true,
+          "span": {
+            "end": 156,
+            "start": 127
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 133,
+              "start": 130
+            },
+            "text": "int"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "имя",
+          "name_span": {
+            "end": 167,
+            "start": 161
+          },
+          "not_null": false,
+          "note": null,
+          "options": [],
+          "pk": false,
+          "span": {
+            "end": 209,
+            "start": 161
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "text",
+            "span": {
+              "end": 172,
+              "start": 168
+            },
+            "text": "text"
+          },
+          "unique": false
+        },
+        {
+          "default": null,
+          "embed": null,
+          "enum_type": null,
+          "fk": false,
+          "increment": false,
+          "name": "emoji_😀",
+          "name_span": {
+            "end": 224,
+            "start": 214
+          },
+          "not_null": false,
+          "note": null,
+          "options": [
+            {
+              "key": "bogus",
+              "span": {
+                "end": 241,
+                "start": 230
+              },
+              "value": {
+                "kind": "str",
+                "value": "é"
+              }
+            }
+          ],
+          "pk": false,
+          "span": {
+            "end": 242,
+            "start": 214
+          },
+          "ty": {
+            "args": [],
+            "array_dims": 0,
+            "name": "int",
+            "span": {
+              "end": 228,
+              "start": 225
+            },
+            "text": "int"
+          },
+          "unique": false
+        }
+      ],
+      "database": 0,
+      "id": "main.пользователи",
+      "indexes": [],
+      "kind": "table",
+      "name": "пользователи",
+      "name_span": {
+        "end": 74,
+        "start": 50
+      },
+      "note": "Привет, мир 日本語 🙂",
+      "options": [],
+      "owner": null,
+      "query": null,
+      "schema": null,
+      "span": {
+        "end": 246,
+        "start": 44
+      }
+    }
+  ]
+}

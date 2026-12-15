@@ -1,0 +1,11 @@
+postgres main {
+  table users {
+    id int [pk]
+    org_id int [ref: > orgs.id]
+    bad int [ref: > users.nope]
+  }
+}
+ref: users.id > ghost.id
+ref: nodb.users.id > users.id
+group g { main.missing }
+diagram "d" { nowhere.* }

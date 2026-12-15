@@ -1,0 +1,51 @@
+[
+  {
+    "diagnostics": [
+      {
+        "code": "unknown-type",
+        "col": 8,
+        "line": 3,
+        "message": "unknown postgres type `bigintt`",
+        "severity": "warning",
+        "span": {
+          "end": 46,
+          "start": 39
+        }
+      },
+      {
+        "code": "unknown-type",
+        "col": 7,
+        "line": 4,
+        "message": "unknown postgres type `frobnicate`",
+        "severity": "warning",
+        "span": {
+          "end": 66,
+          "start": 53
+        }
+      },
+      {
+        "code": "unknown-type",
+        "col": 8,
+        "line": 10,
+        "message": "unknown clickhouse type `Strin`",
+        "severity": "warning",
+        "span": {
+          "end": 168,
+          "start": 163
+        }
+      },
+      {
+        "code": "unknown-type",
+        "col": 20,
+        "line": 14,
+        "message": "unknown mongodb type `Strng`",
+        "severity": "warning",
+        "span": {
+          "end": 211,
+          "start": 206
+        }
+      }
+    ],
+    "file": "unknown-type.schm"
+  }
+]

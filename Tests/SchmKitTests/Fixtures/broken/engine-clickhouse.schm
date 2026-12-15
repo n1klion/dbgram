@@ -1,0 +1,11 @@
+clickhouse ch {
+  table no_engine {
+    id UInt64
+  }
+  table no_order [engine: MergeTree] {
+    id UInt64
+  }
+  table fine [engine: Log] {
+    id UInt64
+  }
+}

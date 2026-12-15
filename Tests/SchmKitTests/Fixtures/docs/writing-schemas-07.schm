@@ -1,0 +1,27 @@
+postgres main {
+  table users {
+    id bigserial [pk]
+  }
+}
+
+mongodb app {
+  collection orders {
+    _id ObjectId [pk]
+    userId Long [not null, ref: > main.users.id]
+  }
+}
+
+clickhouse events {
+  table clicks [engine: MergeTree, order_by: `ts`] {
+    ts DateTime
+    user_id UInt64 [ref: > main.users.id]
+    order_id String [ref: > app.orders]
+  }
+}
+
+group users [color: #3b82f6] {
+  main.users
+  app.orders
+}
+
+diagram "Events" { events.*, main.users }
