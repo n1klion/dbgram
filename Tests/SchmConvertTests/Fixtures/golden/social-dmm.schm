@@ -1,0 +1,41 @@
+mongodb Social {
+  collection users [color: #3f51b5] {
+    _id ObjectId [pk]
+    username String [not null, note: 'unique, lowercase']
+    email String [not null]
+    profile [not null] {
+      displayName String [not null]
+      bio String
+      avatarUrl String
+    }
+    created Date [not null]
+
+    note: 'People who post.'
+  }
+
+  collection posts [color: #009688] {
+    _id ObjectId [pk]
+    authorId ObjectId [not null, ref: > users._id]
+    title String [not null]
+    body String [not null, note: 'Markdown']
+    tags String[]
+    comments object[] {
+      authorId ObjectId [not null]
+      text String [not null]
+      created Date [not null]
+    }
+    status String [not null, note: 'draft | published']
+    created Date [not null]
+
+    note: 'Posts, with their comments inline.'
+  }
+
+  collection follows [color: #607d8b] {
+    _id ObjectId [pk]
+    followerId ObjectId [not null, ref: > users._id]
+    followingId ObjectId [not null, ref: > users._id]
+    created Date [not null]
+
+    note: 'Who follows whom.'
+  }
+}

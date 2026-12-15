@@ -1,0 +1,27 @@
+postgres main {
+  table follows {
+    following_user_id integer [not null]
+    followed_user_id integer [not null]
+    created_at timestamp
+  }
+
+  table users {
+    id integer [pk]
+    username varchar
+    role varchar
+    created_at timestamp
+  }
+
+  table posts {
+    id integer [pk]
+    title varchar
+    body text [note: 'Content of the post']
+    user_id integer [not null]
+    status varchar
+    created_at timestamp
+  }
+
+  ref user_posts: posts.user_id > users.id
+  ref: users.id < follows.following_user_id
+  ref: users.id < follows.followed_user_id
+}

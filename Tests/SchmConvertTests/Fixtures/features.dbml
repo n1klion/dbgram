@@ -1,0 +1,57 @@
+Project "My Shop" {
+  database_type: 'PostgreSQL'
+  Note: '''
+    Everything in one file.
+    Second line.
+  '''
+}
+
+Enum billing.invoice_status {
+  draft
+  "past due" [note: 'Overdue by 30 days']
+}
+
+TablePartial timestamps [headercolor: #111111] {
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz
+}
+
+Table billing.invoices as inv [headercolor: #FF8800, note: 'Invoices'] {
+  id bigint [pk, increment]
+  "order id" integer [not null]
+  region varchar(2) [not null]
+  status billing.invoice_status [default: 'draft']
+  memo text [default: 'say "hi"', note: 'line 1']
+  score numeric(5,2) [default: -1.5]
+  ~timestamps
+  indexes {
+    (id, region) [pk]
+    `lower(memo)` [name: 'memo_lower', type: btree, note: 'search']
+    (region, score) [unique]
+  }
+}
+
+Table users {
+  id integer [pk]
+  region varchar(2) [pk]
+  note text
+  indexes text
+}
+
+Table "odd name" {
+  "2fa" boolean
+  note varchar
+}
+
+Ref fk_inv: billing.invoices.(id, region) > users.(id, region) [delete: set null, update: no action]
+Ref: inv."order id" < "odd name"."2fa"
+Ref: users.id - billing.invoices.id
+
+TableGroup money [color: #00AA00, note: 'Billing stuff'] {
+  inv
+  users
+}
+
+Note sticky { 'hello' }
+
+Records users(id, region) { 1, 'eu' }
