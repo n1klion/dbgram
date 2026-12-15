@@ -81,19 +81,29 @@ ln -sf /Applications/DBGram.app/Contents/MacOS/DBGram /usr/local/bin/dbgram
 ```
 
 ```sh
-dbgram open schema.dbml                        # open in the app (reuses the window if it's already open)
-dbgram open schema.dbml --table orders         # ...and select and center a table
-dbgram open schema.dbml --group catalog        # show one TableGroup
-dbgram open schema.dbml --ref orders.customer_id   # select a relationship by one of its columns
-dbgram check schema.dbml [--json]              # parse only; `file:line: error: …`, exit 1 on errors
-dbgram render schema.dbml out.png [--dark] [--scale 2] [--style pipeline] [--group catalog]
+dbgram open schema.schm                          # open in the app (reuses the window if it's already open)
+dbgram open schema.schm --table orders           # ...and select and center a table (`shop.orders` works too)
+dbgram open schema.schm --diagram Checkout       # show one diagram
+dbgram open schema.schm --group catalog          # ...or one group (not together with --diagram)
+dbgram open schema.schm --ref orders.customer_id # select a relationship by one of its columns
+dbgram check schema.schm... [--json] [--strict]  # same output as `schematic check`; exit 1 on errors
+dbgram render schema.schm out.png [--diagram NAME | --group NAME] [--style left-right|pipeline|compact] [--dark] [--scale 2]
+dbgram guide [--path]                            # print the guide to writing .schm files (for agents)
 dbgram help
 ```
 
-`open` checks the table, group and relationship names before it opens anything, and on a typo it prints
-the valid names and exits with status 1. The app live-reloads the file on save, so an agent can edit the
-`.dbml`, run `dbgram check`, and the open window updates by itself. `open` sends a
-`dbgram://open?path=…&table=…` link to the running app, and the same links work from `open "dbgram://…"`.
+`open` checks the table, diagram, group and relationship names before it opens anything. Short names work
+when they are unambiguous (`orders` for `shop.orders`); on a typo or an ambiguous name it prints the valid
+names, a "did you mean" suggestion, and exits with status 1. `render` checks names the same way.
+
+`check` prints `file:line:col: severity[code]: message` for each diagnostic, or with `--json` a list of
+`{file, diagnostics}`, exactly like `schematic check`. It exits with 1 on errors (with `--strict` also on
+warnings), 2 when a file can't be read or the command line is wrong. `FILE` can be `-` for standard input.
+
+The app live-reloads the file on save, so an agent can edit the `.schm`, run `dbgram check`, and the open
+window updates by itself. `open` sends a `dbgram://open?path=…&table=…&diagram=…&group=…&ref=…` link to the
+running app, and the same links work from `open "dbgram://…"`. `guide` reads `writing-schemas.md` from the
+app bundle (from `docs/` when run with `swift run`).
 
 ## Controls
 

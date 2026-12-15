@@ -28,6 +28,8 @@ APP=build/DBGram.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/DBGram"
+# `dbgram guide` prints this file
+cp docs/writing-schemas.md "$APP/Contents/Resources/writing-schemas.md"
 
 # Icon
 TMP=$(mktemp -d)
@@ -96,7 +98,7 @@ if [[ $INSTALL == 1 ]]; then
   cp -R "$APP" /Applications/
   /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/DBGram.app
   echo "Installed to /Applications/DBGram.app"
-  # Command-line entry point: `dbgram open|check|render …` (see `dbgram help`).
+  # Command-line entry point: `dbgram open|check|render|guide …` (see `dbgram help`).
   CLI_DIR="${CLI_DIR:-/usr/local/bin}"
   if [[ -d "$CLI_DIR" && -w "$CLI_DIR" ]]; then
     ln -sf /Applications/DBGram.app/Contents/MacOS/DBGram "$CLI_DIR/dbgram"
