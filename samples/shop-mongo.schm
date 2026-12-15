@@ -2,7 +2,7 @@
 // arrays, references between collections and sub-diagrams.
 
 mongodb shop {
-  collection customers [note: 'Registered shoppers.'] {
+  collection customers [color: #3E63DD, note: 'Registered shoppers.'] {
     _id ObjectId [pk]
     email String [not null]
     name String [not null]
@@ -42,7 +42,7 @@ mongodb shop {
     }
   }
 
-  collection orders [note: 'One checkout.'] {
+  collection orders [color: #D6409F, note: 'One checkout.'] {
     _id ObjectId [pk]
     customerId ObjectId [not null, ref: > customers]
     items object[] [not null] {
@@ -72,6 +72,17 @@ mongodb shop {
     expires Date
   }
 
+  collection events [capped: true, size: 10485760, max: 100000, note: 'Latest storefront events only.'] {
+    _id ObjectId [pk]
+    customerId ObjectId [ref: > customers]
+    kind String [not null]
+    at Date [not null]
+    payload Mixed
+    indexes {
+      at [ttl: 604800]
+    }
+  }
+
   collection reviews [note: 'Product reviews.'] {
     _id ObjectId [pk]
     productId ObjectId [not null, ref: > products]
@@ -84,3 +95,6 @@ mongodb shop {
 
 diagram "Catalog" { categories, products, reviews }
 diagram "Checkout" { customers, orders, coupons, products }
+
+group customers [color: #3E63DD] { customers, events }
+group catalog [color: #0E9F8E] { categories, products, reviews }

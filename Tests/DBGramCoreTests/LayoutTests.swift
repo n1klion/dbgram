@@ -171,7 +171,7 @@ final class SchemaLayoutTests: XCTestCase {
                 }
             }
         }
-        XCTAssertEqual(checked, 3)
+        XCTAssertEqual(checked, 4)  // every source with groups except the synthetic Mongo one
     }
 
     func testTableInSeveralGroupsIsPlacedWithTheFirst() throws {

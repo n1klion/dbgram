@@ -6,6 +6,13 @@ DBGram is a native macOS viewer for database schemas. Version 2.0 moves it to th
 see [PLAN.md](PLAN.md) for the plan and [the v2.0.0 milestone](https://github.com/n1klion/dbgram/milestone/1)
 for the tasks.
 
+## Writing schemas
+
+To write or edit `.schm` files (the samples, test inputs, user schemas), read the guide first: `dbgram guide`
+prints it, the source is [docs/writing-schemas.md](docs/writing-schemas.md). The loop is: edit, `dbgram check FILE --json`,
+fix, `dbgram open FILE --table db.name`, `dbgram render FILE out.png`. The guide's code blocks are parsed by
+`GuideTests`; keep them valid when you change the guide or the language.
+
 ## Language
 
 **Everything written on GitHub is in English**: issues, pull requests, comments, commit messages, branch names,
@@ -58,13 +65,16 @@ The app binary is also the `dbgram` CLI (`dbgram help`). Use `dbgram check` to v
 
 ## Layout
 
-- `Sources/DBMLKit`: DBML parser, model and auto layout (pure Swift). In 2.0 it is only used by `dbgram convert`.
+- `Sources/SchmKit`: Swift port of [schematic-core](https://github.com/n1klion/schematic/tree/main/crates/core),
+  pinned to a schematic commit and checked against it by golden tests; tested by `SchmKitTests`.
+- `Sources/DBGramCore`: app logic without UI (diagram model on SchmKit, auto layout, layout storage, diagnostics formatting, CLI arguments); tested by `DBGramCoreTests` (including `GuideTests` for the schema guide).
+- `Sources/DBMLKit`: DBML parser, model and auto layout (pure Swift). In 2.0 it is only used by `dbgram convert`; tested by `DBMLKitTests`.
 - `Sources/SchmConvert`: `dbgram convert` (DBML and Moon Modeler `.dmm` to `.schm`, with stored positions); tested by `SchmConvertTests`.
-- `Sources/SchmKit` (2.0): Swift port of [schematic-core](https://github.com/n1klion/schematic/tree/main/crates/core),
-  pinned to a schematic commit and checked against it by golden tests.
-- `Sources/DBGramCore`: app logic without UI (diagram model on SchmKit, auto layout, layout storage, diagnostics formatting); tested by `DBGramCoreTests`.
-- `Sources/DBGram`: the app (AppKit canvas, SwiftUI window) and the CLI.
-- `samples/`: example schemas, also parsed by the tests. `scripts/`: bundling, screenshots, generators.
+- `Sources/UpdateKit`: update channel and feed rules, unit-tested without Sparkle or UI (`UpdateKitTests`).
+- `Sources/DBGram`: the app (AppKit canvas, SwiftUI window, Sparkle updater) and the CLI.
+- `samples/`: example `.schm` schemas (checked by the tests) and `samples/dbml/`, DBML inputs for `dbgram convert`.
+- `docs/`: `writing-schemas.md` (bundled into the app) and the README images.
+- `scripts/`: bundling, Sparkle helpers, `screenshots.sh`, stress generators (`gen-stress-schm.py` for `.schm`, `gen-stress.py` for DBML).
 
 ## SchmKit and schematic
 

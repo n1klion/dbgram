@@ -173,9 +173,9 @@ func layoutHasNoOverlaps() throws {
     #expect(s.tables.first?.columns.map(\.name) == ["id", "name"])
 }
 
-/// The samples ship with the repo, so they must always parse cleanly.
+/// The DBML samples (inputs for `dbgram convert`) ship with the repo, so they must always parse cleanly.
 @Test func parsesSamples() throws {
-    let dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../samples")
+    let dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../samples/dbml")
     let files = try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil).filter { $0.pathExtension == "dbml" }
     #expect(files.count >= 2)
     for f in files {

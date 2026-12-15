@@ -1,49 +1,53 @@
 # DBGram
 
-A fast, native macOS viewer for database diagrams written in **DBML**, the schema language behind
-[dbdiagram.io](https://dbdiagram.io).
+A fast, native macOS viewer for database schemas written in **Schematic** (`.schm`): PostgreSQL, MongoDB and
+ClickHouse in one text file, with relationships that cross databases.
 
-I built it because big schemas got too slow to view in the browser. DBGram opens the same `.dbml`
-files you write for dbdiagram.io and draws them natively, so panning and zooming stay smooth even with
-hundreds of tables.
+I built it because big schemas got too slow to view in the browser. DBGram draws a `.schm` file natively, so
+panning and zooming stay smooth even with thousands of tables, and it reloads the diagram every time you save
+the file, so it works well next to an editor or an AI agent.
 
 ![DBGram showing an online-shop schema in dark mode, with the orders table selected](docs/images/overview-dark.png)
 
-> **About DBML and dbdiagram.io.** DBGram reads the [DBML syntax](https://dbml.dbdiagram.io/docs/)
-> created by [Holistics](https://www.holistics.io) for [dbdiagram.io](https://dbdiagram.io). Schemas written
-> for dbdiagram.io should open here as they are. DBGram is an independent project and is not affiliated with
-> dbdiagram.io or Holistics. If you want an online editor, sharing or SQL export, use dbdiagram.io.
+> **About Schematic.** `.schm` is the file format of [Schematic](https://github.com/n1klion/schematic), and
+> DBGram contains a Swift port of its parser (`SchmKit`), pinned to a Schematic commit and checked against it
+> by golden tests. Schematic also has a command line, a formatter, diff and SQL/Mongoose export; DBGram only
+> views, checks and renders.
 
 ## Features
 
+- **Three engines, one file.** `postgres`, `mongodb` and `clickhouse` databases side by side. Tables get an
+  engine badge; relationships between databases are drawn in their own dashed style.
+- **PostgreSQL:** schemas (`billing.invoices`), enums, views and materialized views, indexes, checks, defaults, notes.
+- **MongoDB:** collections with named and inline embedded documents drawn as dashed boxes beside their parent,
+  embedding lines with a crow's foot for arrays, required and array markers, references between collections,
+  collection options and indexes in the inspector.
+- **ClickHouse:** engines, `order_by`, partitioning and TTL, materialized views, dictionaries, column codecs.
+  Views and materialized views are joined to their sources and targets by dotted **lineage** lines.
 - **Fast.** Each table is drawn once into a cached Core Animation layer, so pan, zoom and drag only move
-  GPU textures. Parsing plus layout of 1,500 tables (32k lines) takes about 200 ms.
-- **Live reload.** Keep editing the `.dbml` in your editor; every open window updates when you save.
-  This works with editors that save by replacing the file, and with files that are deleted and recreated
-  (e.g. by `git checkout`). Tables you dragged stay where you put them.
-- **Auto layout in three styles** (the Arrange button in the toolbar):
-  - **Left to Right:** referenced tables on the left, the tables pointing at them on the right, folded to
-    fit the screen. Each `TableGroup` becomes its own colored cluster.
-  - **Pipeline:** one left-to-right flow along the data lineage. Each `TableGroup` is a stage with its
-    tables stacked in a column.
-  - **Compact:** as little empty space as possible, with related tables next to each other.
+  GPU textures. A schema with 2,200 tables opens in a few hundred milliseconds.
+- **Live reload.** Keep editing the `.schm` in your editor; every open window updates when you save. This works
+  with editors that save by replacing the file, and with files that are deleted and recreated (e.g. by
+  `git checkout`). Tables you dragged stay where you put them. Mistakes are listed with line numbers and the rest
+  still renders.
+- **Groups and diagrams.** `group` draws a colored cluster; `diagram` is a named view with its own layout.
+  Pick them in the toolbar or step through them with ⌘[ / ⌘].
+- **Auto layout in three styles** (the Arrange button in the toolbar): Left to Right, Pipeline (along the data
+  lineage) and Compact. Embedded documents stay next to their collection. Each file remembers its style per
+  diagram, and ⌘Z undoes an arrange.
+- **Relationships you can inspect.** Click a line to highlight it and its columns, and read it in plain words:
+  one/many, optional ends, cross-database, `on delete` / `on update`.
+- **Notes and colors.** Hover a column or table header to read its note; the inspector shows notes, indexes,
+  enum values and engine settings.
+- **Light and dark mode**, PNG export (the whole diagram or just the visible area), find (⌘F), paste a schema
+  from the clipboard.
+- **Command line and automatic updates:** see below.
 
-  Each file remembers its style, and ⌘Z undoes an arrange.
-- **Table groups on their own.** Pick a `TableGroup` in the toolbar picker to see only its tables and the
-  relationships between them; switch with ⌘[ / ⌘]. Every view shares one layout, so a table moved in a
-  group view moves in the full diagram too.
-- **Relationships you can inspect.** Click a line to highlight it and its two columns, and read it in plain
-  words: one/many, optional ends, `on delete` / `on update`.
-- **Notes everywhere.** Hover a column or table header to read its note; the inspector shows notes,
-  indexes and enum values.
-- **DBML support:** tables, schemas and aliases, column settings, inline and standalone refs (including
-  composite and optional `?` refs), indexes, enums, `TableGroup`, `TablePartial`, notes, `headercolor`,
-  `Project`, and `Records` (skipped). Broken lines are listed with line numbers, and the rest still renders.
-- **Light and dark mode**, PNG export (the whole diagram or just the visible area), find (⌘F), paste DBML from the clipboard.
+| Click a relationship across databases | MongoDB embeds | ClickHouse lineage |
+| --- | --- | --- |
+| ![The app.orders.userId to main.users.id relationship selected, with its explanation in the inspector](docs/images/cross-db-light.png) | ![The shop MongoDB sample, checkout diagram, with orders.items and orders.shipping as embedded documents](docs/images/mongo-embeds-light.png) | ![A materialized view joined to its source and target by dotted lineage lines](docs/images/clickhouse-lineage.png) |
 
-| Click a relationship | Small schemas too |
-| --- | --- |
-| ![The orders.customer_id to customers.id relationship selected, with its explanation in the inspector](docs/images/relationship-light.png) | ![The social sample in light mode with the posts table selected](docs/images/social-light.png) |
+![The orders.customer_id to customers.id relationship selected in the PostgreSQL sample](docs/images/relationship-light.png)
 
 ## Install
 
@@ -74,11 +78,13 @@ Pre-releases (betas) are skipped unless you turn on **Include pre-releases** in 
 
 Open one of the sample schemas in [`samples/`](samples):
 
-- [`social.dbml`](samples/social.dbml): the dbdiagram.io starter schema (users, posts, follows).
-- [`shop.dbml`](samples/shop.dbml): an online shop with groups, colors, notes, enums and optional refs.
+- [`shop-postgres.schm`](samples/shop-postgres.schm): an online shop in PostgreSQL with groups, diagrams, colors, notes, enums, a view and a materialized view.
+- [`shop-mongo.schm`](samples/shop-mongo.schm): the same shop in MongoDB, with named and inline embeds, arrays of subdocuments, a capped collection, groups and diagrams.
+- [`analytics.schm`](samples/analytics.schm): PostgreSQL, MongoDB and ClickHouse together, with cross-database references, a materialized view and a dictionary.
+- [`samples/dbml/`](samples/dbml): old DBML files, inputs for `dbgram convert`.
 
 ```sh
-open -a DBGram samples/shop.dbml
+open -a DBGram samples/analytics.schm
 ```
 
 ## Command line
@@ -99,6 +105,7 @@ dbgram open schema.schm --ref orders.customer_id # select a relationship by one 
 dbgram check schema.schm... [--json] [--strict]  # same output as `schematic check`; exit 1 on errors
 dbgram render schema.schm out.png [--diagram NAME | --group NAME] [--style left-right|pipeline|compact] [--dark] [--scale 2]
 dbgram guide [--path]                            # print the guide to writing .schm files (for agents)
+dbgram convert in.dbml|in.dmm [-o out.schm]      # migrate a DBML or Moon Modeler file (see Migrating from 1.x)
 dbgram help
 ```
 
@@ -115,6 +122,10 @@ window updates by itself. `open` sends a `dbgram://open?path=…&table=…&diagr
 running app, and the same links work from `open "dbgram://…"`. `guide` reads `writing-schemas.md` from the
 app bundle (from `docs/` when run with `swift run`).
 
+`convert` writes the `.schm` to `-o`, or to standard output without it; `--db NAME` names the database, and the
+table positions stored for the old file are kept (`--keep-layout`, with `-o`). Notes about what was not carried
+over go to standard error, and the exit status is 1 when the result has errors.
+
 ## Controls
 
 | Action | How |
@@ -122,6 +133,7 @@ app bundle (from `docs/` when run with `swift run`).
 | Pan | two-finger scroll, space + drag, or right-drag |
 | Zoom | pinch, ⌘/ctrl + scroll, mouse wheel, ⌘= / ⌘- |
 | Fit / 100% | ⌘0 or `F` / ⌘1 |
+| Show or hide the inspector | ⌥⌘I |
 | Find a table or column | ⌘F, then Enter |
 | Focus a table | double-click it, or click it in the sidebar |
 | Inspect a relationship | click its line; double-click to zoom to both tables |
@@ -129,11 +141,33 @@ app bundle (from `docs/` when run with `swift run`).
 | Select several tables | drag a rectangle on the background (⇧ adds to the selection), ⌘-click or ⇧-click (canvas or sidebar), ⌘A |
 | Move the selection | drag any selected table, or arrow keys (⇧ = 10 pt) |
 | Undo / redo a move or an auto-arrange | ⌘Z / ⌘⇧Z |
-| Show one table group | the picker in the toolbar, or ⌘[ / ⌘] |
+| Show a diagram or group | the picker in the toolbar, or ⌘[ / ⌘] |
 | Re-arrange everything | ⌘⇧L or the Arrange button (its arrow picks Left to Right, Pipeline or Compact) |
-| Paste DBML from the clipboard | ⌘⇧V |
+| Paste a schema from the clipboard | ⌘⇧V |
 | Export PNG: whole diagram / visible area | ⌘⇧E / ⌥⌘⇧E |
 | Clear the selection | Esc |
+
+## For AI agents
+
+DBGram is built to be driven by agents: edit the `.schm`, run `dbgram check FILE --json`, fix the errors, then
+`dbgram open FILE --table db.name` to show the result (the window reloads on save) and `dbgram render` for a PNG
+to look at. `dbgram guide` prints the complete guide to writing schemas, with the rules, per-engine recipes and
+every diagnostic code with its fix; the source is [docs/writing-schemas.md](docs/writing-schemas.md). Contributors
+that are agents should also read [AGENTS.md](AGENTS.md).
+
+## Migrating from 1.x
+
+DBGram 1.x opened DBML files (the language of [dbdiagram.io](https://dbdiagram.io)). 2.0 opens `.schm` only, and
+`dbgram convert` migrates old files:
+
+```sh
+dbgram convert schema.dbml -o schema.schm   # DBML
+dbgram convert model.dmm -o model.schm      # Moon Modeler
+```
+
+Table positions you had arranged carry over. What could not be carried over (DBML `Records`, sticky notes, column
+`check` / `collate` / `generated`, the `?` marker on refs) is listed on standard error; the guide has the full list.
+DBGram is independent of dbdiagram.io and Holistics.
 
 ## Build from source
 
@@ -141,24 +175,23 @@ Tested with Xcode 26 (Swift 6).
 
 ```sh
 scripts/build-app.sh              # -> build/DBGram.app
-scripts/build-app.sh --install    # also copies it to /Applications and registers .dbml files
+scripts/build-app.sh --install    # also copies it to /Applications and links the `dbgram` command
 scripts/build-app.sh --universal  # Apple Silicon + Intel binary
 ```
 
 Development:
 
 ```sh
-swift run DBGram samples/shop.dbml
+swift run DBGram samples/shop-postgres.schm
 swift test
 scripts/screenshots.sh            # regenerates the images in docs/images
+scripts/gen-stress-schm.py 2200 > /tmp/stress.schm   # a big multi-engine schema for performance tests
+swift run DBGram check /tmp/stress.schm              # must print nothing
 ```
 
-Render a diagram to PNG without opening a window (also available as `dbgram render`, see
-[Command line](#command-line)):
-
-```sh
-swift run DBGram render schema.dbml out.png [--dark] [--scale 2]
-```
+`scripts/gen-stress-schm.py N` writes a `.schm` with about N tables, collections and views across the three
+engines, with refs, embeds, lineage, groups and diagrams. `scripts/gen-stress.py` does the same for DBML and feeds
+the converter tests.
 
 ### Branches and releases
 
@@ -190,12 +223,13 @@ Releases are signed for Sparkle and published with an `appcast.xml`; see "Releas
 
 ### Project layout
 
-- `Sources/DBMLKit`: DBML lexer, parser and model, plus the layered auto-layout. Pure Swift, no UI.
-- `Sources/DBGram`: the app. It contains the AppKit canvas (`DiagramCanvas`), table drawing, file
-  watching and the SwiftUI window.
-- `samples/`: example schemas, also parsed by the tests.
+- `Sources/SchmKit`: the Schematic language (lexer, parser, model, checks): a port of schematic-core. Pure Swift.
+- `Sources/DBGramCore`: app logic without UI: diagram model, auto layout, layout storage, CLI argument parsing.
+- `Sources/DBMLKit` and `Sources/SchmConvert`: DBML parser and `dbgram convert` (DBML and `.dmm` to `.schm`).
+- `Sources/DBGram`: the app (AppKit canvas, SwiftUI window) and the CLI.
 - `Sources/UpdateKit`: update channel and feed rules, unit-tested without Sparkle or UI.
-- `scripts/`: app bundling, Sparkle helpers, screenshots, and `gen-stress.py` for big synthetic schemas.
+- `samples/`: example schemas, also checked by the tests. `docs/`: the schema guide (bundled into the app) and images.
+- `scripts/`: app bundling, Sparkle helpers, screenshots, stress generators.
 
 ## Contributing
 
@@ -205,5 +239,5 @@ are in [AGENTS.md](AGENTS.md), for people and AI agents alike. The plan for 2.0 
 
 ## License
 
-DBGram is released under the [MIT License](LICENSE). DBML and dbdiagram.io belong to Holistics;
-DBGram only reads the DBML format.
+DBGram is released under the [MIT License](LICENSE). Schematic is a separate project by the same author;
+DBML and dbdiagram.io belong to Holistics.

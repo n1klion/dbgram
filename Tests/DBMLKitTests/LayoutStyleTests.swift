@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import DBMLKit
 
-private let samplesDir = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../samples")
+private let samplesDir = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../samples/dbml")
 
 private func sample(_ name: String) throws -> Schema {
     DBML.parse(try String(contentsOf: samplesDir.appendingPathComponent(name), encoding: .utf8))

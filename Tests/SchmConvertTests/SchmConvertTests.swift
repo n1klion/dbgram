@@ -50,7 +50,7 @@ private func errors(_ r: ConversionResult) -> [ConversionNote] { r.report.filter
     }
 
     @Test func repoSamplesConvert() throws {
-        let dir = Fixture.repoRoot.appendingPathComponent("samples")
+        let dir = Fixture.repoRoot.appendingPathComponent("samples/dbml")
         let files = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasSuffix(".dbml") }
         #expect(!files.isEmpty)
         for f in files {
