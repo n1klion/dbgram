@@ -418,8 +418,11 @@ final class DocumentModel {
     }
     var editProblem: EditProblem?
 
+    /// Off in a new window, so that looking at a diagram never changes its file.
+    var isEditing = false { didSet { if !isEditing { canvas?.stopEditing() } } }
     /// Edits need a file to write to, and one that could be read in full.
-    var canEdit: Bool { url != nil && loadError == nil && !file.hasSyntaxErrors }
+    var isEditable: Bool { url != nil && loadError == nil && !file.hasSyntaxErrors }
+    var canEdit: Bool { isEditing && isEditable }
 
     /// One written edit: the whole text before and after, and the table ids it changed.
     private struct FileEdit {
@@ -441,14 +444,19 @@ final class DocumentModel {
     }
 
     func changeType(of column: String, in table: String, to type: String) {
-        edit(.changeType(table: table, column: column, to: type), name: "Change Type")
+        showNewTable(of: edit(.changeType(table: table, column: column, to: type), name: "Change Type"))
     }
 
     func setColor(_ color: String?, of table: String) { edit(.setColor(table: table, to: color), name: "Change Color") }
 
     /// A new table is in no diagram yet, so it is shown among all tables.
     func addTable(_ name: String, to database: String) {
-        guard let id = edit(.addTable(database: database, name: name), name: "Add Table")?.newTable else { return }
+        showNewTable(of: edit(.addTable(database: database, name: name), name: "Add Table"))
+    }
+
+    /// Selects the table or the document in a field that an edit made, ready for its first columns.
+    private func showNewTable(of result: EditResult?) {
+        guard let id = result?.newTable else { return }
         if schema.table(id: id) == nil { selectView(.main) }
         select(id, focus: true)
     }
@@ -458,7 +466,7 @@ final class DocumentModel {
     }
 
     func addColumn(_ name: String, type: String, to table: String) {
-        edit(.addColumn(table: table, name: name, type: type), name: "Add Column")
+        showNewTable(of: edit(.addColumn(table: table, name: name, type: type), name: "Add Column"))
     }
 
     func removeColumn(_ column: String, of table: String) {
@@ -466,11 +474,15 @@ final class DocumentModel {
     }
 
     func addRef(_ spec: RefSpec) {
-        edit(.addRef(spec), name: "Add Relationship")
+        if edit(.addRef(spec), name: "Add Relationship") != nil { select(spec) }
     }
 
     func changeRef(_ ref: DiagramRef, to spec: RefSpec) {
         guard let i = fileIndex(of: ref), edit(.changeRef(i, to: spec), name: "Change Relationship") != nil else { return }
+        select(spec)
+    }
+
+    private func select(_ spec: RefSpec) {
         if let new = schema.refs.firstIndex(where: { $0.kind == .reference && $0.spec == spec }) { selectRef(new, reveal: false) }
     }
 

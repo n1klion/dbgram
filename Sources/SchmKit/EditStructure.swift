@@ -34,6 +34,23 @@ extension Schema {
     }
 }
 
+extension Schema {
+    /// The relationship two connected columns most likely mean: many to one, with the key on the "one" side
+    /// whichever way it was drawn, and one to one between two keys.
+    public func refSpec(connecting a: RefSpec.End, with b: RefSpec.End) -> RefSpec {
+        func isKey(_ e: RefSpec.End) -> Bool {
+            guard let t = table(e.table) else { return false }
+            let key = t.primaryKey().map { t.columns[$0].name }
+            return !key.isEmpty && key == e.columns
+        }
+        switch (isKey(a), isKey(b)) {
+        case (true, true): return RefSpec(from: a, op: .minus, to: b)
+        case (true, false): return RefSpec(from: b, op: .gt, to: a)
+        default: return RefSpec(from: a, op: .gt, to: b)
+        }
+    }
+}
+
 private struct ColumnKey: Hashable {
     var table: Int
     var column: Int
@@ -64,9 +81,24 @@ private struct Contents: Equatable {
 
     mutating func add(_ ref: Ref, _ s: Schema) { refs[Self.text(ref, s), default: 0] += 1 }
 
-    mutating func remove(_ ref: Ref, _ s: Schema) {
-        let key = Self.text(ref, s)
-        refs[key] = refs[key].flatMap { $0 > 1 ? $0 - 1 : nil }
+    mutating func remove(_ ref: Ref, _ s: Schema) { remove(Self.text(ref, s)) }
+
+    private mutating func remove(_ key: String) { refs[key] = refs[key].flatMap { $0 > 1 ? $0 - 1 : nil } }
+
+    private static func embedding(_ field: String, isArray: Bool, _ document: String, in table: String) -> String {
+        "\(RefKind.embedding) \(table) (\(field)) \(Cardinality.one) \(document) () \(isArray ? Cardinality.many : .one)"
+    }
+
+    /// An empty inline document in a field.
+    mutating func addDocument(_ field: String, isArray: Bool, in table: String) {
+        let id = "\(table).\(field)"
+        tables = (tables + ["\(id) ()"]).sorted()
+        refs[Self.embedding(field, isArray: isArray, id, in: table), default: 0] += 1
+    }
+
+    /// The field no longer holds this named document, which stays in the file.
+    mutating func removeDocument(_ field: String, isArray: Bool, _ document: String, in table: String) {
+        remove(Self.embedding(field, isArray: isArray, document, in: table))
     }
 }
 
@@ -150,7 +182,8 @@ extension References {
         guard let stmt = statement(table.span) else { throw conflict }
 
         let isId = table.kind == .collection && name == "_id"
-        let text = "\(columnText(name)) \(type)" + (isId ? " [pk]" : "")
+        let object = isId ? nil : objectType(type, in: t)
+        let text = columnText(name) + (object.map { "\($0) {}" } ?? " \(type)") + (isId ? " [pk]" : "")
         let edit: TextEdit
         if isId, let first = table.columns.first {
             let start = first.span.start
@@ -167,11 +200,41 @@ extension References {
             edit = TextEdit(span: Span(start: stmt.span.end, end: stmt.span.end), text: " {\(newline)\(inner)\(text)\(newline)\(outer)}")
         }
         let columns = table.columns.map(\.name)
-        return try finishAdding([edit]) { contents in
+        var r = try finishAdding([edit]) { contents in
             let old = "\(table.id) (\(columns.joined(separator: ", ")))"
             let new = "\(table.id) (\((isId ? [name] + columns : columns + [name]).joined(separator: ", ")))"
             contents.tables = contents.tables.map { $0 == old ? new : $0 }.sorted()
+            if let object { contents.addDocument(name, isArray: !object.isEmpty, in: table.id) }
         }
+        if object != nil { r.newTable = "\(table.id).\(name)" }
+        return r
+    }
+
+    /// How a MongoDB field that holds a document is written before its body: nothing, or ` object[]` for an array.
+    /// Nil for other types. Without a body `object` is only the name of a type, and fields have nowhere to go.
+    func objectType(_ text: String, in t: Int) -> String? {
+        guard schema.databases[schema.tables[t].database].engine == .mongoDb else { return nil }
+        switch text.asciiLowercased() {
+        case "object": return ""
+        case "object[]": return " object[]"
+        default: return nil
+        }
+    }
+
+    /// Gives a field an empty document in place of its type.
+    func makeDocument(_ t: Int, _ c: Int, _ object: String) throws(EditError) -> EditResult {
+        let table = schema.tables[t], column = table.columns[c]
+        let typeEnd = column.ty.name.isEmpty ? column.nameSpan.end : column.ty.span.end
+        let edits = [
+            TextEdit(span: Span(start: column.nameSpan.end, end: typeEnd), text: object),
+            TextEdit(span: Span(start: column.span.end, end: column.span.end), text: " {}"),
+        ]
+        var r = try finishAdding(edits) { contents in
+            if let embed = column.embed { contents.removeDocument(column.name, isArray: column.ty.arrayDims > 0, schema.tables[embed].id, in: table.id) }
+            contents.addDocument(column.name, isArray: !object.isEmpty, in: table.id)
+        }
+        r.newTable = "\(table.id).\(column.name)"
+        return r
     }
 
     /// Like a rename, a new name can take over a short path that meant another table: such paths get their database.

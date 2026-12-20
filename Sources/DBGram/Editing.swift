@@ -324,9 +324,12 @@ struct RefForm: View {
                 Text("\(spec.to.table) (\(spec.to.columns.joined(separator: ", ")))").font(.system(.callout, design: .monospaced))
             } else {
                 SearchList(title: "To table", text: $search, current: spec.to.table, choices: file.tables.map(\.id), height: 150, onPick: pick) {
-                    if file.table(search) != nil { pick(search) }
+                    if let id = match { pick(id) }
                 }
                 if !spec.to.table.isEmpty { columnPicker("To \(spec.to.table)", $spec.to) }
+            }
+            if isComplete {
+                Text("\(text(spec.from)) → \(text(spec.to))").font(.system(.callout, design: .monospaced)).fixedSize(horizontal: false, vertical: true)
             }
             HStack {
                 Spacer()
@@ -335,6 +338,16 @@ struct RefForm: View {
         }
         .padding(12)
         .frame(width: 320)
+    }
+
+    private func text(_ end: RefSpec.End) -> String { "\(end.table).\(end.columns.joined(separator: ", "))" }
+
+    /// The table that Return picks: the one with this name, else the first one in the list.
+    private var match: String? {
+        let q = search.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !q.isEmpty else { return nil }
+        let ids = file.tables.map(\.id)
+        return ids.first { $0.lowercased() == q } ?? ids.first { $0.lowercased().hasSuffix("." + q) } ?? ids.first { $0.lowercased().contains(q) }
     }
 
     private func pick(_ id: String) {

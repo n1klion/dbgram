@@ -45,7 +45,7 @@ public struct EditResult: Equatable, Sendable {
     public var edits: [TextEdit]
     /// Old id -> new id of every table whose id changed, with the inline embeds inside a renamed one.
     public var renamedTables: [String: String]
-    /// Id of the table an `addTable` made.
+    /// Id of the table the edit made: with `addTable`, or a document in a field with the type `object`.
     public var newTable: String?
 }
 
@@ -64,7 +64,7 @@ extension Schema {
             names += tables.filter { $0.database == t.database && $0.kind == .embed && $0.owner == nil }.map(\.name)
         }
         var seen = Set<String>()
-        return (names.filter(isBareName) + typeNames(engine)).filter { seen.insert($0).inserted }
+        return (names.filter(isBareName) + typeNames(engine) + (engine == .mongoDb ? ["Object[]"] : [])).filter { seen.insert($0).inserted }
     }
 }
 
@@ -376,6 +376,7 @@ struct References {
             throw EditError("`\(column.name)` holds an inline document, so its type can't be changed here.")
         }
         let text = newType.trimmingSpaces()
+        if let object = objectType(text, in: t) { return try makeDocument(t, c, object) }
         if text == column.ty.text, !text.isEmpty { return unchanged }
         try checkTypeText(text)
         let edit =

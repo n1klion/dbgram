@@ -80,6 +80,69 @@ final class EditStructureTests: XCTestCase {
         XCTAssertNoThrow(try applyEdit(.removeColumn(table: "app.orders.shipping", column: "_id"), to: app))
     }
 
+    /// Drawn either way, the key is the "one" side.
+    func testConnectingColumns() {
+        let s = parse(shop)
+        let end = { (t: String, c: String) in RefSpec.End(table: t, columns: [c]) }
+        let user = end("main.users", "id"), boss = end("main.users", "boss_id"), order = end("main.orders", "user_id"), key = end("main.orders", "id")
+        XCTAssertEqual(s.refSpec(connecting: order, with: user), RefSpec(from: order, op: .gt, to: user))
+        XCTAssertEqual(s.refSpec(connecting: user, with: order), RefSpec(from: order, op: .gt, to: user))
+        XCTAssertEqual(s.refSpec(connecting: key, with: user), RefSpec(from: key, op: .minus, to: user))
+        XCTAssertEqual(s.refSpec(connecting: boss, with: order), RefSpec(from: boss, op: .gt, to: order))
+    }
+
+    // ---- documents in fields --------------------------------------------------------------------------------
+
+    private let people = """
+        mongodb m {
+          collection people {
+            _id ObjectId [pk]
+            meta Object
+            tags object[] [not null, note: 'n'] // kept
+            name String [ref: > people._id]
+          }
+        }
+
+        """
+
+    func testAFieldOfTypeObjectIsADocument() throws {
+        for (type, text) in [("Object", "home {}"), (" object ", "home {}"), ("Object[]", "home object[] {}")] {
+            let r = try applyEdit(.addColumn(table: "m.people", name: "home", type: type), to: people)
+            let line = "    name String [ref: > people._id]\n"
+            XCTAssertEqual(r.source, people.replacingOccurrences(of: line, with: line + "    \(text)\n"))
+            XCTAssertEqual(r.newTable, "m.people.home")
+            XCTAssertEqual(r.renamedTables, [:])
+            let filled = apply(.addColumn(table: "m.people.home", name: "city", type: "String"), r.source)
+            XCTAssertEqual(filled, people.replacingOccurrences(of: line, with: line + "    \(text.dropLast(1))\n      city String\n    }\n"))
+            let nested = apply(.addColumn(table: "m.people.home", name: "geo", type: "Object"), filled)
+            XCTAssertEqual(tableOf(parse(nested), "m.people.home").columns.map(\.name), ["city", "geo"])
+            XCTAssertNotNil(parse(nested).table("m.people.home.geo"))
+        }
+    }
+
+    func testChangingATypeToObjectMakesADocument() throws {
+        func change(_ column: String, _ type: String) throws -> EditResult {
+            try applyEdit(.changeType(table: "m.people", column: column, to: type), to: people)
+        }
+        let meta = try change("meta", "Object")
+        XCTAssertEqual(meta.source, people.replacingOccurrences(of: "meta Object", with: "meta {}"))
+        XCTAssertEqual(meta.newTable, "m.people.meta")
+        XCTAssertEqual(meta.renamedTables, [:])
+        XCTAssertEqual(try change("meta", "Object[]").source, people.replacingOccurrences(of: "meta Object", with: "meta object[] {}"))
+        XCTAssertEqual(try change("tags", "object[]").source, people.replacingOccurrences(of: "note: 'n']", with: "note: 'n'] {}"))
+        XCTAssertEqual(try change("name", "Object").source, people.replacingOccurrences(of: "name String [ref: > people._id]", with: "name [ref: > people._id] {}"))
+    }
+
+    func testObjectIsOnlyADocumentInMongoDB() throws {
+        let src = "clickhouse c { table t { x Object } }"
+        XCTAssertNil(try? applyEdit(.addColumn(table: "c.t", name: "y", type: "Object"), to: src).newTable)
+        expectRefused(.changeType(table: "app.orders", column: "shipping", to: "Object"), in: app, "inline")
+        XCTAssertEqual(apply(.changeType(table: "app.orders", column: "address", to: "Object"), app), app.replacingOccurrences(of: "address Address", with: "address {}"))
+        expectRefused(.addColumn(table: "m.people", name: "name", type: "Object"), in: people, "already")
+        XCTAssertTrue(parse(people).typeChoices(forTable: "m.people").contains("Object[]"))
+        XCTAssertFalse(parse(shop).typeChoices(forTable: "main.users").contains("Object[]"))
+    }
+
     func testAMissingIdIsAddedFirst() {
         XCTAssertEqual(
             apply(.addColumn(table: "m.a", name: "_id", type: "ObjectId"), "mongodb m {\n  collection a {\n    x String\n  }\n}\n"),

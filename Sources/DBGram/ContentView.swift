@@ -77,7 +77,7 @@ struct ContentView: View {
 
     private var subtitle: String {
         guard model.hasContent else { return "" }
-        let counts = "\(model.schema.tables.count) tables · \(model.schema.refs.count) refs"
+        let counts = "\(model.schema.tables.count) tables · \(model.schema.refs.count) refs" + (model.canEdit ? " · Editing" : "")
         return model.view == .main ? counts : "\(model.title(of: model.view)) · \(counts)"
     }
 
@@ -195,6 +195,14 @@ struct ContentView: View {
                 .help("Show a diagram or group (⌘[ and ⌘] switch)")
             }
         }
+        ToolbarItem(placement: .primaryAction) {
+            Toggle(isOn: Binding(get: { model.canEdit }, set: { model.isEditing = $0 })) {
+                Label("Edit", systemImage: "pencil").labelStyle(.titleAndIcon)
+            }
+            .toggleStyle(.button)
+            .disabled(!model.isEditable)
+            .help(model.isEditable ? "Edit tables, fields and relationships on the diagram (⌘E)" : "Only a .schm file without syntax errors can be edited")
+        }
         ToolbarItemGroup(placement: .primaryAction) {
             Button { model.canvas?.zoom(by: 0.8, animated: true) } label: { Label("Zoom Out", systemImage: "minus.magnifyingglass") }
             Button { model.canvas?.zoom(by: 1.25, animated: true) } label: { Label("Zoom In", systemImage: "plus.magnifyingglass") }
@@ -267,6 +275,7 @@ struct ContentView: View {
         actions.zoomOut = { model.canvas?.zoom(by: 0.8, animated: true) }
         actions.zoomFit = { model.canvas?.zoomToFit() }
         actions.zoomActual = { model.canvas?.zoom(by: 1 / (model.canvas?.zoom ?? 1), animated: true) }
+        actions.toggleEditing = { if model.isEditable { model.isEditing.toggle() } }
         actions.toggleInspector = { showInspector.toggle() }
     }
 
@@ -385,6 +394,7 @@ struct CanvasRepresentable: NSViewRepresentable {
         canvas.canEdit = { [weak model] in model?.canEdit ?? false }
         canvas.onRenameTable = { [weak model] table, name in model?.renameTable(table, to: name) }
         canvas.onRenameColumn = { [weak model] table, column, name in model?.renameColumn(column, of: table, to: name) }
+        canvas.onConnect = { [weak model] spec in model?.addRef(spec) }
         canvas.onRemoveSelection = { [weak model] in model?.removeSelection() }
         canvas.onChangeType = { [weak model] table, column, type in model?.changeType(of: column, in: table, to: type) }
         model.canvas = canvas
@@ -538,9 +548,14 @@ struct InspectorView: View {
                         shortcut("Fit", "⌘0 or F")
                         shortcut("Find", "⌘F")
                         shortcut("Diagrams", "⌘[ and ⌘] switch")
-                        shortcut("Focus table", "double-click its empty part")
-                        shortcut("Edit", "double-click a name or a type")
-                        shortcut("Delete", "⌫ deletes the selected tables or line")
+                        shortcut("Focus table", model.canEdit ? "double-click its empty part" : "double-click it")
+                        if model.canEdit {
+                            shortcut("Edit", "double-click a name or a type")
+                            shortcut("Connect", "drag a dot at the end of a field to another field")
+                            shortcut("Delete", "⌫ deletes the selected tables or line")
+                        } else {
+                            shortcut("Edit", "⌘E turns editing on and off")
+                        }
                         shortcut("Select", "drag a rectangle; ⌘/⇧-click; ⌘A")
                         shortcut("Move", "drag, or arrow keys (⇧ = 10 pt)")
                         shortcut("Relationship", "click a line; double-click to show both ends")
@@ -1127,6 +1142,11 @@ private struct ColumnRow: View {
                 }
                 .buttonStyle(.plain).foregroundStyle(canSelect(embed.id) ? Color.accentColor : Color.secondary)
                 .disabled(!canSelect(embed.id))
+            }
+            if isMongo, canChangeType, embed == nil, ["object", "object[]"].contains(column.ty.text.lowercased()) {
+                Button { onChangeType(column.ty.text) } label: { Label("Add fields…", systemImage: "plus").font(.caption) }
+                    .buttonStyle(.plain).foregroundStyle(Color.accentColor)
+                    .help("Make \(column.name) a document with its own fields")
             }
             if let enumType {
                 Button { onSelectEnum(enumType.id) } label: {

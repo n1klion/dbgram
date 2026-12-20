@@ -30,7 +30,7 @@ the file, so it works well next to an editor or an AI agent.
   with editors that save by replacing the file, and with files that are deleted and recreated (e.g. by
   `git checkout`). Tables you dragged stay where you put them. Mistakes are listed with line numbers and the rest
   still renders.
-- **Edits on the diagram.** Add, rename and delete tables, collections and fields, change field types and header
+- **Edits on the diagram.** Windows open read-only; the **Edit** button in the toolbar turns editing on. Add, rename and delete tables, collections and fields, change field types and header
   colors, and add, change or delete relationships. The `.schm` stays the source of truth: only the affected text is
   rewritten, refs, indexes, groups, diagrams and lineage follow a rename, tables keep their place, and ⌘Z undoes it.
   Deleting a table or field also deletes its refs and indexes; a table that a view reads from, or an embed that a
@@ -142,13 +142,15 @@ over go to standard error, and the exit status is 1 when the result has errors.
 | Fit / 100% | ⌘0 or `F` / ⌘1 |
 | Show or hide the inspector | ⌥⌘I |
 | Find a table or column | ⌘F, then Enter |
-| Focus a table | double-click an empty part of it, or click it in the sidebar |
+| Focus a table | double-click it (an empty part of it while editing), or click it in the sidebar |
+| Turn editing on or off | **Edit** in the toolbar, or ⌘E |
 | Rename a table, collection or field | double-click its name, or the pencil in the inspector (Return saves, Esc cancels) |
 | Change a field's type | double-click the type, or click it in the inspector |
 | Add a table or collection | **+** next to the database name in the sidebar |
 | Add or delete a field | *Add Column…* / *Add Field…* or the trash button in the inspector |
 | Change a table's header color | click the colored square next to its name in the inspector |
-| Add a relationship | *Add Relationship…* in the inspector of a table |
+| Add fields to a MongoDB object | give a field the type `Object` or `Object[]`: it becomes an embedded document |
+| Add a relationship | drag the dot at either end of a field to another field, or *Add Relationship…* in the inspector of a table |
 | Change or delete a relationship | click its line, then *Change…* or *Delete* in the inspector |
 | Delete the selected tables or relationship | ⌫, or the trash button in the inspector |
 | Inspect a relationship | click its line; double-click to zoom to both tables |
