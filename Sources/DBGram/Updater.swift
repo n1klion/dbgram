@@ -63,37 +63,3 @@ struct CheckForUpdatesCommand: View {
             .disabled(!updater.canCheck)
     }
 }
-
-/// Settings window (⌘,).
-struct SettingsView: View {
-    @ObservedObject var updater: Updater
-    @AppStorage(UpdatePolicy.betaDefaultsKey) private var includePreReleases = false
-    @State private var automaticChecks = false
-    @State private var automaticDownloads = false
-
-    var body: some View {
-        Form {
-            if updater.isAvailable {
-                Toggle("Automatically check for updates", isOn: $automaticChecks)
-                    .onChange(of: automaticChecks) { _, on in
-                        updater.updater?.automaticallyChecksForUpdates = on
-                        if !on { automaticDownloads = false }
-                    }
-                Toggle("Automatically download and install updates", isOn: $automaticDownloads)
-                    .disabled(!automaticChecks)
-                    .onChange(of: automaticDownloads) { _, on in updater.updater?.automaticallyDownloadsUpdates = on }
-                Toggle("Include pre-releases", isOn: $includePreReleases)
-                Text("Pre-releases are betas and may be less stable.").font(.caption).foregroundStyle(.secondary)
-            } else {
-                Text("Updates are not available in this build.").foregroundStyle(.secondary)
-            }
-        }
-        .formStyle(.grouped)
-        .frame(width: 420)
-        .fixedSize(horizontal: false, vertical: true)
-        .onAppear {
-            automaticChecks = updater.updater?.automaticallyChecksForUpdates ?? false
-            automaticDownloads = updater.updater?.automaticallyDownloadsUpdates ?? false
-        }
-    }
-}

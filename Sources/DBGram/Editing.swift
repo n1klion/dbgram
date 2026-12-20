@@ -65,58 +65,66 @@ extension SchmKit.Schema {
     }
 
     func engine(ofTable id: String) -> Engine { table(id).map { databases[$0.database].engine } ?? .postgres }
-}
 
-/// A type with a list of the ones valid for the engine, and whether there are many of it.
-private struct TypeFields: View {
-    @Binding var type: ElementType
-    let choices: [String]
-    var takesFocus = false
-    let onSubmit: () -> Void
+    /// The type of a column as the editor names it: a field with an inline document is an `Object`.
+    func elementType(of column: SchmColumn, engine: Engine) -> ElementType {
+        if inlineDocument(of: column) != nil { return ElementType(name: "Object", isArray: column.ty.arrayDims > 0) }
+        return ElementType(column.ty.text, engine: engine)
+    }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Toggle("Array", isOn: $type.isArray).toggleStyle(.checkbox)
-                .help("Many values of this type in one field")
-            SearchList(title: "Type", text: $type.name, current: choices.contains(type.name) ? type.name : "", choices: choices, height: 180,
-                       takesFocus: takesFocus, onPick: { type.name = $0 }, onSubmit: onSubmit)
-        }
+    private func inlineDocument(of column: SchmColumn) -> SchmTable? {
+        column.embed.flatMap { tables[$0].owner != nil ? tables[$0] : nil }
+    }
+
+    /// Whether a field holds a document with fields of its own, which another type would lose.
+    func isFilledDocument(_ column: SchmColumn) -> Bool { inlineDocument(of: column)?.columns.isEmpty == false }
+
+    /// The document a field holds. One that only says `Object` has none yet; this is the id it would get.
+    func documentID(of field: FieldID) -> String? {
+        guard let column = column(field) else { return nil }
+        if let document = inlineDocument(of: column) { return document.id }
+        let isObject = engine(ofTable: field.table) == .mongoDb && column.embed == nil && ["object", "object[]"].contains(column.ty.text.lowercased())
+        return isObject ? "\(field.table).\(field.column)" : nil
     }
 }
 
-/// Changes the type of a field.
+/// Changes the type of a field. An array stays an array.
 struct TypePicker: View {
     let engine: Engine
     let choices: [String]
+    let isFilled: Bool
     let onPick: (String) -> Void
-    @State private var type: ElementType
+    private let isArray: Bool
+    private let current: String
+    @State private var name: String
 
     init(file: SchmKit.Schema, field: FieldID, onPick: @escaping (String) -> Void) {
-        engine = file.engine(ofTable: field.table)
-        let column = file.column(field)
-        let isDocument = column?.embed.map { file.tables[$0].owner != nil } ?? false
-        // The fields of a document would have no place in another type.
-        choices = isDocument ? ["Object"] : file.typeChoices(forTable: field.table)
+        let engine = file.engine(ofTable: field.table), element = file.column(field).map { file.elementType(of: $0, engine: engine) }
+        self.engine = engine
+        choices = file.typeChoices(forTable: field.table, types: TypeMenus.menu(engine).shown)
+        isFilled = file.column(field).map(file.isFilledDocument) ?? false
+        isArray = element?.isArray ?? false
+        current = element?.name ?? ""
         self.onPick = onPick
-        var type = ElementType(column?.ty.text ?? "", engine: engine)
-        if isDocument { type.name = "Object" }
-        _type = State(initialValue: type)
+        _name = State(initialValue: current)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            TypeFields(type: $type, choices: choices, takesFocus: true, onSubmit: apply)
-            HStack {
-                Text("Parameters: varchar(50)").font(.caption).foregroundStyle(.secondary)
-                Spacer()
-                Button("Apply", action: apply).buttonStyle(.borderedProminent).disabled(type.name.isEmpty)
+            if isFilled {
+                Text("This is an object with fields. Delete its fields to give it another type.").font(.callout).fixedSize(horizontal: false, vertical: true)
+            } else {
+                SearchList(title: "Type, like varchar(50)", text: $name, current: current, choices: choices, height: 220, takesFocus: true, onPick: pick, onSubmit: { pick(name) })
             }
         }
         .padding(12)
-        .frame(width: 280)
+        .frame(width: 240)
     }
 
-    private func apply() { onPick(type.text(engine: engine)) }
+    private func pick(_ name: String) {
+        let typed = ElementType(name, engine: engine)
+        onPick(ElementType(name: typed.name, isArray: typed.isArray || isArray).text(engine: engine))
+    }
 }
 
 /// A text field with the choices that contain its text.
@@ -228,50 +236,63 @@ struct NewTableForm: View {
 }
 
 struct NewColumnForm: View {
-    let file: SchmKit.Schema
+    let model: DocumentModel
     /// The table, and the documents in it, that can get the field.
     let places: [String]
-    let onAdd: (_ table: String, _ name: String, _ type: String) -> Void
+    let onClose: () -> Void
     @State private var place: String
     @State private var name = ""
     @State private var type = ElementType(name: "", isArray: false)
+    @State private var isRequired = false
     @FocusState private var focused: Bool
 
-    init(file: SchmKit.Schema, places: [String], selected: String, onAdd: @escaping (_ table: String, _ name: String, _ type: String) -> Void) {
-        self.file = file
+    init(model: DocumentModel, places: [String], selected: String, onClose: @escaping () -> Void) {
+        self.model = model
         self.places = places
-        self.onAdd = onAdd
+        self.onClose = onClose
         _place = State(initialValue: selected)
     }
 
-    private var engine: Engine { file.engine(ofTable: places.first ?? place) }
+    private var engine: Engine { model.file.engine(ofTable: places.first ?? place) }
     private var isComplete: Bool { ![name, type.name].contains { $0.trimmingCharacters(in: .whitespaces).isEmpty } }
 
     var body: some View {
-        let isMongo = engine == .mongoDb
+        let choices = model.file.typeChoices(forTable: places.first ?? place, types: TypeMenus.menu(engine).shown)
         VStack(alignment: .leading, spacing: 8) {
-            Text(isMongo ? "New field" : "New column").font(.headline)
+            Text(engine == .mongoDb ? "New field" : "New column").font(.headline)
             if places.count > 1 {
-                Picker("In", selection: $place) { ForEach(places, id: \.self) { Text(file.table($0)?.displayName ?? $0).tag($0) } }
+                Picker("In", selection: $place) { ForEach(places, id: \.self) { Text(model.placeName($0)).tag($0) } }
             } else {
-                Text("In \(file.table(place)?.displayName ?? place)").font(.callout).foregroundStyle(.secondary)
+                Text("In \(model.placeName(place))").font(.callout).foregroundStyle(.secondary)
             }
-            TextField("Name", text: $name).textFieldStyle(.roundedBorder).focused($focused).onSubmit(add)
-            TypeFields(type: $type, choices: file.typeChoices(forTable: places.first ?? place), onSubmit: add)
-            if isMongo, type.name.lowercased() == "object" {
-                Text("Its fields go inside: add them while it is selected.").font(.caption).foregroundStyle(.secondary)
+            TextField("Name", text: $name).textFieldStyle(.roundedBorder).focused($focused).onSubmit { add(closes: true) }
+            HStack(spacing: 16) {
+                Toggle("Array", isOn: $type.isArray).help("Many values of this type in one field")
+                Toggle("Required", isOn: $isRequired).help("The field always has a value")
             }
+            .toggleStyle(.checkbox)
+            SearchList(title: "Type", text: $type.name, current: choices.contains(type.name) ? type.name : "", choices: choices, height: 180,
+                       onPick: { type.name = $0 }, onSubmit: { add(closes: true) })
             HStack {
                 Spacer()
-                Button("Add", action: add).buttonStyle(.borderedProminent).disabled(!isComplete)
+                Button("Add Another") { add(closes: false) }.help("Add this field and stay here for the next one")
+                Button("Add") { add(closes: true) }.buttonStyle(.borderedProminent)
             }
+            .disabled(!isComplete)
         }
         .padding(12)
         .frame(width: 280)
         .onAppear { focused = true }
     }
 
-    private func add() { if isComplete { onAdd(place, name, type.text(engine: engine)) } }
+    private func add(closes: Bool) {
+        guard isComplete, model.addColumn(name, type: type.text(engine: engine), required: isRequired, to: place) else { return }
+        if closes { onClose(); return }
+        name = ""
+        isRequired = false
+        type = ElementType(name: "", isArray: false)
+        focused = true
+    }
 }
 
 /// Makes or changes a relationship of one table: its column, the kind, and the column on the other side.

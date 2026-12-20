@@ -15,9 +15,14 @@ public enum SchemaEdit: Equatable, Sendable {
     case addTable(database: String, name: String)
     /// Removes tables with the relationships, group and diagram entries that name them.
     case removeTables([String])
-    case addColumn(table: String, name: String, type: String)
+    case addColumn(table: String, name: String, type: String, required: Bool = false)
     /// Removes a column with its relationships and indexes.
     case removeColumn(table: String, column: String)
+    case setRequired(table: String, column: String, to: Bool)
+    /// Sets or removes the note of a table (`column` is nil) or a column.
+    case setNote(table: String, column: String?, to: String?)
+    /// Puts a column in front of another one of the same table, or last.
+    case moveColumn(table: String, column: String, before: String?)
     case addRef(RefSpec)
     /// Changes or removes a relationship by its index in `Schema.refs`.
     case changeRef(Int, to: RefSpec)
@@ -54,8 +59,8 @@ extension Schema {
         diagnostics.contains { $0.code == "syntax" }
     }
 
-    /// The types a column of this table can have: enums and embeds of its database, then the engine's own types.
-    public func typeChoices(forTable id: String) -> [String] {
+    /// The types a column of this table can have: `types`, or all of the engine's, then enums and embeds of its database.
+    public func typeChoices(forTable id: String, types: [String]? = nil) -> [String] {
         guard let t = table(id) else { return [] }
         let engine = databases[t.database].engine
         var names: [String] = []
@@ -64,7 +69,7 @@ extension Schema {
             names += tables.filter { $0.database == t.database && $0.kind == .embed && $0.owner == nil }.map(\.name)
         }
         var seen = Set<String>()
-        return (names.filter(isBareName) + typeNames(engine)).filter { seen.insert($0).inserted }
+        return ((types ?? typeNames(engine)) + names.filter(isBareName)).filter { seen.insert($0).inserted }
     }
 }
 
@@ -118,11 +123,23 @@ public func applyEdit(_ edit: SchemaEdit, to src: String) throws(EditError) -> E
         var tables = Set<Int>()
         for id in ids { tables.insert(try before.tableIndex(id)) }
         return try before.remove(tables: tables)
-    case .addColumn(let id, let name, let type):
-        return try before.addColumn(name, type, to: try before.tableIndex(id))
+    case .addColumn(let id, let name, let type, let required):
+        return try before.addColumn(name, type, required: required, to: try before.tableIndex(id))
     case .removeColumn(let id, let column):
         guard case .column(let t, let c) = try before.column(id, column) else { return before.unchanged }
         return try before.remove(column: c, of: t)
+    case .setRequired(let id, let column, let required):
+        guard case .column(let t, let c) = try before.column(id, column) else { return before.unchanged }
+        return try before.setRequired(required, t, c)
+    case .setNote(let id, let column, let note):
+        guard let column else { return try before.setNote(note, try before.tableIndex(id), nil) }
+        guard case .column(let t, let c) = try before.column(id, column) else { return before.unchanged }
+        return try before.setNote(note, t, c)
+    case .moveColumn(let id, let column, let target):
+        guard case .column(let t, let c) = try before.column(id, column) else { return before.unchanged }
+        guard let target else { return try before.move(c, of: t, before: nil) }
+        guard case .column(_, let to) = try before.column(id, target) else { return before.unchanged }
+        return try before.move(c, of: t, before: to)
     case .addRef(let spec): return try before.addRef(spec)
     case .changeRef(let i, let spec): return try before.changeRef(i, to: spec)
     case .removeRef(let i): return try before.removeRef(i)
@@ -402,10 +419,8 @@ struct References {
         try checkNotFixed(t, c)
         let text = newType.trimmingSpaces()
         if let embed = column.embed, schema.tables[embed].owner != nil {
-            guard let object = objectType(text, in: t) else {
-                throw EditError("`\(column.name)` holds an inline document, so it can only be an object or an array of objects.")
-            }
-            return try changeArray(t, c, object)
+            if let object = objectType(text, in: t) { return try changeArray(t, c, object) }
+            return try removeDocument(t, c, text)
         }
         if let object = objectType(text, in: t) { return try makeDocument(t, c, object) }
         if text == column.ty.text, !text.isEmpty { return unchanged }

@@ -44,10 +44,7 @@ struct EditBar: View {
         .disabled(file.databases.isEmpty)
         BarButton("Field", "plus", help: "Add a field to the selected table or object") { close in
             if let place = model.editedTable, let card = model.selection {
-                NewColumnForm(file: file, places: places(in: card), selected: place) { table, name, type in
-                    close()
-                    model.addColumn(name, type: type, to: table)
-                }
+                NewColumnForm(model: model, places: model.places(in: card), selected: place, onClose: close)
             }
         }
         .disabled(model.editedTable == nil || model.selectedTables.count != 1)
@@ -57,12 +54,6 @@ struct EditBar: View {
             }
         }
         .disabled(model.selectedTables.count != 1)
-    }
-
-    /// The table of a card and every inline document in it.
-    private func places(in card: String) -> [String] {
-        model.file.tables.filter { $0.id == card || $0.owner != nil && model.schema.card(holding: $0.id) == card }.map(\.id)
-            + (model.objectField.map { [$0.id] } ?? [])
     }
 
     // MARK: the selection
@@ -92,10 +83,19 @@ struct EditBar: View {
                 RenameForm(title: "Rename \(field.column)", name: field.column) { name in close(); model.renameColumn(field.column, of: field.table, to: name) }
             }
             .disabled(isFixed)
-            BarButton("Type", "textformat", help: isFixed ? "The _id of a collection is fixed" : "Change the type, or make it an array") { close in
+            BarButton("Type", "textformat", help: isFixed ? "The _id of a collection is fixed" : "Change the type") { close in
                 TypePicker(file: model.file, field: field) { type in close(); model.changeType(of: field.column, in: field.table, to: type) }
             }
             .disabled(isFixed)
+            if let column = model.file.column(field) {
+                let isArray = model.file.elementType(of: column, engine: model.file.engine(ofTable: field.table)).isArray
+                Group {
+                    Toggle("Array", isOn: Binding(get: { isArray }, set: { model.setArray($0, of: field) })).help("Many values of this type in one field")
+                    Toggle("Required", isOn: Binding(get: { column.notNull || column.pk }, set: { model.setRequired($0, of: field) })).help("The field always has a value")
+                        .disabled(column.pk)
+                }
+                .toggleStyle(.checkbox).font(.callout).fixedSize().disabled(isFixed)
+            }
             deleteButton(isFixed ? "The _id of a collection is fixed" : "Delete the field (⌫)").disabled(isFixed)
         } else {
             if model.selectedTables.count == 1, let table = model.selection.flatMap(model.file.table) {

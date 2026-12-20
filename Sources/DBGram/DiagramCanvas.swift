@@ -53,6 +53,10 @@ final class DiagramCanvas: NSView {
     var onConnect: ((RefSpec) -> Void)?
     /// The Delete key.
     var onRemoveSelection: (() -> Void)?
+    /// ⌥↑ and ⌥↓ on a field.
+    var onMoveField: ((FieldID, _ step: Int) -> Void)?
+    /// The menu for what was right-clicked; forms that it opens point at `rect`.
+    var contextMenu: ((_ target: MenuTarget, _ rect: CGRect) -> NSMenu)?
 
     private(set) var scene: DiagramScene?
     private(set) var zoom: CGFloat = 1
@@ -138,7 +142,7 @@ final class DiagramCanvas: NSView {
 
     private var drag: Drag?
     private weak var nameEditor: NameEditor?
-    private weak var typePopover: NSPopover?
+    private weak var formPopover: NSPopover?
 
     static let minZoom: CGFloat = 0.04
     static let maxZoom: CGFloat = 4
@@ -204,7 +208,8 @@ final class DiagramCanvas: NSView {
     /// Installs a new scene. Table layers whose table didn't change are reused as-is.
     func load(_ newScene: DiagramScene) {
         stopSlide()
-        stopEditing()
+        nameEditor?.finish(commits: false)
+        cancelConnection()
         let oldCards = scene.map { old in Dictionary(old.schema.tables.map { ($0.id, old.schema.card($0)) }, uniquingKeysWith: { a, _ in a }) } ?? [:]
         let oldStyle = scene?.style
         let oldField = selectedField.flatMap(fieldID)
@@ -744,6 +749,7 @@ final class DiagramCanvas: NSView {
         window?.makeFirstResponder(self)
         hideTooltip()
         let p = convert(e.locationInWindow, from: nil)
+        if e.modifierFlags.contains(.control) { showContextMenu(at: p); return }
         let extend = !e.modifierFlags.intersection([.shift, .command]).isEmpty
         if !extend, let row = hoveredRow, isOnConnector(p, of: row) {
             drag = .connect(from: row, to: nil)
@@ -830,15 +836,49 @@ final class DiagramCanvas: NSView {
     }
 
     private func pickType(of field: FieldID, at rect: CGRect) {
-        guard let scene else { return }
+        guard let file = scene?.schema.file else { return }
+        present(at: toView(rect)) { [weak self] close in
+            TypePicker(file: file, field: field) { type in close(); self?.onChangeType?(field.table, field.column, type) }
+        }
+    }
+
+    /// Opens a form next to a part of the diagram; the form closes it when it is done.
+    func present<Form: View>(at rect: CGRect, @ViewBuilder _ form: (_ close: @escaping () -> Void) -> Form) {
         let popover = NSPopover()
         popover.behavior = .transient
-        popover.contentViewController = NSHostingController(rootView: TypePicker(file: scene.schema.file, field: field) { [weak self, weak popover] type in
-            popover?.close()
-            self?.onChangeType?(field.table, field.column, type)
-        })
-        popover.show(relativeTo: toView(rect), of: self, preferredEdge: .maxY)
-        typePopover = popover
+        popover.contentViewController = NSHostingController(rootView: form { [weak popover] in popover?.close() })
+        popover.show(relativeTo: rect.intersection(bounds.insetBy(dx: 1, dy: 1)), of: self, preferredEdge: .maxY)
+        formPopover = popover
+    }
+
+    // MARK: context menu
+
+    private func showContextMenu(at p: CGPoint) { menu(at: p)?.popUp(positioning: nil, at: p, in: self) }
+
+    /// Selects what is under a point, like a click, and makes its menu.
+    func menu(at p: CGPoint) -> NSMenu? {
+        guard let scene else { return nil }
+        hideTooltip()
+        if let id = hitTable(p) {
+            if selectedTables.contains(id), selectedTables.count > 1 { return contextMenu?(.table(id), toView(scene.rect(id))) }
+            let row = row(at: p, in: id)
+            select(id)
+            let field = row.flatMap(fieldID)
+            selectField(canEdit?() == true ? field : nil)
+            if let row, let field {
+                let top = scene.rect(id).minY + TableRenderer.rowCenterY(row.index) - Metrics.rowHeight / 2
+                return contextMenu?(.field(field), toView(CGRect(x: scene.rect(id).minX, y: top, width: scene.rect(id).width, height: Metrics.rowHeight)))
+            }
+            let header = CGRect(origin: scene.rect(id).origin, size: CGSize(width: scene.rect(id).width, height: Metrics.headerHeight))
+            return contextMenu?(.table(id), toView(header))
+        }
+        let point = CGRect(x: p.x - 2, y: p.y - 2, width: 4, height: 4)
+        if let edge = hitEdge(p) {
+            selectRef(edge)
+            return contextMenu?(.ref(edge), point)
+        }
+        clearSelection()
+        return contextMenu?(.background, point)
     }
 
     private func startPan(at p: CGPoint) {
@@ -849,7 +889,13 @@ final class DiagramCanvas: NSView {
     // Right- or middle-button drag pans too.
     override func rightMouseDown(with e: NSEvent) { hideTooltip(); startPan(at: convert(e.locationInWindow, from: nil)) }
     override func rightMouseDragged(with e: NSEvent) { mouseDragged(with: e) }
-    override func rightMouseUp(with e: NSEvent) { mouseUp(with: e) }
+    override func rightMouseUp(with e: NSEvent) {
+        let p = convert(e.locationInWindow, from: nil)
+        guard case .pan(let start, _, _) = drag, hypot(p.x - start.x, p.y - start.y) < 3 else { mouseUp(with: e); return }
+        NSCursor.pop()
+        drag = nil
+        showContextMenu(at: p)
+    }
     override func otherMouseDown(with e: NSEvent) { rightMouseDown(with: e) }
     override func otherMouseDragged(with e: NSEvent) { mouseDragged(with: e) }
     override func otherMouseUp(with e: NSEvent) { mouseUp(with: e) }
@@ -1012,7 +1058,7 @@ final class DiagramCanvas: NSView {
     /// Drops an edit that is not finished.
     func stopEditing() {
         nameEditor?.finish(commits: false)
-        typePopover?.close()
+        formPopover?.close()
         cancelConnection()
     }
 
@@ -1143,6 +1189,10 @@ final class DiagramCanvas: NSView {
             return
         }
         let arrows: [UInt16: CGPoint] = [123: CGPoint(x: -1, y: 0), 124: CGPoint(x: 1, y: 0), 125: CGPoint(x: 0, y: 1), 126: CGPoint(x: 0, y: -1)]
+        if e.modifierFlags.contains(.option), e.keyCode == 125 || e.keyCode == 126, canEdit?() == true, let field = selectedField.flatMap(fieldID) {
+            onMoveField?(field, e.keyCode == 126 ? -1 : 1)
+            return
+        }
         if let dir = arrows[e.keyCode], !selectedTables.isEmpty {
             nudge(by: dir, step: e.modifierFlags.contains(.shift) ? 10 : 1)
             return

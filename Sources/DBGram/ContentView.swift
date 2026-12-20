@@ -38,7 +38,7 @@ struct ContentView: View {
         }
         .inspector(isPresented: $showInspector) {
             InspectorView(model: model)
-                .inspectorColumnWidth(min: 240, ideal: 290, max: 420)
+                .inspectorColumnWidth(min: model.canEdit ? 420 : 240, ideal: model.canEdit ? 470 : 290, max: model.canEdit ? 760 : 420)
         }
         .navigationTitle(model.title)
         .navigationSubtitle(subtitle)
@@ -385,6 +385,8 @@ struct CanvasRepresentable: NSViewRepresentable {
         canvas.onRenameTable = { [weak model] table, name in model?.renameTable(table, to: name) }
         canvas.onRenameColumn = { [weak model] table, column, name in model?.renameColumn(column, of: table, to: name) }
         canvas.onConnect = { [weak model] spec in model?.addRef(spec) }
+        canvas.onMoveField = { [weak model] field, step in model?.moveColumn(field, by: step) }
+        canvas.contextMenu = { [weak model] target, rect in model?.contextMenu(for: target, at: rect) ?? NSMenu() }
         canvas.onRemoveSelection = { [weak model] in model?.removeSelection() }
         canvas.onChangeType = { [weak model] table, column, type in model?.changeType(of: column, in: table, to: type) }
         canvas.onSelectField = { [weak model] field in if model?.selectedField != field { model?.selectedField = field } }
@@ -542,7 +544,7 @@ struct InspectorView: View {
                         shortcut("Diagrams", "⌘[ and ⌘] switch")
                         shortcut("Focus table", "double-click")
                         if model.canEdit {
-                            shortcut("Edit", "click a table, field or line, then use the bar above; double-click a name or a type")
+                            shortcut("Edit", "click a table, field or line, then use the list here, the bar above or the right mouse button")
                             shortcut("Connect", "drag a dot at the end of a field to another field")
                             shortcut("Delete", "⌫ deletes what is selected")
                         } else {
@@ -632,17 +634,22 @@ private struct TableInspector: View {
     var body: some View {
         let refs = model.schema.refs.enumerated().filter { $0.element.from.table == table.id || $0.element.to.table == table.id }
         let database = model.schema.database(of: table)
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 8) {
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(Color(nsColor: model.style?.headerColors[table.id] ?? Palette.neutral))
-                        .frame(width: 14, height: 14)
-                    (table.schema.map { Text($0 + ".").foregroundStyle(.secondary) } ?? Text(""))
-                        .font(.title3.weight(.semibold))
-                        + Text(table.schema == nil ? table.localName : table.name).font(.title3.weight(.semibold))
+                if model.canEdit {
+                    TableHeaderForm(model: model, table: table)
+                } else {
+                    HStack(spacing: 8) {
+                        RoundedRectangle(cornerRadius: 4)
+                            .fill(Color(nsColor: model.style?.headerColors[table.id] ?? Palette.neutral))
+                            .frame(width: 14, height: 14)
+                        (table.schema.map { Text($0 + ".").foregroundStyle(.secondary) } ?? Text(""))
+                            .font(.title3.weight(.semibold))
+                            + Text(table.schema == nil ? table.localName : table.name).font(.title3.weight(.semibold))
+                    }
+                    .textSelection(.enabled)
                 }
-                .textSelection(.enabled)
                 if let database {
                     HStack(spacing: 6) {
                         if table.kind == .embed { Badge(text: "embedded") } else { EngineBadge(engine: database.engine) }
@@ -656,7 +663,7 @@ private struct TableInspector: View {
                 if let groups = model.style?.groupsOf[table.id] {
                     Label(groups.joined(separator: ", "), systemImage: "square.dashed").font(.callout).foregroundStyle(.secondary)
                 }
-                if let note = table.note {
+                if let note = table.note, !model.canEdit {
                     Text(note).font(.callout).textSelection(.enabled)
                         .padding(10).frame(maxWidth: .infinity, alignment: .leading)
                         .background(RoundedRectangle(cornerRadius: 8).fill(.quaternary.opacity(0.5)))
@@ -690,7 +697,8 @@ private struct TableInspector: View {
                 }
 
                 section(isMongo ? "Fields" : "Columns")
-                VStack(alignment: .leading, spacing: 0) {
+                if model.canEdit { FieldList(model: model, table: table).id(table.id) }
+                else { VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(table.columns.enumerated()), id: \.offset) { i, c in
                         let field = model.schema.field(i, of: table)
                         ColumnRow(depth: field.depth, isNested: field.document != nil, column: c, typeText: model.schema.fieldType(c), enumType: model.schema.enumType(of: c),
@@ -698,7 +706,7 @@ private struct TableInspector: View {
                                   onSelect: { model.select($0, focus: true) }, onSelectEnum: { model.selectEnum($0) }, canSelect: { model.schema.table(id: $0) != nil })
                         Divider().opacity(0.5)
                     }
-                }
+                } }
 
                 let embedded = model.schema.embeds(in: table)
                 if !embedded.isEmpty {
@@ -769,6 +777,8 @@ private struct TableInspector: View {
                 }
             }
             .padding(16)
+        }
+        .onChange(of: model.selectedField) { _, field in if let field { proxy.scrollTo(field) } }
         }
     }
 

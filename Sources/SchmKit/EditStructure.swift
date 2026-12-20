@@ -57,19 +57,21 @@ private struct ColumnKey: Hashable {
 }
 
 /// Everything an edit must leave as it was, with ids instead of indexes.
-private struct Contents: Equatable {
+struct Contents: Equatable {
     var tables: [String]
     var refs: [String: Int] = [:]
     /// Without embeds: they follow the fields that hold them in and out of groups and diagrams.
     var members: [[String]]
 
     init(_ s: Schema) {
-        tables = s.tables.map { t in "\(t.id) (\(t.columns.map(\.name).joined(separator: ", ")))" }.sorted()
+        tables = s.tables.map(Self.text).sorted()
         members = (s.groups.map(\.tables) + s.diagrams.map(\.tables)).map { list in
             list.map { s.tables[$0] }.filter { $0.kind != .embed }.map(\.id).sorted()
         }
         for r in s.refs { refs[Self.text(r, s), default: 0] += 1 }
     }
+
+    static func text(_ t: Table) -> String { "\(t.id) (\(t.columns.map(\.name).joined(separator: ", ")))" }
 
     static func text(_ r: Ref, _ s: Schema) -> String {
         func end(_ e: Endpoint) -> String {
@@ -107,7 +109,7 @@ private struct Contents: Equatable {
 }
 
 extension References {
-    private var conflict: EditError { EditError("This would change the meaning of another name in the file, so it can't be done here.") }
+    var conflict: EditError { EditError("This would change the meaning of another name in the file, so it can't be done here.") }
 
     // ---- color -----------------------------------------------------------------------------------------------
 
@@ -178,7 +180,7 @@ extension References {
         return r
     }
 
-    func addColumn(_ newName: String, _ newType: String, to t: Int) throws(EditError) -> EditResult {
+    func addColumn(_ newName: String, _ newType: String, required: Bool, to t: Int) throws(EditError) -> EditResult {
         let table = schema.tables[t]
         let name = newName.trimmingSpaces(), type = newType.trimmingSpaces()
         try checkColumnName(name, table)
@@ -187,7 +189,8 @@ extension References {
 
         let isId = table.kind == .collection && name == "_id"
         let object = isId ? nil : objectType(type, in: t)
-        let text = columnText(name) + (object.map { "\($0) {}" } ?? " \(type)") + (isId ? " [pk]" : "")
+        let settings = isId ? " [pk]" : required ? " [not null]" : ""
+        let text = columnText(name) + (object ?? " \(type)") + settings + (object == nil ? "" : " {}")
         let edit: TextEdit
         if isId, let first = table.columns.first {
             let start = first.span.start
@@ -209,6 +212,10 @@ extension References {
             let new = "\(table.id) (\((isId ? [name] + columns : columns + [name]).joined(separator: ", ")))"
             contents.tables = contents.tables.map { $0 == old ? new : $0 }.sorted()
             if let object { contents.addDocument(name, isArray: !object.isEmpty, in: table.id) }
+            let element = ElementType(type, engine: .mongoDb)
+            if object == nil, let embed = schema.tables.first(where: { $0.database == table.database && $0.kind == .embed && $0.owner == nil && $0.name == element.name }) {
+                contents.holdDocument(name, isArray: element.isArray, embed.id, in: table.id)
+            }
         }
         if object != nil { r.newTable = "\(table.id).\(name)" }
         return r
@@ -235,6 +242,26 @@ extension References {
         return try finishAdding([edit]) { contents in
             contents.removeDocument(column.name, isArray: wasArray, id, in: table.id)
             contents.holdDocument(column.name, isArray: isArray, id, in: table.id)
+        }
+    }
+
+    /// Gives a field another type in place of its document, when that has no fields to lose.
+    func removeDocument(_ t: Int, _ c: Int, _ type: String) throws(EditError) -> EditResult {
+        let table = schema.tables[t], column = table.columns[c]
+        guard let stmt = statement(column.span), let body = stmt.body else { throw conflict }
+        guard source[body.span.range].dropFirst().dropLast().allSatisfy({ isBlank($0) || $0 == 0x0A }) else {
+            throw EditError("`\(column.name)` holds an inline document with fields. Delete its fields to give it another type.")
+        }
+        try checkTypeText(type)
+        let end = stmt.settings?.span.end ?? stmt.terms.last?.span.end ?? column.nameSpan.end
+        let edits = [
+            TextEdit(span: Span(start: column.nameSpan.end, end: max(column.nameSpan.end, column.ty.span.end)), text: " " + type),
+            TextEdit(span: Span(start: end, end: body.span.end), text: ""),
+        ]
+        let id = "\(table.id).\(column.name)"
+        return try finishAdding(edits) { contents in
+            contents.removeDocument(column.name, isArray: column.ty.arrayDims > 0, id, in: table.id)
+            contents.tables.removeAll { $0 == "\(id) ()" }
         }
     }
 
@@ -477,22 +504,22 @@ extension References {
 
     private var newline: String { source.contains(0x0D) ? "\r\n" : "\n" }
 
-    private func isBlank(_ c: UInt8) -> Bool { c == 0x20 || c == 0x09 || c == 0x0D }
+    func isBlank(_ c: UInt8) -> Bool { c == 0x20 || c == 0x09 || c == 0x0D }
 
-    private func skipBlanks(_ at: Int) -> Int {
+    func skipBlanks(_ at: Int) -> Int {
         var i = at
         while i < source.count, isBlank(source[i]) { i += 1 }
         return i
     }
 
-    private func lineStart(_ at: Int) -> Int {
+    func lineStart(_ at: Int) -> Int {
         var i = at
         while i > 0, source[i - 1] != 0x0A { i -= 1 }
         return i
     }
 
     /// The end of the line when only blanks, commas and a comment follow; nil when something else does.
-    private func lineEnd(_ at: Int, skippingComma: Bool = false) -> Int? {
+    func lineEnd(_ at: Int, skippingComma: Bool = false) -> Int? {
         var i = skipBlanks(at)
         if skippingComma, i < source.count, source[i] == UInt8(ascii: ",") { i = skipBlanks(i + 1) }
         if i + 1 < source.count, source[i] == UInt8(ascii: "/"), source[i + 1] == UInt8(ascii: "/") {
@@ -501,7 +528,7 @@ extension References {
         return i == source.count || source[i] == 0x0A ? i : nil
     }
 
-    private func isFirstOnLine(_ span: Span) -> Bool {
+    func isFirstOnLine(_ span: Span) -> Bool {
         source[lineStart(Int(span.start))..<Int(span.start)].allSatisfy(isBlank)
     }
 
@@ -513,7 +540,7 @@ extension References {
     private func unit(_ indent: String) -> String { indent.contains("\t") ? "\t" : "  " }
 
     /// The statement written at exactly this span.
-    private func statement(_ span: Span) -> Stmt? {
+    func statement(_ span: Span) -> Stmt? {
         var list = stmts
         while let s = list.first(where: { $0.span.start <= span.start && span.end <= $0.span.end }) {
             if s.span == span { return s }
@@ -539,7 +566,7 @@ extension References {
     }
 
     /// Cuts statements and settings out, with the commas, lines and brackets that were only there for them.
-    private func cuts(_ spans: Set<Span>) -> [TextEdit] {
+    func cuts(_ spans: Set<Span>) -> [TextEdit] {
         var found: [(range: Range<Int>, hasComma: Bool)] = []
 
         func cut(_ span: Span) {

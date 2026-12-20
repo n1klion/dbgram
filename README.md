@@ -31,13 +31,14 @@ the file, so it works well next to an editor or an AI agent.
   `git checkout`). Tables you dragged stay where you put them. Mistakes are listed with line numbers and the rest
   still renders.
 - **Edits on the diagram.** Windows open read-only; the **Edit** button in the toolbar turns editing on and shows a
-  bar above the diagram. Add, rename and delete tables, collections and fields, change field types and header colors,
-  and add, change or delete relationships. The `.schm` stays the source of truth: only the affected text is
-  rewritten, refs, indexes, groups, diagrams and lineage follow a rename, tables keep their place, and ⌘Z undoes it.
-  Deleting a table or field also deletes its refs and indexes; a table that a view reads from, or an embed that a
-  field uses, is kept until those are gone. The `_id` of a collection is fixed. Text inside SQL, expressions and
-  engine settings (`as:`, `` `lower(email)` ``, `order_by`) is not touched. Pasted schemas and files with syntax
-  errors can't be edited.
+  bar above the diagram, and the inspector becomes a list of fields to edit in place: name, type, array, required,
+  note and order. Add, rename and delete tables, collections and fields, change header colors, and add, change or
+  delete relationships; the same actions are in the right-click menu. The `.schm` stays the source of truth: only
+  the affected text is rewritten, refs, indexes, groups, diagrams and lineage follow a rename, tables keep their
+  place, and ⌘Z undoes it. Deleting a table or field also deletes its refs and indexes; a table that a view reads
+  from, or an embed that a field uses, is kept until those are gone. The `_id` of a collection is fixed. Text
+  inside SQL, expressions and engine settings (`as:`, `` `lower(email)` ``, `order_by`) is not touched. Pasted
+  schemas and files with syntax errors can't be edited.
 - **Groups and diagrams.** `group` draws a colored cluster; `diagram` is a named view with its own layout.
   Pick them in the toolbar or step through them with ⌘[ / ⌘].
 - **Auto layout in three styles** (the Arrange button in the toolbar): Left to Right, Pipeline (along the data
@@ -75,12 +76,12 @@ Requires macOS 14 or later, on Apple Silicon or Intel.
 ### Updates
 
 From 2.0 on, DBGram updates itself with [Sparkle](https://sparkle-project.org): it checks GitHub Releases once a
-day, and **DBGram → Check for Updates…** checks right away. **DBGram → Settings** (⌘,) lets you turn automatic
+day, and **DBGram → Check for Updates…** checks right away. **DBGram → Settings** (⌘,) → **Updates** lets you turn automatic
 checks and automatic download and install on or off. Updates are signed with an EdDSA key, so a download that
 was not built by this project is refused.
 
 If you have 1.x, install 2.0 by hand once, as above; it cannot update itself because 1.x has no updater.
-Pre-releases (betas) are skipped unless you turn on **Include pre-releases** in Settings.
+Pre-releases (betas) are skipped unless you turn on **Include pre-releases** there.
 
 ## Try it
 
@@ -146,11 +147,16 @@ over go to standard error, and the exit status is 1 when the result has errors.
 | Focus a table | double-click it (an empty part of it while editing), or click it in the sidebar |
 | Turn editing on or off | **Edit** in the toolbar, or ⌘E |
 | Rename a table, collection or field | double-click its name, or select it and click *Rename* in the edit bar (Return saves, Esc cancels) |
-| Change a field's type | double-click the type, or select the field and click *Type* in the edit bar; **Array** makes it an array of that type |
+| Change a field's type | double-click the type, or select the field and click *Type* in the edit bar; or pick it in the inspector |
+| Make a field an array or required | the *ARR* and *REQ* boxes in the inspector, or *Array* and *Required* in the edit bar |
+| Change the order of fields | drag the ≡ handle in the inspector, or select the field and press ⌥↑ / ⌥↓ |
+| Edit a note | the *Note* field of a table, or the bubble next to a field, in the inspector |
+| Choose and order the types in the menus | **Settings** (⌘,) ▸ **Types** |
+| All actions for a table, field or relationship | right-click it |
 | Add a table or collection | *Table* in the edit bar |
-| Add a field | select a table, an object or a field next to it, then *Field* in the edit bar |
+| Add a field | select a table, an object or a field next to it, then *Field* in the edit bar; or fill in the *New field* line in the inspector |
 | Change a table's header color | select it, then *Color* in the edit bar |
-| Add fields to a MongoDB object | give a field the type `Object`, select it, then *Field* in the edit bar |
+| Add fields to a MongoDB object | give a field the type `Object`, then click *+* next to it in the inspector, or select it and click *Field* in the edit bar |
 | Fold or unfold an object | click the arrow in front of it |
 | Show objects beside their collection, as separate cards | View ▸ *Show Objects Inside Cards or Beside Them* |
 | Add a relationship | drag the dot at either end of a field to another field, or *Relationship* in the edit bar to pick both from lists |

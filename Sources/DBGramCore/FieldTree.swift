@@ -55,3 +55,22 @@ struct FieldTree {
                       cardinality: e.cardinality, origin: path.isEmpty ? nil : .init(table: t.id, columns: names))
     }
 }
+
+extension DiagramModel {
+    /// A place a field can be moved to: above a row of its card, or below the last one.
+    public struct FieldPlace: Equatable, Sendable {
+        public var row: Int
+        /// The field it would stand in front of; nil for the last place.
+        public var before: String?
+    }
+
+    /// Where row `i` of a card can go among the fields of the same table or document.
+    public func fieldPlaces(for i: Int, in table: SchmKit.Table) -> [FieldPlace] {
+        let rows = table.columns.indices.map { field($0, of: table) }
+        guard rows.indices.contains(i), let owner = file.table(rows[i].table), !file.isFixed(table.columns[i], in: owner) else { return [] }
+        let siblings = rows.indices.filter { rows[$0].table == rows[i].table }
+        let end = rows.indices.dropFirst(siblings.last! + 1).first { rows[$0].depth <= rows[i].depth } ?? rows.count
+        return siblings.filter { !file.isFixed(table.columns[$0], in: owner) }.map { FieldPlace(row: $0, before: table.columns[$0].name) }
+            + [FieldPlace(row: end, before: nil)]
+    }
+}

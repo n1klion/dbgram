@@ -215,7 +215,7 @@ private func isPostgresType(_ name: String) -> Bool {
 }
 
 /// The engine's own types for a type picker, in the usual spelling.
-func typeNames(_ engine: Engine) -> [String] {
+public func typeNames(_ engine: Engine) -> [String] {
     switch engine {
     case .postgres: postgresTypes.sorted()
     case .mongoDb: mongoTypeNames

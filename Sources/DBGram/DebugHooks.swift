@@ -5,7 +5,7 @@ import AppKit
 enum DebugHooks {
     /// DBGRAM_SCREENSHOT=out.png renders the whole window to a PNG a few seconds after opening, then quits.
     /// Optional: DBGRAM_APPEARANCE=light|dark, DBGRAM_SELECT_TABLE=db.name,
-    /// DBGRAM_SELECT_REF=table.column (a relationship by one of its columns) or from>to (two table ids, for lineage), DBGRAM_SELECT_ENUM=db.name, DBGRAM_VIEW=diagram or group name (`main`: all tables; the last view of a file is remembered otherwise), DBGRAM_SIZE=WxH (window size, default 1440x860), DBGRAM_SHOW_ISSUES=1.
+    /// DBGRAM_SELECT_REF=table.column (a relationship by one of its columns) or from>to (two table ids, for lineage), DBGRAM_SELECT_ENUM=db.name, DBGRAM_VIEW=diagram or group name (`main`: all tables; the last view of a file is remembered otherwise), DBGRAM_SIZE=WxH (window size, default 1440x860), DBGRAM_SHOW_ISSUES=1, DBGRAM_EDIT=1 (editing on).
     static func screenshotIfRequested(_ model: DocumentModel) {
         let env = ProcessInfo.processInfo.environment
         guard let out = env["DBGRAM_SCREENSHOT"] else { return }
@@ -16,6 +16,7 @@ enum DebugHooks {
             let size = env["DBGRAM_SIZE"].map { $0.split(separator: "x").compactMap { Double($0) } }.flatMap { $0.count == 2 ? NSSize(width: $0[0], height: $0[1]) : nil }
             model.canvas?.window?.setContentSize(size ?? NSSize(width: 1440, height: 860))
             if let g = env["DBGRAM_VIEW"] ?? env["DBGRAM_VIEW_GROUP"] { if g == "main" { model.selectView(.main) } else { model.selectView(named: g) } }
+            if env["DBGRAM_EDIT"] != nil { model.isEditing = true }
             if let t = env["DBGRAM_SELECT_TABLE"] { model.select(t, focus: false) }
             if let r = env["DBGRAM_SELECT_REF"] {
                 if let gt = r.firstIndex(of: ">") {

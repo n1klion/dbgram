@@ -485,12 +485,44 @@ final class DocumentModel {
         }
     }
 
-    func renameTable(_ id: String, to name: String) { edit(.renameTable(id: id, to: name), name: "Rename Table") }
+    @discardableResult func renameTable(_ id: String, to name: String) -> Bool { edit(.renameTable(id: id, to: name), name: "Rename Table") != nil }
 
-    func renameColumn(_ column: String, of table: String, to name: String) {
+    @discardableResult func renameColumn(_ column: String, of table: String, to name: String) -> Bool {
         let wasSelected = selectedField == FieldID(table: table, column: column)
-        guard edit(.renameColumn(table: table, column: column, to: name), name: "Rename Column") != nil else { return }
+        guard edit(.renameColumn(table: table, column: column, to: name), name: "Rename Column") != nil else { return false }
         if wasSelected { canvas?.selectField(FieldID(table: table, column: name.trimmingCharacters(in: .whitespaces))) }
+        return true
+    }
+
+    @discardableResult func setNote(_ note: String, of table: String, column: String? = nil) -> Bool {
+        edit(.setNote(table: table, column: column, to: note), name: "Change Note") != nil
+    }
+
+    func setRequired(_ isRequired: Bool, of field: FieldID) {
+        edit(.setRequired(table: field.table, column: field.column, to: isRequired), name: "Change Required")
+    }
+
+    func setArray(_ isArray: Bool, of field: FieldID) {
+        guard let column = file.column(field) else { return }
+        let engine = file.engine(ofTable: field.table)
+        changeType(of: field.column, in: field.table, to: ElementType(name: file.elementType(of: column, engine: engine).name, isArray: isArray).text(engine: engine))
+    }
+
+    func moveColumn(_ field: FieldID, before target: String?) {
+        guard edit(.moveColumn(table: field.table, column: field.column, before: target), name: "Move Column") != nil else { return }
+        canvas?.selectField(field)
+    }
+
+    /// One place up (-1) or down (1) among the fields of the same table or object.
+    func moveColumn(_ field: FieldID, by step: Int) {
+        guard canMove(field, by: step), let columns = file.table(field.table)?.columns, let i = columns.firstIndex(where: { $0.name == field.column }) else { return }
+        let target = step < 0 ? i - 1 : i + 2
+        moveColumn(field, before: columns.indices.contains(target) ? columns[target].name : nil)
+    }
+
+    func canMove(_ field: FieldID, by step: Int) -> Bool {
+        guard let table = file.table(field.table), let i = table.column(field.column), !file.isFixed(field) else { return false }
+        return table.columns.indices.contains(i + step) && !file.isFixed(table.columns[i + step], in: table)
     }
 
     func changeType(of column: String, in table: String, to type: String) {
@@ -510,12 +542,13 @@ final class DocumentModel {
         edit(.removeTables(ids.sorted()), name: ids.count == 1 ? "Delete Table" : "Delete \(ids.count) Tables")
     }
 
-    func addColumn(_ name: String, type: String, to table: String) {
+    @discardableResult func addColumn(_ name: String, type: String, required: Bool = false, to table: String) -> Bool {
         // A field that only says `Object` becomes a document first; one ⌘Z undoes both.
-        if file.table(table) == nil, let f = objectField, f.id == table { changeType(of: f.column, in: f.table, to: f.type) }
-        guard edit(.addColumn(table: table, name: name, type: type), name: "Add Column") != nil else { return }
+        if file.table(table) == nil, let f = bareObject(table), let c = file.column(f) { changeType(of: f.column, in: f.table, to: c.ty.text) }
+        guard edit(.addColumn(table: table, name: name, type: type, required: required), name: "Add Column") != nil else { return false }
         if closedDocuments.contains(table) { toggleDocument(table) }
         canvas?.selectField(FieldID(table: table, column: name.trimmingCharacters(in: .whitespaces)))
+        return true
     }
 
     func removeColumn(_ column: String, of table: String) {
@@ -637,18 +670,38 @@ final class DocumentModel {
         if let v = fileModel?.findView(name) { selectView(v) }
     }
 
-    /// Where a new field goes: into the selected document, else next to the selected field, else into the selected table.
+    /// Where a new field goes: into the selected object, else next to the selected field, else into the selected table.
     var editedTable: String? {
-        guard let f = selectedField else { return selection }
-        let document = file.table(f.table).flatMap { t in t.column(f.column).flatMap { t.columns[$0].embed } }.map { file.tables[$0] }
-        return document?.owner != nil ? document?.id : objectField?.id ?? f.table
+        selectedField.map { file.documentID(of: $0) ?? $0.table } ?? selection
     }
 
-    /// The selected field when its type is `Object` without any fields yet, with the id its document would have.
-    var objectField: (id: String, table: String, column: String, type: String)? {
-        guard let f = selectedField, file.engine(ofTable: f.table) == .mongoDb, let c = file.column(f), c.embed == nil,
-              ["object", "object[]"].contains(c.ty.text.lowercased()) else { return nil }
-        return ("\(f.table).\(f.column)", f.table, f.column, c.ty.text)
+    /// The field that would hold the document with this id, when it only says `Object` so far.
+    private func bareObject(_ id: String) -> FieldID? {
+        file.tables.lazy.filter { id.hasPrefix($0.id + ".") }.flatMap { t in t.columns.map { FieldID(table: t.id, column: $0.name) } }
+            .first { self.file.documentID(of: $0) == id }
+    }
+
+    /// The table of a card and every object in it, where a new field can go.
+    func places(in card: String) -> [String] {
+        let tables = file.tables.filter { $0.id == card || $0.owner != nil && schema.card(holding: $0.id) == card }
+        return tables.flatMap { t in
+            [t.id] + t.columns.compactMap { file.documentID(of: FieldID(table: t.id, column: $0.name)) }.filter { file.table($0) == nil }
+        }
+    }
+
+    func placeName(_ id: String) -> String {
+        file.table(id)?.displayName ?? file.databases.first { id.hasPrefix($0.name + ".") }.map { String(id.dropFirst($0.name.count + 1)) } ?? id
+    }
+
+    /// Asks the list of fields for a new one in this place.
+    struct NewFieldRequest: Equatable {
+        var place: String
+        var serial: Int
+    }
+    private(set) var newFieldRequest: NewFieldRequest?
+
+    func requestNewField(in place: String) {
+        newFieldRequest = NewFieldRequest(place: place, serial: (newFieldRequest?.serial ?? 0) + 1)
     }
 
     func selectRef(_ i: Int?, reveal: Bool) {

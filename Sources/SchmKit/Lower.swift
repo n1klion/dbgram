@@ -86,7 +86,7 @@ struct Lowerer {
 }
 
 /// `key: value` written as a statement, like `note: '...'`.
-private func asProperty(_ stmt: Stmt) -> (key: String, value: [Term])? {
+func asProperty(_ stmt: Stmt) -> (key: String, value: [Term])? {
     guard stmt.terms.count >= 2, stmt.terms[1].kind == .colon, let key = stmt.terms[0].asKeyword else { return nil }
     return (key, Array(stmt.terms[2...]))
 }
