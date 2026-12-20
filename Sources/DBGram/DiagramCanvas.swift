@@ -1,6 +1,7 @@
 import AppKit
 import DBGramCore
 import SchmKit
+import SwiftUI
 
 /// One cached bitmap per table. It is redrawn only when its content, theme or resolution changes,
 /// never while panning, zooming or dragging.
@@ -39,6 +40,11 @@ final class DiagramCanvas: NSView {
     /// Tables were dragged or nudged: positions before and after, for the tables that moved.
     var onTablesMoved: ((_ old: [String: CGPoint], _ new: [String: CGPoint], _ isNudge: Bool) -> Void)?
     var onViewportChanged: ((CGFloat, CGPoint) -> Void)?
+    /// Whether names and types can be edited in place.
+    var canEdit: (() -> Bool)?
+    var onRenameTable: ((_ table: String, _ name: String) -> Void)?
+    var onRenameColumn: ((_ table: String, _ column: String, _ name: String) -> Void)?
+    var onChangeType: ((_ table: String, _ column: String, _ type: String) -> Void)?
 
     private(set) var scene: DiagramScene?
     private(set) var zoom: CGFloat = 1
@@ -104,6 +110,8 @@ final class DiagramCanvas: NSView {
     private let marqueeLayer = CAShapeLayer()
 
     private var drag: Drag?
+    private weak var nameEditor: NameEditor?
+    private weak var typePopover: NSPopover?
 
     static let minZoom: CGFloat = 0.04
     static let maxZoom: CGFloat = 4
@@ -160,6 +168,8 @@ final class DiagramCanvas: NSView {
     /// Installs a new scene. Table layers whose table didn't change are reused as-is.
     func load(_ newScene: DiagramScene) {
         stopSlide()
+        nameEditor?.finish(commits: false)
+        typePopover?.close()
         let oldCards = scene.map { old in Dictionary(old.schema.tables.map { ($0.id, old.schema.card($0)) }, uniquingKeysWith: { a, _ in a }) } ?? [:]
         let oldStyle = scene?.style
         let oldRef = selectedRef.flatMap { i in scene.flatMap { i < $0.schema.refs.count ? $0.schema.refs[i] : nil } }
@@ -199,6 +209,9 @@ final class DiagramCanvas: NSView {
             rebuildGroups()
         }
         selectedTables = selectedTables.filter { newScene.schema.table(id: $0) != nil }
+        // A renamed table has a new id: forget the old one.
+        if let h = hovered, newScene.schema.table(id: h) == nil { hovered = nil }
+        if case .tables(_, let origins, _, _) = drag, origins.keys.contains(where: { newScene.schema.table(id: $0) == nil }) { drag = nil }
         if let s = selection, !selectedTables.contains(s) { selection = nil }
         // The same relationship may have moved to another index (or another line) after an edit.
         let newRef = oldRef.flatMap { old in newScene.schema.refs.firstIndex { $0.from == old.from && $0.to == old.to } }
@@ -467,6 +480,7 @@ final class DiagramCanvas: NSView {
         }
         world.setAffineTransform(CGAffineTransform(a: zoom, b: 0, c: 0, d: zoom, tx: offset.x, ty: offset.y))
         CATransaction.commit()
+        placeNameEditor()
         hideTooltip()
         scheduleSettle(delay: animated ? 0.3 : 0.12)
     }
@@ -576,6 +590,10 @@ final class DiagramCanvas: NSView {
         CGPoint(x: (p.x - offset.x) / zoom, y: (p.y - offset.y) / zoom)
     }
 
+    private func toView(_ r: CGRect) -> CGRect {
+        CGRect(x: r.minX * zoom + offset.x, y: r.minY * zoom + offset.y, width: r.width * zoom, height: r.height * zoom)
+    }
+
     var visibleWorldRect: CGRect {
         CGRect(x: -offset.x / zoom, y: -offset.y / zoom, width: bounds.width / zoom, height: bounds.height / zoom)
     }
@@ -668,7 +686,10 @@ final class DiagramCanvas: NSView {
         let p = convert(e.locationInWindow, from: nil)
         let extend = !e.modifierFlags.intersection([.shift, .command]).isEmpty
         if let id = hitTable(p) {
-            if e.clickCount == 2, !extend { focus(table: id); return }
+            if e.clickCount == 2, !extend {
+                if !beginEditing(id, at: p) { focus(table: id) }
+                return
+            }
             var collapse: String?
             if extend {
                 toggle(id)
@@ -697,6 +718,59 @@ final class DiagramCanvas: NSView {
             if let edge, e.clickCount == 2, !extend { selectRef(edge, reveal: true); return }
             drag = .marquee(start: p, base: extend ? selectedTables : [], edge: edge, active: false)
         }
+    }
+
+    /// Below this zoom the texts are too small to aim at, so a double-click focuses the table.
+    private static let minEditZoom: CGFloat = 0.5
+
+    /// Starts editing the name or type under a point. False when there is none, or the file can't be edited.
+    private func beginEditing(_ id: String, at p: CGPoint) -> Bool {
+        guard zoom >= Self.minEditZoom, canEdit?() == true, let scene, let table = scene.schema.table(id: id) else { return false }
+        let card = scene.rect(id), w = toWorld(p)
+        guard let hit = TableRenderer.part(at: CGPoint(x: w.x - card.minX, y: w.y - card.minY), card: scene.schema.card(table), size: card.size) else { return false }
+        let rect = hit.rect.offsetBy(dx: card.minX, dy: card.minY)
+        switch hit.part {
+        case .title:
+            select(id)
+            editName(scene.schema.editableName(of: table), at: rect, font: Metrics.headerFont) { [weak self] in self?.onRenameTable?(id, $0) }
+        case .name(let i):
+            let column = table.columns[i].name
+            select(id)
+            editName(column, at: rect, font: Metrics.columnFont) { [weak self] in self?.onRenameColumn?(id, column, $0) }
+        case .type(let i):
+            guard scene.schema.canChangeType(of: table.columns[i]) else { return false }
+            select(id)
+            pickType(of: table.columns[i], in: id, at: rect)
+        }
+        return true
+    }
+
+    private func editName(_ name: String, at rect: CGRect, font: NSFont, commit: @escaping (String) -> Void) {
+        let scaled = NSFont(descriptor: font.fontDescriptor, size: max(11, font.pointSize * zoom)) ?? font
+        let editor = NameEditor(text: name, worldRect: rect, font: scaled, commit: commit)
+        nameEditor = editor
+        addSubview(editor)
+        placeNameEditor()
+        window?.makeFirstResponder(editor)
+    }
+
+    private func placeNameEditor() {
+        guard let nameEditor else { return }
+        let r = toView(nameEditor.worldRect)
+        let height = max(r.height, nameEditor.intrinsicContentSize.height)
+        nameEditor.frame = CGRect(x: r.minX - 4, y: r.midY - height / 2, width: max(r.width + 24, 160), height: height)
+    }
+
+    private func pickType(of column: SchmKit.Column, in table: String, at rect: CGRect) {
+        guard let scene else { return }
+        let popover = NSPopover()
+        popover.behavior = .transient
+        popover.contentViewController = NSHostingController(rootView: TypePicker(current: column.ty.text, choices: scene.schema.file.typeChoices(forTable: table)) { [weak self, weak popover] type in
+            popover?.close()
+            self?.onChangeType?(table, column.name, type)
+        })
+        popover.show(relativeTo: toView(rect), of: self, preferredEdge: .maxY)
+        typePopover = popover
     }
 
     private func startPan(at p: CGPoint) {

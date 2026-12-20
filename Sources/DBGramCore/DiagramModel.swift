@@ -262,6 +262,16 @@ public struct DiagramModel: Sendable {
         return file.tables[e].owner != nil ? "{…}" + brackets : column.ty.text
     }
 
+    /// The part of a table's name that a rename changes: the field of an inline embed, the name without its schema otherwise.
+    public func editableName(of table: SchmKit.Table) -> String {
+        table.owner.map { file.tables[$0.table].columns[$0.column].name } ?? table.name
+    }
+
+    /// A field holding an inline document has no type of its own to change.
+    public func canChangeType(of column: SchmKit.Column) -> Bool {
+        column.embed.map { file.tables[$0].owner == nil } ?? true
+    }
+
     /// The enum a column's type names.
     public func enumType(of column: SchmKit.Column) -> SchmKit.Enum? {
         column.enumType.flatMap { file.enums.indices.contains($0) ? file.enums[$0] : nil }

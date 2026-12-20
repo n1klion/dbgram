@@ -62,6 +62,15 @@ struct ContentView: View {
             return true
         }
         .focusedSceneValue(\.windowActions, actions)
+        .alert("The file was not changed", isPresented: Binding(get: { model.editProblem != nil }, set: { if !$0 { model.editProblem = nil } }),
+               presenting: model.editProblem) { problem in
+            if problem.offersReload {
+                Button("Reload") { model.reload(initial: false) }
+                Button("Cancel", role: .cancel) {}
+            } else {
+                Button("OK") {}
+            }
+        } message: { Text($0.message) }
     }
 
     // MARK: sidebar
@@ -361,6 +370,10 @@ struct CanvasRepresentable: NSViewRepresentable {
         canvas.onClear = { [weak model] in if model?.selectedEnum != nil { model?.selectedEnum = nil } }
         canvas.onTablesMoved = { [weak model] old, new, isNudge in model?.tablesMoved(old: old, new: new, isNudge: isNudge) }
         canvas.onViewportChanged = { [weak model] z, o in model?.viewportChanged(zoom: z, offset: o) }
+        canvas.canEdit = { [weak model] in model?.canEdit ?? false }
+        canvas.onRenameTable = { [weak model] table, name in model?.renameTable(table, to: name) }
+        canvas.onRenameColumn = { [weak model] table, column, name in model?.renameColumn(column, of: table, to: name) }
+        canvas.onChangeType = { [weak model] table, column, type in model?.changeType(of: column, in: table, to: type) }
         model.canvas = canvas
         model.push(to: canvas, fit: true)
         return canvas
@@ -512,7 +525,8 @@ struct InspectorView: View {
                         shortcut("Fit", "⌘0 or F")
                         shortcut("Find", "⌘F")
                         shortcut("Diagrams", "⌘[ and ⌘] switch")
-                        shortcut("Focus table", "double-click")
+                        shortcut("Focus table", "double-click its empty part")
+                        shortcut("Edit", "double-click a name or a type")
                         shortcut("Select", "drag a rectangle; ⌘/⇧-click; ⌘A")
                         shortcut("Move", "drag, or arrow keys (⇧ = 10 pt)")
                         shortcut("Relationship", "click a line; double-click to show both ends")
@@ -603,9 +617,12 @@ private struct TableInspector: View {
                     RoundedRectangle(cornerRadius: 4)
                         .fill(Color(nsColor: model.style?.headerColors[table.id] ?? Palette.neutral))
                         .frame(width: 14, height: 14)
-                    (table.schema.map { Text($0 + ".").foregroundStyle(.secondary) } ?? Text(""))
-                        .font(.title3.weight(.semibold))
-                        + Text(table.schema == nil ? table.localName : table.name).font(.title3.weight(.semibold))
+                    RenamableName(name: model.schema.editableName(of: table), canEdit: model.canEdit, onRename: { model.renameTable(table.id, to: $0) }) {
+                        (table.schema.map { Text($0 + ".").foregroundStyle(.secondary) } ?? Text(""))
+                            .font(.title3.weight(.semibold))
+                            + Text(table.schema == nil ? table.localName : table.name).font(.title3.weight(.semibold))
+                    }
+                    .id(table.id)
                 }
                 .textSelection(.enabled)
                 if let database {
@@ -659,7 +676,12 @@ private struct TableInspector: View {
                     ForEach(Array(table.columns.enumerated()), id: \.offset) { _, c in
                         ColumnRow(column: c, typeText: model.schema.fieldType(c), enumType: model.schema.enumType(of: c),
                                   options: SchemaText.columnOptions(of: c), isMongo: isMongo, embed: c.embed.flatMap { model.schema.file.tables.indices.contains($0) ? model.schema.file.tables[$0] : nil },
-                                  onSelect: { model.select($0, focus: true) }, onSelectEnum: { model.selectEnum($0) }, canSelect: { model.schema.table(id: $0) != nil })
+                                  onSelect: { model.select($0, focus: true) }, onSelectEnum: { model.selectEnum($0) }, canSelect: { model.schema.table(id: $0) != nil },
+                                  canEdit: model.canEdit, canChangeType: model.canEdit && model.schema.canChangeType(of: c),
+                                  typeChoices: { model.file.typeChoices(forTable: table.id) },
+                                  onRename: { model.renameColumn(c.name, of: table.id, to: $0) },
+                                  onChangeType: { model.changeType(of: c.name, in: table.id, to: $0) })
+                            .id("\(table.id).\(c.name)")
                         Divider().opacity(0.5)
                     }
                 }
@@ -1008,6 +1030,11 @@ private struct ColumnRow: View {
     let onSelect: (String) -> Void
     let onSelectEnum: (String) -> Void
     let canSelect: (String) -> Bool
+    let canEdit: Bool
+    let canChangeType: Bool
+    let typeChoices: () -> [String]
+    let onRename: (String) -> Void
+    let onChangeType: (String) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -1015,10 +1042,13 @@ private struct ColumnRow: View {
                 if column.pk { Image(systemName: "key.fill").font(.caption2).foregroundStyle(.orange) }
                 else if column.fk { Image(systemName: "link").font(.caption2).foregroundStyle(.blue) }
                 else if embed != nil { Image(systemName: column.ty.arrayDims > 0 ? "square.stack.3d.up.fill" : "curlybraces").font(.caption2).foregroundStyle(.teal) }
-                Text(column.name).fontWeight(column.pk ? .semibold : .regular).textSelection(.enabled)
+                RenamableName(name: column.name, canEdit: canEdit, onRename: onRename) {
+                    Text(column.name).fontWeight(column.pk ? .semibold : .regular).textSelection(.enabled)
+                }
                 if isMongo, column.notNull, !column.pk { Text("*").fontWeight(.bold).foregroundStyle(.orange).help("required") }
                 Spacer()
-                Text(typeText).font(.system(.caption, design: .monospaced)).foregroundStyle(embed != nil ? AnyShapeStyle(.teal) : AnyShapeStyle(.secondary))
+                EditableType(column: column, typeText: typeText, canEdit: canChangeType, color: embed != nil ? AnyShapeStyle(.teal) : AnyShapeStyle(.secondary),
+                             choices: typeChoices, onChange: onChangeType)
             }
             let flags = [column.notNull && !column.pk ? (isMongo ? "required" : "not null") : nil,
                          isMongo && column.ty.arrayDims > 0 ? "array" : nil, column.unique ? "unique" : nil,

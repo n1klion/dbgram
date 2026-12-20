@@ -214,7 +214,23 @@ private func isPostgresType(_ name: String) -> Bool {
     postgresTypes.contains(name.asciiLowercased())
 }
 
-private func isMongoType(_ name: String) -> Bool {
+/// The engine's own types for a type picker, in the usual spelling.
+func typeNames(_ engine: Engine) -> [String] {
+    switch engine {
+    case .postgres: postgresTypes.sorted()
+    case .mongoDb: mongoTypeNames
+    case .clickHouse: clickhouseTypes.sorted()
+    }
+}
+
+/// `mongoTypes` is lower case because the names are case-insensitive; these are the names people write.
+private let mongoTypeNames = [
+        "Any", "Array", "BinData", "Boolean", "Buffer", "Date", "Decimal128", "Double", "Int", "Int32", "Int64",
+        "JavaScript", "Long", "Map", "MaxKey", "MinKey", "Mixed", "Null", "Number", "ObjectId", "Object", "Regex",
+        "String", "Timestamp", "UUID",
+]
+
+func isMongoType(_ name: String) -> Bool {
     mongoTypes.contains(name.asciiLowercased())
 }
 

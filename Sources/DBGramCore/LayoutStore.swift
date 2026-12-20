@@ -101,6 +101,19 @@ public final class LayoutStore {
         scheduleWrite()
     }
 
+    /// Moves saved positions to the new ids of renamed tables, in every diagram.
+    public func renameTables(_ ids: [String: String]) {
+        data.positions = data.positions.mapValues { Self.renaming($0, ids) }
+        scheduleWrite()
+    }
+
+    /// `values` with the keys in `ids` replaced by their new ids. A renamed table wins over a stale entry.
+    public static func renaming<Value>(_ values: [String: Value], _ ids: [String: String]) -> [String: Value] {
+        var result = values.filter { ids[$0.key] == nil }
+        for (old, new) in ids { if let v = values[old] { result[new] = v } }
+        return result
+    }
+
     /// Writes pending changes now.
     public func flush() {
         saveWork?.cancel()

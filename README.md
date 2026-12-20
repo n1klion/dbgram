@@ -11,8 +11,8 @@ the file, so it works well next to an editor or an AI agent.
 
 > **About Schematic.** `.schm` is the file format of [Schematic](https://github.com/n1klion/schematic), and
 > DBGram contains a Swift port of its parser (`SchmKit`), pinned to a Schematic commit and checked against it
-> by golden tests. Schematic also has a command line, a formatter, diff and SQL/Mongoose export; DBGram only
-> views, checks and renders.
+> by golden tests. Schematic also has a command line, a formatter, diff and SQL/Mongoose export; DBGram
+> views, checks and renders, and makes small edits.
 
 ## Features
 
@@ -30,6 +30,11 @@ the file, so it works well next to an editor or an AI agent.
   with editors that save by replacing the file, and with files that are deleted and recreated (e.g. by
   `git checkout`). Tables you dragged stay where you put them. Mistakes are listed with line numbers and the rest
   still renders.
+- **Small edits on the diagram.** Rename a table, collection or field, or pick another type for a field, on the card
+  or in the inspector. The `.schm` stays the source of truth: only the changed words are rewritten, refs, indexes,
+  groups, diagrams and lineage follow a rename, tables keep their place, and ⌘Z undoes it. Text inside SQL,
+  expressions and engine settings (`as:`, `` `lower(email)` ``, `order_by`) is not touched. Pasted schemas and files
+  with syntax errors can't be edited.
 - **Groups and diagrams.** `group` draws a colored cluster; `diagram` is a named view with its own layout.
   Pick them in the toolbar or step through them with ⌘[ / ⌘].
 - **Auto layout in three styles** (the Arrange button in the toolbar): Left to Right, Pipeline (along the data
@@ -135,12 +140,14 @@ over go to standard error, and the exit status is 1 when the result has errors.
 | Fit / 100% | ⌘0 or `F` / ⌘1 |
 | Show or hide the inspector | ⌥⌘I |
 | Find a table or column | ⌘F, then Enter |
-| Focus a table | double-click it, or click it in the sidebar |
+| Focus a table | double-click an empty part of it, or click it in the sidebar |
+| Rename a table, collection or field | double-click its name, or the pencil in the inspector (Return saves, Esc cancels) |
+| Change a field's type | double-click the type, or click it in the inspector |
 | Inspect a relationship | click its line; double-click to zoom to both tables |
 | Move a table | drag it (saved per file in `~/Library/Application Support/DBGram`) |
 | Select several tables | drag a rectangle on the background (⇧ adds to the selection), ⌘-click or ⇧-click (canvas or sidebar), ⌘A |
 | Move the selection | drag any selected table, or arrow keys (⇧ = 10 pt) |
-| Undo / redo a move or an auto-arrange | ⌘Z / ⌘⇧Z |
+| Undo / redo a move, an auto-arrange or an edit | ⌘Z / ⌘⇧Z |
 | Show a diagram or group | the picker in the toolbar, or ⌘[ / ⌘] |
 | Re-arrange everything | ⌘⇧L or the Arrange button (its arrow picks Left to Right, Pipeline or Compact) |
 | Paste a schema from the clipboard | ⌘⇧V |

@@ -62,6 +62,48 @@ enum TableRenderer {
         return i < table.columns.count ? i : nil
     }
 
+    /// A text on a card that can be edited.
+    enum Part: Equatable {
+        case title
+        case name(Int)
+        case type(Int)
+    }
+
+    /// The text under a point in card coordinates, and where it is drawn.
+    static func part(at p: CGPoint, card: TableCard, size: CGSize) -> (part: Part, rect: CGRect)? {
+        guard let row = row(at: p.y, in: card.table) else { return nil }
+        var parts: [(part: Part, rect: CGRect)] = []
+        if row == -1 {
+            var rect = titleRect(card, size: size)
+            rect.size.width = min(rect.width, attributedHeader(card, color: .black).size().width)
+            parts = [(.title, rect)]
+        } else {
+            parts = [(.name(row), nameRect(card, row, size: size)), (.type(row), typeRect(card, row, size: size))]
+        }
+        return parts.first { $0.rect.insetBy(dx: -4, dy: -4).contains(p) }
+    }
+
+    private static func titleRect(_ card: TableCard, size: CGSize) -> CGRect {
+        // With a subtitle the title moves up and the subtitle sits under it.
+        let y = card.subtitle == nil ? Metrics.headerHeight / 2 - 9 : 3.5
+        let noteSpace: CGFloat = card.table.note != nil ? 22 : 0
+        return CGRect(x: Metrics.padding, y: y, width: size.width - Metrics.padding * 2 - noteSpace - badgeSpace(card), height: 18)
+    }
+
+    private static func typeRect(_ card: TableCard, _ i: Int, size: CGSize) -> CGRect {
+        let text = (card.fieldType(i) as NSString).size(withAttributes: [.font: Metrics.typeFont]).width
+        let width = min(text, (size.width - Metrics.padding * 2 - Metrics.iconColumn) * 0.55)
+        return CGRect(x: size.width - Metrics.padding - width, y: rowCenterY(i) - 7.5, width: width, height: 15)
+    }
+
+    private static func nameRect(_ card: TableCard, _ i: Int, size: CGSize) -> CGRect {
+        let c = card.table.columns[i]
+        let text = (c.name as NSString).size(withAttributes: [.font: c.pk ? Metrics.pkColumnFont : Metrics.columnFont]).width
+        let x = Metrics.padding + Metrics.iconColumn
+        let maxWidth = typeRect(card, i, size: size).minX - x - 12 - (c.note != nil ? 10 : 0) - CGFloat(card.markers(i).count) * markerWidth - (isRequired(c, card) ? requiredWidth : 0)
+        return CGRect(x: x, y: rowCenterY(i) - 8, width: max(0, min(text, maxWidth)), height: 16)
+    }
+
     static func headerTextColor(_ header: NSColor) -> NSColor {
         header.luminance > 0.62 ? NSColor(white: 0.1, alpha: 0.92) : .white
     }
@@ -162,21 +204,16 @@ enum TableRenderer {
             }
 
             let type = NSAttributedString(string: card.fieldType(i), attributes: [.font: Metrics.typeFont, .foregroundColor: holdsEmbed ? theme.embedded : card.enumColumns.contains(i) ? theme.enumType : theme.secondaryText])
-            let typeWidth = min(type.size().width, (size.width - Metrics.padding * 2 - Metrics.iconColumn) * 0.55)
-            let typeRect = CGRect(x: size.width - Metrics.padding - typeWidth, y: mid - 7.5, width: typeWidth, height: 15)
-            type.draw(with: typeRect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+            type.draw(with: typeRect(card, i, size: size), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
 
             var nameAttrs: [NSAttributedString.Key: Any] = [.font: c.pk ? Metrics.pkColumnFont : Metrics.columnFont, .foregroundColor: textColor]
             if !c.notNull && !c.pk { nameAttrs[.foregroundColor] = textColor.withAlphaComponent(0.82) }
             let name = NSAttributedString(string: c.name, attributes: nameAttrs)
-            let nameX = Metrics.padding + Metrics.iconColumn
-            let required = isRequired(c, card)
-            let maxName = typeRect.minX - nameX - 12 - (c.note != nil ? 10 : 0) - CGFloat(card.markers(i).count) * markerWidth - (required ? requiredWidth : 0)
-            let nameWidth = max(0, min(name.size().width, maxName))
-            name.draw(with: CGRect(x: nameX, y: mid - 8, width: nameWidth, height: 16), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+            let nameRect = nameRect(card, i, size: size)
+            name.draw(with: nameRect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
 
-            var after = nameX + nameWidth
-            if required {
+            var after = nameRect.maxX
+            if isRequired(c, card) {
                 NSAttributedString(string: "*", attributes: [.font: Metrics.pkColumnFont, .foregroundColor: theme.required])
                     .draw(at: CGPoint(x: after + 2, y: mid - 7))
                 after += requiredWidth
@@ -201,15 +238,11 @@ enum TableRenderer {
         let titleColor = isWashed(card) ? theme.text : headerTextColor(header)
         let headerText = attributedHeader(card, color: titleColor)
         let badge = badgeSpace(card)
-        let noteSpace: CGFloat = table.note != nil ? 22 : 0
-        // With a subtitle the title moves up and the subtitle sits under it.
-        let titleY = card.subtitle == nil ? Metrics.headerHeight / 2 - 9 : 3.5
-        let titleWidth = size.width - Metrics.padding * 2 - noteSpace - badge
-        headerText.draw(with: CGRect(x: Metrics.padding, y: titleY, width: titleWidth, height: 18),
-                        options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+        let titleRect = titleRect(card, size: size)
+        headerText.draw(with: titleRect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
         if let subtitle = card.subtitle {
             attributedSubtitle(subtitle, color: titleColor)
-                .draw(with: CGRect(x: Metrics.padding, y: 21, width: titleWidth, height: 12), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+                .draw(with: CGRect(x: Metrics.padding, y: 21, width: titleRect.width, height: 12), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
         }
         if table.note != nil {
             drawSymbol("text.bubble.fill", color: titleColor.withAlphaComponent(0.75),

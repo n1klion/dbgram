@@ -408,6 +408,93 @@ final class DocumentModel {
         undoSerial += 1
     }
 
+    // MARK: editing the file
+
+    /// Why an edit was not written, shown as an alert.
+    struct EditProblem {
+        var message: String
+        /// The file on disk is newer than the diagram.
+        var offersReload = false
+    }
+    var editProblem: EditProblem?
+
+    /// Edits need a file to write to, and one that could be read in full.
+    var canEdit: Bool { url != nil && loadError == nil && !file.hasSyntaxErrors }
+
+    /// One written edit: the whole text before and after, and the table ids it changed.
+    private struct FileEdit {
+        var name: String
+        var before: String
+        var after: String
+        var renamedTables: [String: String]
+
+        var reversed: FileEdit {
+            FileEdit(name: name, before: after, after: before,
+                     renamedTables: Dictionary(renamedTables.map { ($1, $0) }, uniquingKeysWith: { a, _ in a }))
+        }
+    }
+
+    func renameTable(_ id: String, to name: String) { edit(.renameTable(id: id, to: name), name: "Rename Table") }
+
+    func renameColumn(_ column: String, of table: String, to name: String) {
+        edit(.renameColumn(table: table, column: column, to: name), name: "Rename Column")
+    }
+
+    func changeType(of column: String, in table: String, to type: String) {
+        edit(.changeType(table: table, column: column, to: type), name: "Change Type")
+    }
+
+    private func edit(_ edit: SchemaEdit, name: String) {
+        guard canEdit, let source = lastSource else { return }
+        do {
+            let result = try applyEdit(edit, to: source)
+            guard !result.edits.isEmpty else { return }
+            write(FileEdit(name: name, before: source, after: result.source, renamedTables: result.renamedTables))
+        } catch {
+            editProblem = EditProblem(message: error.message)
+        }
+    }
+
+    /// Writes an edit (or its undo) to the file and shows it through the normal reload.
+    private func write(_ edit: FileEdit) {
+        guard let url else { return }
+        guard edit.before == lastSource else {
+            editProblem = EditProblem(message: "The file has changed since this edit, so it can't be undone or redone here.")
+            return
+        }
+        do {
+            try SchemaFile.replace(edit.before, with: edit.after, at: url)
+        } catch SchemaFile.WriteError.changedOnDisk {
+            editProblem = EditProblem(message: "\(url.lastPathComponent) has changed on disk. Nothing was written. Reload it and try again.", offersReload: true)
+            return
+        } catch SchemaFile.WriteError.readOnly {
+            editProblem = EditProblem(message: "\(url.lastPathComponent) is read-only.")
+            return
+        } catch {
+            editProblem = EditProblem(message: "Can't write \(url.lastPathComponent): \(error.localizedDescription)")
+            return
+        }
+        let ids = edit.renamedTables
+        let tables = Set(selectedTables.map { ids[$0] ?? $0 }), primary = selection.map { ids[$0] ?? $0 }
+        let ref = selectedRef, refCount = schema.refs.count
+        if !ids.isEmpty {
+            arrangeSerial += 1
+            rememberedPositions = rememberedPositions.mapValues { LayoutStore.renaming($0, ids) }
+            store?.renameTables(ids)
+        }
+        reload(initial: false)
+        if !tables.isEmpty { canvas?.setSelection(tables, primary: primary) }
+        if let ref, selectedRef == nil, schema.refs.count == refCount { selectRef(ref, reveal: false) }
+        registerEditUndo(edit.reversed)
+    }
+
+    private func registerEditUndo(_ edit: FileEdit) {
+        guard let undoManager else { return }
+        undoManager.registerUndo(withTarget: self) { $0.write(edit) }
+        undoManager.setActionName(edit.name)
+        undoSerial += 1
+    }
+
     /// Switches to the view an undo step belongs to, if it still exists.
     private func show(_ target: DiagramView) {
         if view != target { selectView(target) }
