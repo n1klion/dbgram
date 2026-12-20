@@ -93,7 +93,11 @@ private struct Contents: Equatable {
     mutating func addDocument(_ field: String, isArray: Bool, in table: String) {
         let id = "\(table).\(field)"
         tables = (tables + ["\(id) ()"]).sorted()
-        refs[Self.embedding(field, isArray: isArray, id, in: table), default: 0] += 1
+        holdDocument(field, isArray: isArray, id, in: table)
+    }
+
+    mutating func holdDocument(_ field: String, isArray: Bool, _ document: String, in table: String) {
+        refs[Self.embedding(field, isArray: isArray, document, in: table), default: 0] += 1
     }
 
     /// The field no longer holds this named document, which stays in the file.
@@ -218,6 +222,19 @@ extension References {
         case "object": return ""
         case "object[]": return " object[]"
         default: return nil
+        }
+    }
+
+    /// Makes the document of a field an array of documents, or the other way round. Its fields stay.
+    func changeArray(_ t: Int, _ c: Int, _ object: String) throws(EditError) -> EditResult {
+        let table = schema.tables[t], column = table.columns[c]
+        let wasArray = column.ty.arrayDims > 0, isArray = !object.isEmpty
+        if wasArray == isArray { return unchanged }
+        let edit = TextEdit(span: Span(start: column.nameSpan.end, end: max(column.nameSpan.end, column.ty.span.end)), text: object)
+        let id = "\(table.id).\(column.name)"
+        return try finishAdding([edit]) { contents in
+            contents.removeDocument(column.name, isArray: wasArray, id, in: table.id)
+            contents.holdDocument(column.name, isArray: isArray, id, in: table.id)
         }
     }
 

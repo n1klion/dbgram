@@ -64,7 +64,35 @@ extension Schema {
             names += tables.filter { $0.database == t.database && $0.kind == .embed && $0.owner == nil }.map(\.name)
         }
         var seen = Set<String>()
-        return (names.filter(isBareName) + typeNames(engine) + (engine == .mongoDb ? ["Object[]"] : [])).filter { seen.insert($0).inserted }
+        return (names.filter(isBareName) + typeNames(engine)).filter { seen.insert($0).inserted }
+    }
+}
+
+/// A type as the editor shows it: what it is, and whether a column holds many of them.
+public struct ElementType: Equatable, Sendable {
+    public var name: String
+    public var isArray: Bool
+
+    public init(name: String, isArray: Bool) {
+        self.name = name
+        self.isArray = isArray
+    }
+
+    /// Reads `String[]`, and `Array(String)` in ClickHouse.
+    public init(_ text: String, engine: Engine) {
+        let text = text.trimmingSpaces()
+        if engine == .clickHouse, text.hasPrefix("Array("), text.hasSuffix(")") {
+            self.init(name: String(text.dropFirst(6).dropLast()), isArray: true)
+        } else if text.hasSuffix("[]") {
+            self.init(name: String(text.dropLast(2)).trimmingSpaces(), isArray: true)
+        } else {
+            self.init(name: text, isArray: false)
+        }
+    }
+
+    public func text(engine: Engine) -> String {
+        if !isArray || name.isEmpty { return name }
+        return engine == .clickHouse ? "Array(\(name))" : "\(name)[]"
     }
 }
 
@@ -372,10 +400,13 @@ struct References {
         guard case .column(let t, let c) = what else { return unchanged }
         let column = schema.tables[t].columns[c]
         try checkNotFixed(t, c)
-        if let embed = column.embed, schema.tables[embed].owner != nil {
-            throw EditError("`\(column.name)` holds an inline document, so its type can't be changed here.")
-        }
         let text = newType.trimmingSpaces()
+        if let embed = column.embed, schema.tables[embed].owner != nil {
+            guard let object = objectType(text, in: t) else {
+                throw EditError("`\(column.name)` holds an inline document, so it can only be an object or an array of objects.")
+            }
+            return try changeArray(t, c, object)
+        }
         if let object = objectType(text, in: t) { return try makeDocument(t, c, object) }
         if text == column.ty.text, !text.isEmpty { return unchanged }
         try checkTypeText(text)

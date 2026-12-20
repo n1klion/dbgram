@@ -48,28 +48,75 @@ final class NameEditor: NSTextField, NSTextFieldDelegate {
     }
 }
 
-/// Picks a column type: a list of the types valid for the engine, and a field for types with parameters.
+/// A field by the table or inline document it is written in.
+struct FieldID: Hashable {
+    var table: String
+    var column: String
+}
+
+extension SchmKit.Schema {
+    func column(_ field: FieldID) -> SchmColumn? {
+        table(field.table).flatMap { t in t.column(field.column).map { t.columns[$0] } }
+    }
+
+    func isFixed(_ field: FieldID) -> Bool {
+        guard let table = table(field.table), let column = column(field) else { return true }
+        return isFixed(column, in: table)
+    }
+
+    func engine(ofTable id: String) -> Engine { table(id).map { databases[$0.database].engine } ?? .postgres }
+}
+
+/// A type with a list of the ones valid for the engine, and whether there are many of it.
+private struct TypeFields: View {
+    @Binding var type: ElementType
+    let choices: [String]
+    var takesFocus = false
+    let onSubmit: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Toggle("Array", isOn: $type.isArray).toggleStyle(.checkbox)
+                .help("Many values of this type in one field")
+            SearchList(title: "Type", text: $type.name, current: choices.contains(type.name) ? type.name : "", choices: choices, height: 180,
+                       takesFocus: takesFocus, onPick: { type.name = $0 }, onSubmit: onSubmit)
+        }
+    }
+}
+
+/// Changes the type of a field.
 struct TypePicker: View {
-    let current: String
+    let engine: Engine
     let choices: [String]
     let onPick: (String) -> Void
-    @State private var text: String
+    @State private var type: ElementType
 
-    init(current: String, choices: [String], onPick: @escaping (String) -> Void) {
-        self.current = current
-        self.choices = choices
+    init(file: SchmKit.Schema, field: FieldID, onPick: @escaping (String) -> Void) {
+        engine = file.engine(ofTable: field.table)
+        let column = file.column(field)
+        let isDocument = column?.embed.map { file.tables[$0].owner != nil } ?? false
+        // The fields of a document would have no place in another type.
+        choices = isDocument ? ["Object"] : file.typeChoices(forTable: field.table)
         self.onPick = onPick
-        _text = State(initialValue: current)
+        var type = ElementType(column?.ty.text ?? "", engine: engine)
+        if isDocument { type.name = "Object" }
+        _type = State(initialValue: type)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SearchList(title: "Type", text: $text, current: current, choices: choices, height: 220, takesFocus: true, onPick: onPick) { onPick(text) }
-            Text("Return applies the text, also with parameters: varchar(50)").font(.caption).foregroundStyle(.secondary)
+            TypeFields(type: $type, choices: choices, takesFocus: true, onSubmit: apply)
+            HStack {
+                Text("Parameters: varchar(50)").font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button("Apply", action: apply).buttonStyle(.borderedProminent).disabled(type.name.isEmpty)
+            }
         }
         .padding(12)
         .frame(width: 280)
     }
+
+    private func apply() { onPick(type.text(engine: engine)) }
 }
 
 /// A text field with the choices that contain its text.
@@ -118,127 +165,59 @@ struct SearchList: View {
     }
 }
 
-/// A name in the inspector with a pencil that turns it into a text field.
-struct RenamableName<Label: View>: View {
-    /// What the name belongs to. The inspector reuses its rows for another table, so editing is tied to it.
-    let id: String
-    let name: String
-    let showsPencil: Bool
-    let onRename: (String) -> Void
-    @ViewBuilder let label: Label
-    @State private var edited: String?
-
-    var body: some View {
-        if edited == id {
-            NameField(name: name) { text in
-                edited = nil
-                if let text { onRename(text) }
-            }
-            .id(id)
-        } else {
-            label
-            if showsPencil {
-                Button { edited = id } label: { Image(systemName: "pencil").font(.caption) }
-                    .buttonStyle(.plain).foregroundStyle(.secondary)
-                    .help("Rename \(name)")
-            }
-        }
-    }
-}
-
-/// Return or a click elsewhere finishes with the text, Esc with nil.
-private struct NameField: View {
-    let onFinish: (String?) -> Void
-    @State private var text: String
-    @State private var isDone = false
+/// A new name for a table or field.
+struct RenameForm: View {
+    let title: String
+    let onDone: (String) -> Void
+    @State private var name: String
     @FocusState private var focused: Bool
 
-    init(name: String, onFinish: @escaping (String?) -> Void) {
-        self.onFinish = onFinish
-        _text = State(initialValue: name)
+    init(title: String, name: String, onDone: @escaping (String) -> Void) {
+        self.title = title
+        self.onDone = onDone
+        _name = State(initialValue: name)
     }
 
     var body: some View {
-        TextField("Name", text: $text)
-            .textFieldStyle(.roundedBorder)
-            .focused($focused)
-            .onAppear { focused = true }
-            .onSubmit { finish(text) }
-            .onExitCommand { finish(nil) }
-            .onChange(of: focused) { _, isFocused in if !isFocused { finish(text) } }
-    }
-
-    private func finish(_ text: String?) {
-        guard !isDone else { return }
-        isDone = true
-        onFinish(text)
-    }
-}
-
-/// A column's type in the inspector as a button that opens the type picker.
-struct EditableType: View {
-    let column: SchmColumn
-    let typeText: String
-    let choices: () -> [String]
-    @Binding var isPicking: Bool
-    let onChange: (String) -> Void
-
-    var body: some View {
-        Button { isPicking = true } label: {
-            Text(typeText).font(.system(.caption, design: .monospaced)).foregroundStyle(Color.accentColor).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help("Change the type of \(column.name)")
-        .popover(isPresented: $isPicking) {
-            TypePicker(current: column.ty.text, choices: choices()) { type in
-                isPicking = false
-                onChange(type)
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.headline)
+            TextField("Name", text: $name).textFieldStyle(.roundedBorder).focused($focused).onSubmit { onDone(name) }
+            HStack {
+                Spacer()
+                Button("Rename") { onDone(name) }.buttonStyle(.borderedProminent)
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
-    }
-}
-
-/// A small button that deletes what it stands next to. ⌘Z brings it back, so it doesn't ask.
-struct DeleteButton: View {
-    let help: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) { Image(systemName: "trash").font(.caption) }
-            .buttonStyle(.plain).foregroundStyle(.secondary)
-            .help(help)
-    }
-}
-
-/// A button that opens a form in a popover; the form closes it when it is done.
-struct FormButton<Label: View, Form: View>: View {
-    let help: String
-    @ViewBuilder let form: (_ close: @escaping () -> Void) -> Form
-    @ViewBuilder let label: Label
-    @State private var isOpen = false
-
-    var body: some View {
-        Button { isOpen = true } label: { label.contentShape(Rectangle()) }
-            .buttonStyle(.plain)
-            .help(help)
-            .popover(isPresented: $isOpen) { form { isOpen = false } }
+        .padding(12)
+        .frame(width: 260)
+        .onAppear { focused = true }
     }
 }
 
 struct NewTableForm: View {
-    let database: Database
-    let onAdd: (String) -> Void
+    let databases: [Database]
+    let onAdd: (_ database: String, _ name: String) -> Void
+    @State private var database: String
     @State private var name = ""
     @FocusState private var focused: Bool
 
+    init(databases: [Database], selected: String, onAdd: @escaping (_ database: String, _ name: String) -> Void) {
+        self.databases = databases
+        self.onAdd = onAdd
+        _database = State(initialValue: selected)
+    }
+
     var body: some View {
-        let what = database.engine == .mongoDb ? "collection" : "table"
+        let isMongo = databases.first { $0.name == database }?.engine == .mongoDb
         VStack(alignment: .leading, spacing: 8) {
-            Text("New \(what) in \(database.name)").font(.headline)
-            TextField("Name", text: $name).textFieldStyle(.roundedBorder).focused($focused).onSubmit { onAdd(name) }
+            Text(isMongo ? "New collection" : "New table").font(.headline)
+            if databases.count > 1 {
+                Picker("In", selection: $database) { ForEach(databases, id: \.name) { Text($0.name).tag($0.name) } }
+            }
+            TextField("Name", text: $name).textFieldStyle(.roundedBorder).focused($focused).onSubmit { onAdd(database, name) }
             HStack {
                 Spacer()
-                Button("Add") { onAdd(name) }.buttonStyle(.borderedProminent)
+                Button("Add") { onAdd(database, name) }.buttonStyle(.borderedProminent)
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
@@ -249,20 +228,39 @@ struct NewTableForm: View {
 }
 
 struct NewColumnForm: View {
-    let title: String
-    let choices: [String]
-    let onAdd: (_ name: String, _ type: String) -> Void
+    let file: SchmKit.Schema
+    /// The table, and the documents in it, that can get the field.
+    let places: [String]
+    let onAdd: (_ table: String, _ name: String, _ type: String) -> Void
+    @State private var place: String
     @State private var name = ""
-    @State private var type = ""
+    @State private var type = ElementType(name: "", isArray: false)
     @FocusState private var focused: Bool
 
-    private var isComplete: Bool { ![name, type].contains { $0.trimmingCharacters(in: .whitespaces).isEmpty } }
+    init(file: SchmKit.Schema, places: [String], selected: String, onAdd: @escaping (_ table: String, _ name: String, _ type: String) -> Void) {
+        self.file = file
+        self.places = places
+        self.onAdd = onAdd
+        _place = State(initialValue: selected)
+    }
+
+    private var engine: Engine { file.engine(ofTable: places.first ?? place) }
+    private var isComplete: Bool { ![name, type.name].contains { $0.trimmingCharacters(in: .whitespaces).isEmpty } }
 
     var body: some View {
+        let isMongo = engine == .mongoDb
         VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.headline)
+            Text(isMongo ? "New field" : "New column").font(.headline)
+            if places.count > 1 {
+                Picker("In", selection: $place) { ForEach(places, id: \.self) { Text(file.table($0)?.displayName ?? $0).tag($0) } }
+            } else {
+                Text("In \(file.table(place)?.displayName ?? place)").font(.callout).foregroundStyle(.secondary)
+            }
             TextField("Name", text: $name).textFieldStyle(.roundedBorder).focused($focused).onSubmit(add)
-            SearchList(title: "Type", text: $type, current: choices.contains(type) ? type : "", choices: choices, height: 180, onPick: { type = $0 }, onSubmit: add)
+            TypeFields(type: $type, choices: file.typeChoices(forTable: places.first ?? place), onSubmit: add)
+            if isMongo, type.name.lowercased() == "object" {
+                Text("Its fields go inside: add them while it is selected.").font(.caption).foregroundStyle(.secondary)
+            }
             HStack {
                 Spacer()
                 Button("Add", action: add).buttonStyle(.borderedProminent).disabled(!isComplete)
@@ -273,7 +271,7 @@ struct NewColumnForm: View {
         .onAppear { focused = true }
     }
 
-    private func add() { if isComplete { onAdd(name, type) } }
+    private func add() { if isComplete { onAdd(place, name, type.text(engine: engine)) } }
 }
 
 /// Makes or changes a relationship of one table: its column, the kind, and the column on the other side.
@@ -285,9 +283,9 @@ struct RefForm: View {
     @State private var search: String
 
     /// A new relationship that starts at `table`.
-    init(file: SchmKit.Schema, table: SchmTable, onDone: @escaping (RefSpec) -> Void) {
-        let column = table.columns.first { !$0.pk && !$0.fk } ?? table.columns.first
-        self.init(file: file, isNew: true, spec: RefSpec(from: .init(table: table.id, columns: [column?.name ?? ""]), op: .gt, to: .init(table: "", columns: [])), onDone)
+    init(file: SchmKit.Schema, table: SchmTable, column: String? = nil, onDone: @escaping (RefSpec) -> Void) {
+        let column = column ?? (table.columns.first { !$0.pk && !$0.fk } ?? table.columns.first)?.name
+        self.init(file: file, isNew: true, spec: RefSpec(from: .init(table: table.id, columns: [column ?? ""]), op: .gt, to: .init(table: "", columns: [])), onDone)
     }
 
     init(file: SchmKit.Schema, changing spec: RefSpec, onDone: @escaping (RefSpec) -> Void) {

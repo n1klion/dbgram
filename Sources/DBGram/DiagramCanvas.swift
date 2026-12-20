@@ -45,6 +45,10 @@ final class DiagramCanvas: NSView {
     var onRenameTable: ((_ table: String, _ name: String) -> Void)?
     var onRenameColumn: ((_ table: String, _ column: String, _ name: String) -> Void)?
     var onChangeType: ((_ table: String, _ column: String, _ type: String) -> Void)?
+    /// A field was clicked while editing is on, or the selection moved away from it.
+    var onSelectField: ((FieldID?) -> Void)?
+    /// The arrow of a field that holds a document was clicked.
+    var onToggleDocument: ((_ id: String) -> Void)?
     /// A line was drawn from one column to another.
     var onConnect: ((RefSpec) -> Void)?
     /// The Delete key.
@@ -124,6 +128,8 @@ final class DiagramCanvas: NSView {
     }
     /// The row under the pointer: it has a dot at both ends to draw a relationship from.
     private var hoveredRow: Row?
+    /// The field that the edit bar works on.
+    private var selectedField: Row?
     private var isOverConnector = false
     private let connectorLayer = CAShapeLayer()
     private let connectionLayer = CAShapeLayer()
@@ -201,6 +207,7 @@ final class DiagramCanvas: NSView {
         stopEditing()
         let oldCards = scene.map { old in Dictionary(old.schema.tables.map { ($0.id, old.schema.card($0)) }, uniquingKeysWith: { a, _ in a }) } ?? [:]
         let oldStyle = scene?.style
+        let oldField = selectedField.flatMap(fieldID)
         let oldRef = selectedRef.flatMap { i in scene.flatMap { i < $0.schema.refs.count ? $0.schema.refs[i] : nil } }
         scene = newScene
 
@@ -243,10 +250,14 @@ final class DiagramCanvas: NSView {
         if case .tables(_, let origins, _, _) = drag, origins.keys.contains(where: { newScene.schema.table(id: $0) == nil }) { drag = nil }
         if let s = selection, !selectedTables.contains(s) { selection = nil }
         // The same relationship may have moved to another index (or another line) after an edit.
-        let newRef = oldRef.flatMap { old in newScene.schema.refs.firstIndex { $0.from == old.from && $0.to == old.to } }
+        let newRef = oldRef.flatMap { old in newScene.schema.refs.firstIndex { $0.kind == old.kind && $0.from.isSame(as: old.from) && $0.to.isSame(as: old.to) } }
         if newRef != selectedRef {
             selectedRef = newRef
             onSelectRef?(newRef)
+        }
+        if let oldField {
+            selectedField = newScene.schema.row(of: oldField.column, in: oldField.table).map { Row(table: $0.card, index: $0.row) }
+            if selectedField == nil { onSelectField?(nil) }
         }
         updateRowHighlights()
         applySelectionRing()
@@ -415,11 +426,14 @@ final class DiagramCanvas: NSView {
         withoutAnimation {
             rowHighlights.forEach { $0.removeFromSuperlayer() }
             rowHighlights = []
-            guard let i = selectedRef, let scene, i < scene.schema.refs.count else { return }
-            let ref = scene.schema.refs[i]
-            for end in [ref.from, ref.to] {
-                guard let layer = tableLayers[end.table] else { continue }
-                for row in end.columnIndexes {
+            guard let scene else { return }
+            var rows: [(table: String, indexes: [Int])] = selectedField.map { [($0.table, [$0.index])] } ?? []
+            if let i = selectedRef, i < scene.schema.refs.count {
+                rows = [scene.schema.refs[i].from, scene.schema.refs[i].to].map { ($0.table, $0.columnIndexes) }
+            }
+            for (table, indexes) in rows {
+                guard let layer = tableLayers[table] else { continue }
+                for row in indexes {
                     let h = CALayer()
                     h.frame = CGRect(x: 3, y: Metrics.headerHeight + CGFloat(row) * Metrics.rowHeight + 1,
                                      width: layer.bounds.width - 6, height: Metrics.rowHeight - 2)
@@ -569,6 +583,7 @@ final class DiagramCanvas: NSView {
         let tables = tables.filter { scene.schema.table(id: $0) != nil }
         let primary = primary.flatMap { tables.contains($0) ? $0 : nil }
             ?? (tables.isEmpty ? nil : scene.schema.tables.first { tables.contains($0.id) }?.id)
+        if let f = selectedField, tables != [f.table] { selectField(nil) }
         if selectedRef != nil {
             selectedRef = nil
             updateRowHighlights()
@@ -592,6 +607,7 @@ final class DiagramCanvas: NSView {
     func selectRef(_ i: Int?, reveal: Bool = false) {
         guard let scene else { return }
         let i = i.flatMap { $0 < scene.schema.refs.count ? $0 : nil }
+        if i != nil { selectField(nil) }
         if i != nil, !selectedTables.isEmpty {
             selection = nil
             selectedTables = []
@@ -608,6 +624,21 @@ final class DiagramCanvas: NSView {
             let ref = scene.schema.refs[i]
             fit(scene.rect(ref.from.table).union(scene.rect(ref.to.table)), maxZoom: max(zoom, 1), animated: true)
         }
+    }
+
+    /// Selects one field of the file, with the table that shows it.
+    func selectField(_ id: FieldID?) {
+        let row = id.flatMap { scene?.schema.row(of: $0.column, in: $0.table) }.map { Row(table: $0.card, index: $0.row) }
+        if let row { select(row.table) }
+        guard row != selectedField else { return }
+        selectedField = row
+        updateRowHighlights()
+        onSelectField?(row.flatMap(fieldID))
+    }
+
+    private func fieldID(_ row: Row) -> FieldID? {
+        guard let schema = scene?.schema, let t = schema.table(id: row.table), t.columns.indices.contains(row.index) else { return nil }
+        return FieldID(table: schema.field(row.index, of: t).table, column: t.columns[row.index].name)
     }
 
     func clearSelection() {
@@ -718,6 +749,8 @@ final class DiagramCanvas: NSView {
             drag = .connect(from: row, to: nil)
             applyHighlight()
             showConnection(to: p)
+        } else if !extend, let document = document(at: p) {
+            onToggleDocument?(document)
         } else if let id = hitTable(p) {
             if e.clickCount == 2, !extend {
                 if !beginEditing(id, at: p) { focus(table: id) }
@@ -734,6 +767,7 @@ final class DiagramCanvas: NSView {
                 collapse = id
             } else {
                 select(id)
+                selectField(canEdit?() == true ? row(at: p, in: id).flatMap(fieldID) : nil)
             }
             finishSlide()
             hoverRow(nil)
@@ -768,14 +802,13 @@ final class DiagramCanvas: NSView {
             select(id)
             editName(scene.schema.editableName(of: table), at: rect, font: Metrics.headerFont) { [weak self] in self?.onRenameTable?(id, $0) }
         case .name(let i):
-            let column = table.columns[i].name
-            guard !scene.schema.file.isFixed(table.columns[i], in: table) else { return false }
-            select(id)
-            editName(column, at: rect, font: Metrics.columnFont) { [weak self] in self?.onRenameColumn?(id, column, $0) }
+            guard let field = fieldID(Row(table: id, index: i)), !scene.schema.file.isFixed(field) else { return false }
+            selectField(field)
+            editName(field.column, at: rect, font: Metrics.columnFont) { [weak self] in self?.onRenameColumn?(field.table, field.column, $0) }
         case .type(let i):
-            guard scene.schema.canChangeType(of: table.columns[i], in: table) else { return false }
-            select(id)
-            pickType(of: table.columns[i], in: id, at: rect)
+            guard let field = fieldID(Row(table: id, index: i)), !scene.schema.file.isFixed(field) else { return false }
+            selectField(field)
+            pickType(of: field, at: rect)
         }
         return true
     }
@@ -796,13 +829,13 @@ final class DiagramCanvas: NSView {
         nameEditor.frame = CGRect(x: r.minX - 4, y: r.midY - height / 2, width: max(r.width + 24, 160), height: height)
     }
 
-    private func pickType(of column: SchmKit.Column, in table: String, at rect: CGRect) {
+    private func pickType(of field: FieldID, at rect: CGRect) {
         guard let scene else { return }
         let popover = NSPopover()
         popover.behavior = .transient
-        popover.contentViewController = NSHostingController(rootView: TypePicker(current: column.ty.text, choices: scene.schema.file.typeChoices(forTable: table)) { [weak self, weak popover] type in
+        popover.contentViewController = NSHostingController(rootView: TypePicker(file: scene.schema.file, field: field) { [weak self, weak popover] type in
             popover?.close()
-            self?.onChangeType?(table, column.name, type)
+            self?.onChangeType?(field.table, field.column, type)
         })
         popover.show(relativeTo: toView(rect), of: self, preferredEdge: .maxY)
         typePopover = popover
@@ -987,6 +1020,14 @@ final class DiagramCanvas: NSView {
 
     private static let connectorRadius: CGFloat = 5
 
+    /// The document whose arrow is under a point.
+    private func document(at p: CGPoint) -> String? {
+        guard let id = hitTable(p), let scene, let table = scene.schema.table(id: id) else { return nil }
+        let w = toWorld(p), r = scene.rect(id)
+        return TableRenderer.disclosure(at: CGPoint(x: w.x - r.minX, y: w.y - r.minY), card: scene.schema.card(table))
+            .flatMap { scene.schema.field($0, of: table).document }
+    }
+
     private func row(at p: CGPoint, in id: String) -> Row? {
         guard let scene, let table = scene.schema.table(id: id) else { return nil }
         return TableRenderer.row(at: toWorld(p).y - scene.rect(id).minY, in: table).map { Row(table: id, index: $0) }
@@ -1032,12 +1073,8 @@ final class DiagramCanvas: NSView {
 
     private func connection(_ a: Row, _ b: Row) -> RefSpec? {
         guard let file = scene?.schema.file else { return nil }
-        func end(_ r: Row) -> RefSpec.End? {
-            guard let t = file.table(r.table), t.columns.indices.contains(r.index) else { return nil }
-            return RefSpec.End(table: r.table, columns: [t.columns[r.index].name])
-        }
-        guard let a = end(a), let b = end(b) else { return nil }
-        return file.refSpec(connecting: a, with: b)
+        guard let a = fieldID(a), let b = fieldID(b) else { return nil }
+        return file.refSpec(connecting: .init(table: a.table, columns: [a.column]), with: .init(table: b.table, columns: [b.column]))
     }
 
     /// Draws the line to the pointer, marks the column it would connect to and names both ends.

@@ -27,6 +27,8 @@ public struct LayoutFile: Codable, Equatable, Sendable {
     public var styles: [String: String]?
     /// The view shown last (`DiagramView.storageKey`).
     public var view: String?
+    /// Ids of the embedded documents whose fields are folded away on the card.
+    public var closed: [String]?
 
     public init() {}
 
@@ -93,6 +95,13 @@ public final class LayoutStore {
     public func save(style: LayoutStyle, for layoutKey: String) {
         data.style = style.rawValue
         data.styles = (data.styles ?? [:]).merging([layoutKey: style.rawValue]) { _, new in new }
+        scheduleWrite()
+    }
+
+    public var closedDocuments: Set<String> { Set(data.closed ?? []) }
+
+    public func save(closedDocuments: Set<String>) {
+        data.closed = closedDocuments.isEmpty ? nil : closedDocuments.sorted()
         scheduleWrite()
     }
 

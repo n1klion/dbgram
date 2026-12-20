@@ -50,6 +50,7 @@ struct DBGramApp: App {
                 Button("Previous Diagram") { actions?.previousView() }.keyboardShortcut("[")
                 Divider()
                 Button("Toggle Editing") { actions?.toggleEditing() }.keyboardShortcut("e")
+                Button("Show Objects Inside Cards or Beside Them") { actions?.toggleNesting() }
                 Button("Toggle Inspector") { actions?.toggleInspector() }.keyboardShortcut("i", modifiers: [.command, .option])
                 Divider()
             }
@@ -184,6 +185,7 @@ final class WindowActions {
     var zoomActual: () -> Void = {}
     var toggleInspector: () -> Void = {}
     var toggleEditing: () -> Void = {}
+    var toggleNesting: () -> Void = {}
 }
 
 struct WindowActionsKey: FocusedValueKey { typealias Value = WindowActions }

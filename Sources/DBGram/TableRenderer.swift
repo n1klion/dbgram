@@ -44,11 +44,21 @@ enum TableRenderer {
         for (i, c) in table.columns.enumerated() {
             let name = (c.name as NSString).size(withAttributes: [.font: c.pk ? Metrics.pkColumnFont : Metrics.columnFont]).width
             let type = (card.fieldType(i) as NSString).size(withAttributes: [.font: Metrics.typeFont]).width
-            rowWidth = max(rowWidth, Metrics.iconColumn + name + (c.note != nil ? 10 : 0) + CGFloat(card.markers(i).count) * markerWidth + (isRequired(c, card) ? requiredWidth : 0) + 28 + type)
+            rowWidth = max(rowWidth, indent(card, i) + Metrics.iconColumn + name + (c.note != nil ? 10 : 0) + CGFloat(card.markers(i).count) * markerWidth + (isRequired(c, card) ? requiredWidth : 0) + 28 + type)
         }
         let width = min(Metrics.maxWidth, max(Metrics.minWidth, header, rowWidth + Metrics.padding * 2)).rounded(.up)
         let height = Metrics.headerHeight + CGFloat(max(table.columns.count, 1)) * Metrics.rowHeight + 4
         return CGSize(width: width, height: height)
+    }
+
+    /// Fields of an embedded document stand to the right of the field that holds it.
+    private static func indent(_ card: TableCard, _ i: Int) -> CGFloat { CGFloat(card.depth(i)) * Metrics.indent }
+
+    /// The row whose document a click at this point opens or closes.
+    static func disclosure(at p: CGPoint, card: TableCard) -> Int? {
+        guard let row = row(at: p.y, in: card.table), row >= 0, card.isOpen(row) != nil else { return nil }
+        let x = p.x - indent(card, row)
+        return x >= 0 && x < Metrics.padding + Metrics.iconColumn - 2 ? row : nil
     }
 
     static func rowCenterY(_ index: Int) -> CGFloat {
@@ -101,7 +111,7 @@ enum TableRenderer {
 
     private static func nameRect(_ card: TableCard, _ i: Int, textWidth: CGFloat, before type: CGRect) -> CGRect {
         let c = card.table.columns[i]
-        let x = Metrics.padding + Metrics.iconColumn
+        let x = Metrics.padding + Metrics.iconColumn + indent(card, i)
         let maxWidth = type.minX - x - 12 - (c.note != nil ? 10 : 0) - CGFloat(card.markers(i).count) * markerWidth - (isRequired(c, card) ? requiredWidth : 0)
         return CGRect(x: x, y: rowCenterY(i) - 8, width: max(0, min(textWidth, maxWidth)), height: 16)
     }
@@ -193,9 +203,15 @@ enum TableRenderer {
             }
             let mid = top + Metrics.rowHeight / 2
 
-            let icon = CGPoint(x: Metrics.padding + 6, y: mid)
+            for level in 0..<card.depth(i) {
+                ctx.setFillColor(theme.divider.cgColor)
+                ctx.fill(CGRect(x: Metrics.padding + 5.5 + CGFloat(level) * Metrics.indent, y: top, width: 1, height: Metrics.rowHeight))
+            }
+            let icon = CGPoint(x: Metrics.padding + 6 + indent(card, i), y: mid)
             let holdsEmbed = c.embed != nil
-            if c.pk {
+            if let isOpen = card.isOpen(i) {
+                drawSymbol(isOpen ? "chevron.down" : "chevron.right", color: theme.embedded, center: icon, pointSize: 9)
+            } else if c.pk {
                 drawSymbol("key.fill", color: theme.pk, center: icon, pointSize: 9.5)
             } else if c.fk {
                 drawSymbol("link", color: theme.fk, center: icon, pointSize: 9.5)

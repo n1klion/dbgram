@@ -21,6 +21,8 @@ final class DocumentModel {
     /// Id of the enum shown in the inspector (`db.name`). Enums have no card on the canvas, so they are picked
     /// in the sidebar or from a column; mutually exclusive with a table or relationship selection.
     var selectedEnum: String?
+    /// The field the edit bar works on; set only while editing.
+    var selectedField: FieldID?
     var loadError: String?
     /// The auto-arrange style of the layout on screen (each diagram has its own): the last one used on it,
     /// else the last one used on this file, else the last one used anywhere.
@@ -86,10 +88,46 @@ final class DocumentModel {
     /// Tables in a view, for the picker.
     func tableCount(of view: DiagramView) -> Int {
         switch view {
-        case .main: file.tables.count
-        case .diagram(let n): file.diagrams.first { $0.name == n }?.tables.count ?? 0
-        case .group(let n): file.groups.first { $0.name == n }?.tables.count ?? 0
+        case .main: count(Array(file.tables.indices))
+        case .diagram(let n): count(file.diagrams.first { $0.name == n }?.tables ?? [])
+        case .group(let n): count(file.groups.first { $0.name == n }?.tables ?? [])
         }
+    }
+
+    private func count(_ tables: [Int]) -> Int {
+        Self.nestsDocuments ? tables.filter { file.tables[$0].owner == nil }.count : tables.count
+    }
+
+    // MARK: documents as rows
+
+    private static let nestsDocumentsKey = "NestsDocuments"
+    /// Inline documents are rows of their collection's card; off: cards beside it.
+    private(set) static var nestsDocuments: Bool {
+        get { UserDefaults.standard.object(forKey: nestsDocumentsKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: nestsDocumentsKey) }
+    }
+    /// The inline documents whose fields are hidden.
+    @ObservationIgnored private var closedDocuments: Set<String> = []
+
+    private func diagram(_ view: DiagramView, of file: SchmKit.Schema, source: String? = nil) -> DiagramModel? {
+        DiagramModel(file: file, view: view, source: source, nested: Self.nestsDocuments, closed: closedDocuments)
+    }
+
+    func toggleNesting() {
+        Self.nestsDocuments.toggle()
+        refresh()
+    }
+
+    func toggleDocument(_ id: String) {
+        closedDocuments.formSymmetricDifference([id])
+        store?.save(closedDocuments: closedDocuments)
+        refresh()
+    }
+
+    private func refresh() {
+        guard let source = lastSource else { return }
+        apply(file, source: source, initial: false)
+        store?.save(positions: rememberedPositions[view.layoutKey] ?? [:], for: view.layoutKey)
     }
 
     // MARK: loading
@@ -101,6 +139,8 @@ final class DocumentModel {
         store = LayoutStore(for: url)
         rememberedPositions = [:]
         sessionStyles = [:]
+        closedDocuments = store?.closedDocuments ?? []
+        fileSizes = [:]
         view = store?.lastView ?? .main
         layoutStyle = style(for: view)
         pendingViewport = store?.viewport(for: view.storageKey)
@@ -168,20 +208,28 @@ final class DocumentModel {
 
     /// Lays out the whole view's layout (so new tables never land on tables hidden by the view), then shows the view.
     private func apply(_ parsed: SchmKit.Schema, source: String, initial: Bool) {
-        guard let model = DiagramModel(file: parsed, view: .main, source: source) else { return }
+        guard let model = diagram(.main, of: parsed, source: source) else { return }
         let full = DiagramScene(schema: model, positions: [:])
+        let grown = model.tables.filter { t in
+            if let old = fileSizes[t.id] { return canEdit && full.sizes[t.id]!.height > old.height }
+            return model.hasDocuments(t)
+        }
         file = parsed
         fileModel = model
         fileSizes = full.sizes
         fileStyle = full.style
-        if view != .main, DiagramModel(file: parsed, view: view) == nil { view = .main }
+        if view != .main, diagram(view, of: parsed) == nil { view = .main }
         ensurePositions(for: view)
+        if !grown.isEmpty {
+            rememberedPositions[view.layoutKey] = SchemaLayout.makeRoom(for: grown.map(\.id), positions: layoutPositions, sizes: fileSizes)
+                .merging(rememberedPositions[view.layoutKey] ?? [:]) { new, _ in new }
+        }
         rebuild(fit: initial)
     }
 
     /// The diagram whose tables share the layout of `view`: the main diagram for groups, the diagram itself otherwise.
     private func layoutModel(for view: DiagramView) -> DiagramModel? {
-        view.layoutKey == "main" ? fileModel : DiagramModel(file: file, view: view)
+        view.layoutKey == "main" ? fileModel : diagram(view, of: file)
     }
 
     /// Gives every table of the layout of `view` a position: saved ones stay, new tables go next to their neighbors.
@@ -199,7 +247,7 @@ final class DocumentModel {
     /// Builds the scene of the current view from the file and the positions of its layout.
     private func rebuild(fit: Bool) {
         guard let fileStyle, let fileModel else { return }
-        let visible = view == .main ? fileModel : (DiagramModel(file: file, view: view, source: lastSource) ?? fileModel)
+        let visible = view == .main ? fileModel : (diagram(view, of: file, source: lastSource) ?? fileModel)
         let scene = DiagramScene(schema: visible, style: fileStyle, sizes: fileSizes, positions: rememberedPositions[view.layoutKey] ?? [:])
         let oldRef = selectedRef.flatMap { $0 < schema.refs.count ? schema.refs[$0] : nil }
         schema = visible
@@ -207,14 +255,14 @@ final class DocumentModel {
         style = scene.style
         selectedTables = selectedTables.filter { schema.table(id: $0) != nil }
         if let s = selection, schema.table(id: s) == nil { selection = nil }
-        selectedRef = oldRef.flatMap { old in schema.refs.firstIndex { $0.from == old.from && $0.to == old.to && $0.kind == old.kind } }
+        selectedRef = oldRef.flatMap { old in schema.refs.firstIndex { $0.from.isSame(as: old.from) && $0.to.isSame(as: old.to) && $0.kind == old.kind } }
         revision += 1
         if let canvas { push(to: canvas, fit: fit) }
     }
 
     /// Shows a diagram or group and zooms to fit it (or to where it was last left).
     func selectView(_ new: DiagramView) {
-        guard new != view, DiagramModel(file: file, view: new) != nil else { return }
+        guard new != view, diagram(new, of: file) != nil else { return }
         view = new
         layoutStyle = style(for: new)
         store?.save(view: new)
@@ -419,7 +467,7 @@ final class DocumentModel {
     var editProblem: EditProblem?
 
     /// Off in a new window, so that looking at a diagram never changes its file.
-    var isEditing = false { didSet { if !isEditing { canvas?.stopEditing() } } }
+    var isEditing = false { didSet { if !isEditing { canvas?.stopEditing(); canvas?.selectField(nil) } } }
     /// Edits need a file to write to, and one that could be read in full.
     var isEditable: Bool { url != nil && loadError == nil && !file.hasSyntaxErrors }
     var canEdit: Bool { isEditing && isEditable }
@@ -440,23 +488,20 @@ final class DocumentModel {
     func renameTable(_ id: String, to name: String) { edit(.renameTable(id: id, to: name), name: "Rename Table") }
 
     func renameColumn(_ column: String, of table: String, to name: String) {
-        edit(.renameColumn(table: table, column: column, to: name), name: "Rename Column")
+        let wasSelected = selectedField == FieldID(table: table, column: column)
+        guard edit(.renameColumn(table: table, column: column, to: name), name: "Rename Column") != nil else { return }
+        if wasSelected { canvas?.selectField(FieldID(table: table, column: name.trimmingCharacters(in: .whitespaces))) }
     }
 
     func changeType(of column: String, in table: String, to type: String) {
-        showNewTable(of: edit(.changeType(table: table, column: column, to: type), name: "Change Type"))
+        edit(.changeType(table: table, column: column, to: type), name: "Change Type")
     }
 
     func setColor(_ color: String?, of table: String) { edit(.setColor(table: table, to: color), name: "Change Color") }
 
     /// A new table is in no diagram yet, so it is shown among all tables.
     func addTable(_ name: String, to database: String) {
-        showNewTable(of: edit(.addTable(database: database, name: name), name: "Add Table"))
-    }
-
-    /// Selects the table or the document in a field that an edit made, ready for its first columns.
-    private func showNewTable(of result: EditResult?) {
-        guard let id = result?.newTable else { return }
+        guard let id = edit(.addTable(database: database, name: name), name: "Add Table")?.newTable else { return }
         if schema.table(id: id) == nil { selectView(.main) }
         select(id, focus: true)
     }
@@ -466,7 +511,11 @@ final class DocumentModel {
     }
 
     func addColumn(_ name: String, type: String, to table: String) {
-        showNewTable(of: edit(.addColumn(table: table, name: name, type: type), name: "Add Column"))
+        // A field that only says `Object` becomes a document first; one ⌘Z undoes both.
+        if file.table(table) == nil, let f = objectField, f.id == table { changeType(of: f.column, in: f.table, to: f.type) }
+        guard edit(.addColumn(table: table, name: name, type: type), name: "Add Column") != nil else { return }
+        if closedDocuments.contains(table) { toggleDocument(table) }
+        canvas?.selectField(FieldID(table: table, column: name.trimmingCharacters(in: .whitespaces)))
     }
 
     func removeColumn(_ column: String, of table: String) {
@@ -494,6 +543,7 @@ final class DocumentModel {
     /// The Delete key: the selected relationship or tables.
     func removeSelection() {
         if let i = selectedRef, schema.refs.indices.contains(i) { removeRef(schema.refs[i]) }
+        else if let f = selectedField { removeColumn(f.column, of: f.table) }
         else if !selectedTables.isEmpty { removeTables(selectedTables) }
     }
 
@@ -541,6 +591,8 @@ final class DocumentModel {
             arrangeSerial += 1
             rememberedPositions = rememberedPositions.mapValues { LayoutStore.renaming($0, ids) }
             store?.renameTables(ids)
+            closedDocuments = Set(closedDocuments.map { ids[$0] ?? $0 })
+            store?.save(closedDocuments: closedDocuments)
         }
         reload(initial: false)
         let left = tables.filter { schema.table(id: $0) != nil }
@@ -585,6 +637,20 @@ final class DocumentModel {
         if let v = fileModel?.findView(name) { selectView(v) }
     }
 
+    /// Where a new field goes: into the selected document, else next to the selected field, else into the selected table.
+    var editedTable: String? {
+        guard let f = selectedField else { return selection }
+        let document = file.table(f.table).flatMap { t in t.column(f.column).flatMap { t.columns[$0].embed } }.map { file.tables[$0] }
+        return document?.owner != nil ? document?.id : objectField?.id ?? f.table
+    }
+
+    /// The selected field when its type is `Object` without any fields yet, with the id its document would have.
+    var objectField: (id: String, table: String, column: String, type: String)? {
+        guard let f = selectedField, file.engine(ofTable: f.table) == .mongoDb, let c = file.column(f), c.embed == nil,
+              ["object", "object[]"].contains(c.ty.text.lowercased()) else { return nil }
+        return ("\(f.table).\(f.column)", f.table, f.column, c.ty.text)
+    }
+
     func selectRef(_ i: Int?, reveal: Bool) {
         selectedRef = i
         if i != nil { selection = nil; selectedTables = []; selectedEnum = nil }
@@ -601,6 +667,7 @@ final class DocumentModel {
     }
 
     func select(_ id: String?, focus: Bool) {
+        let id = id.map(schema.card(holding:))
         selection = id
         selectedTables = id.map { [$0] } ?? []
         if id != nil { selectedRef = nil; selectedEnum = nil }

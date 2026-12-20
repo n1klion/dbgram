@@ -136,11 +136,25 @@ final class EditStructureTests: XCTestCase {
     func testObjectIsOnlyADocumentInMongoDB() throws {
         let src = "clickhouse c { table t { x Object } }"
         XCTAssertNil(try? applyEdit(.addColumn(table: "c.t", name: "y", type: "Object"), to: src).newTable)
-        expectRefused(.changeType(table: "app.orders", column: "shipping", to: "Object"), in: app, "inline")
+        expectRefused(.changeType(table: "app.orders", column: "shipping", to: "String"), in: app, "inline")
         XCTAssertEqual(apply(.changeType(table: "app.orders", column: "address", to: "Object"), app), app.replacingOccurrences(of: "address Address", with: "address {}"))
         expectRefused(.addColumn(table: "m.people", name: "name", type: "Object"), in: people, "already")
-        XCTAssertTrue(parse(people).typeChoices(forTable: "m.people").contains("Object[]"))
-        XCTAssertFalse(parse(shop).typeChoices(forTable: "main.users").contains("Object[]"))
+    }
+
+    func testADocumentBecomesAnArrayAndBack() throws {
+        let many = apply(.changeType(table: "app.orders", column: "shipping", to: "Object[]"), app)
+        XCTAssertEqual(many, app.replacingOccurrences(of: "shipping {", with: "shipping object[] {"))
+        XCTAssertEqual(apply(.changeType(table: "app.orders", column: "shipping", to: "Object"), many), app)
+        XCTAssertEqual(try applyEdit(.changeType(table: "app.orders", column: "shipping", to: "Object"), to: app).edits, [])
+    }
+
+    func testElementTypes() {
+        for (text, engine, name) in [("String[]", Engine.mongoDb, "String"), ("varchar(50)[]", .postgres, "varchar(50)"), ("Array(Nullable(Int8))", .clickHouse, "Nullable(Int8)")] {
+            XCTAssertEqual(ElementType(text, engine: engine), ElementType(name: name, isArray: true))
+            XCTAssertEqual(ElementType(name: name, isArray: true).text(engine: engine), text)
+            XCTAssertEqual(ElementType(name: name, isArray: false).text(engine: engine), name)
+        }
+        XCTAssertEqual(apply(.changeType(table: "m.people", column: "name", to: "String[]"), people), people.replacingOccurrences(of: "name String", with: "name String[]"))
     }
 
     func testAMissingIdIsAddedFirst() {

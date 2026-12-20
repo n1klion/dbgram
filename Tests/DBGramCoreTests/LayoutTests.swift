@@ -102,6 +102,17 @@ final class SchemaLayoutTests: XCTestCase {
         }
     }
 
+    func testAGrownCardPushesDownWhatItCovers() {
+        let size = CGSize(width: 100, height: 100)
+        var sizes = ["a": size, "b": size, "c": size, "side": size]
+        let positions: [String: CGPoint] = ["a": .zero, "b": CGPoint(x: 20, y: 140), "c": CGPoint(x: 0, y: 280), "side": CGPoint(x: 300, y: 140)]
+        XCTAssertEqual(SchemaLayout.makeRoom(for: ["a"], positions: positions, sizes: sizes), positions)
+        sizes["a"]!.height = 200
+        let moved = SchemaLayout.makeRoom(for: ["a"], positions: positions, sizes: sizes)
+        XCTAssertEqual(moved, ["a": .zero, "b": CGPoint(x: 20, y: 240), "c": CGPoint(x: 0, y: 380), "side": CGPoint(x: 300, y: 140)])
+        XCTAssertEqual(SchemaLayout.makeRoom(for: ["a"], positions: moved, sizes: sizes), moved)
+    }
+
     func testEmbedsSitBesideTheirParent() throws {
         var embeds = 0
         for (name, m) in try sources() {

@@ -778,6 +778,24 @@ public enum SchemaLayout {
         }
     }
 
+    /// Moves down what a card covers after it grew, and what those cards then cover. Cards above it and beside it stay.
+    public static func makeRoom(for ids: [String], positions: [String: CGPoint], sizes: [String: CGSize], gap: CGFloat = 40) -> [String: CGPoint] {
+        var result = positions, queue = ids
+        let others = positions.keys.filter { sizes[$0] != nil }.sorted()
+        func rect(_ id: String) -> CGRect { CGRect(origin: result[id]!, size: sizes[id] ?? .zero) }
+        while let id = queue.popLast() {
+            guard result[id] != nil, sizes[id] != nil else { continue }
+            let r = rect(id)
+            for other in others where other != id && result[other]!.y > r.minY {
+                let o = rect(other)
+                guard o.intersects(r) else { continue }
+                result[other] = CGPoint(x: o.minX, y: (r.maxY + gap).rounded())
+                queue.append(other)
+            }
+        }
+        return result
+    }
+
     /// Places tables that have no position yet, without moving existing tables. An embed goes right of its
     /// parent (nested ones right of their parent embed); any other table goes next to its strongest placed
     /// neighbor (left of it when the new table feeds it, right otherwise), else next to the other members of

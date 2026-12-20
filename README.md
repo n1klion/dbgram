@@ -19,9 +19,9 @@ the file, so it works well next to an editor or an AI agent.
 - **Three engines, one file.** `postgres`, `mongodb` and `clickhouse` databases side by side. Tables get an
   engine badge; relationships between databases are drawn in their own dashed style.
 - **PostgreSQL:** schemas (`billing.invoices`), enums, views and materialized views, indexes, checks, defaults, notes.
-- **MongoDB:** collections with named and inline embedded documents drawn as dashed boxes beside their parent,
-  embedding lines with a crow's foot for arrays, required and array markers, references between collections,
-  collection options and indexes in the inspector.
+- **MongoDB:** collections with their inline objects as a tree of fields that folds, named embeds drawn as dashed
+  boxes beside their parent, embedding lines with a crow's foot for arrays, required and array markers, references
+  between collections, collection options and indexes in the inspector.
 - **ClickHouse:** engines, `order_by`, partitioning and TTL, materialized views, dictionaries, column codecs.
   Views and materialized views are joined to their sources and targets by dotted **lineage** lines.
 - **Fast.** Each table is drawn once into a cached Core Animation layer, so pan, zoom and drag only move
@@ -30,8 +30,9 @@ the file, so it works well next to an editor or an AI agent.
   with editors that save by replacing the file, and with files that are deleted and recreated (e.g. by
   `git checkout`). Tables you dragged stay where you put them. Mistakes are listed with line numbers and the rest
   still renders.
-- **Edits on the diagram.** Windows open read-only; the **Edit** button in the toolbar turns editing on. Add, rename and delete tables, collections and fields, change field types and header
-  colors, and add, change or delete relationships. The `.schm` stays the source of truth: only the affected text is
+- **Edits on the diagram.** Windows open read-only; the **Edit** button in the toolbar turns editing on and shows a
+  bar above the diagram. Add, rename and delete tables, collections and fields, change field types and header colors,
+  and add, change or delete relationships. The `.schm` stays the source of truth: only the affected text is
   rewritten, refs, indexes, groups, diagrams and lineage follow a rename, tables keep their place, and ⌘Z undoes it.
   Deleting a table or field also deletes its refs and indexes; a table that a view reads from, or an embed that a
   field uses, is kept until those are gone. The `_id` of a collection is fixed. Text inside SQL, expressions and
@@ -144,15 +145,17 @@ over go to standard error, and the exit status is 1 when the result has errors.
 | Find a table or column | ⌘F, then Enter |
 | Focus a table | double-click it (an empty part of it while editing), or click it in the sidebar |
 | Turn editing on or off | **Edit** in the toolbar, or ⌘E |
-| Rename a table, collection or field | double-click its name, or the pencil in the inspector (Return saves, Esc cancels) |
-| Change a field's type | double-click the type, or click it in the inspector |
-| Add a table or collection | **+** next to the database name in the sidebar |
-| Add or delete a field | *Add Column…* / *Add Field…* or the trash button in the inspector |
-| Change a table's header color | click the colored square next to its name in the inspector |
-| Add fields to a MongoDB object | give a field the type `Object` or `Object[]`: it becomes an embedded document |
-| Add a relationship | drag the dot at either end of a field to another field, or *Add Relationship…* in the inspector of a table |
-| Change or delete a relationship | click its line, then *Change…* or *Delete* in the inspector |
-| Delete the selected tables or relationship | ⌫, or the trash button in the inspector |
+| Rename a table, collection or field | double-click its name, or select it and click *Rename* in the edit bar (Return saves, Esc cancels) |
+| Change a field's type | double-click the type, or select the field and click *Type* in the edit bar; **Array** makes it an array of that type |
+| Add a table or collection | *Table* in the edit bar |
+| Add a field | select a table, an object or a field next to it, then *Field* in the edit bar |
+| Change a table's header color | select it, then *Color* in the edit bar |
+| Add fields to a MongoDB object | give a field the type `Object`, select it, then *Field* in the edit bar |
+| Fold or unfold an object | click the arrow in front of it |
+| Show objects beside their collection, as separate cards | View ▸ *Show Objects Inside Cards or Beside Them* |
+| Add a relationship | drag the dot at either end of a field to another field, or *Relationship* in the edit bar to pick both from lists |
+| Change or delete a relationship | click its line, then *Change* or *Delete* in the edit bar |
+| Delete the selected field, tables or relationship | ⌫, or *Delete* in the edit bar |
 | Inspect a relationship | click its line; double-click to zoom to both tables |
 | Move a table | drag it (saved per file in `~/Library/Application Support/DBGram`) |
 | Select several tables | drag a rectangle on the background (⇧ adds to the selection), ⌘-click or ⇧-click (canvas or sidebar), ⌘A |

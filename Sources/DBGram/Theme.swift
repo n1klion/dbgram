@@ -105,6 +105,8 @@ enum Metrics {
     static let rowHeight: CGFloat = 26
     static let padding: CGFloat = 12
     static let iconColumn: CGFloat = 20
+    /// How far the fields of an embedded document are moved to the right.
+    static let indent: CGFloat = 16
     static let minWidth: CGFloat = 190
     static let maxWidth: CGFloat = 460
     static let cornerRadius: CGFloat = 10
