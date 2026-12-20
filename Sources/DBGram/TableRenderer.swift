@@ -78,7 +78,11 @@ enum TableRenderer {
             rect.size.width = min(rect.width, attributedHeader(card, color: .black).size().width)
             parts = [(.title, rect)]
         } else {
-            parts = [(.name(row), nameRect(card, row, size: size)), (.type(row), typeRect(card, row, size: size))]
+            let c = card.table.columns[row]
+            let typeWidth = (card.fieldType(row) as NSString).size(withAttributes: [.font: Metrics.typeFont]).width
+            let nameWidth = (c.name as NSString).size(withAttributes: [.font: c.pk ? Metrics.pkColumnFont : Metrics.columnFont]).width
+            let type = typeRect(row, textWidth: typeWidth, size: size)
+            parts = [(.name(row), nameRect(card, row, textWidth: nameWidth, before: type)), (.type(row), type)]
         }
         return parts.first { $0.rect.insetBy(dx: -4, dy: -4).contains(p) }
     }
@@ -90,18 +94,16 @@ enum TableRenderer {
         return CGRect(x: Metrics.padding, y: y, width: size.width - Metrics.padding * 2 - noteSpace - badgeSpace(card), height: 18)
     }
 
-    private static func typeRect(_ card: TableCard, _ i: Int, size: CGSize) -> CGRect {
-        let text = (card.fieldType(i) as NSString).size(withAttributes: [.font: Metrics.typeFont]).width
-        let width = min(text, (size.width - Metrics.padding * 2 - Metrics.iconColumn) * 0.55)
+    private static func typeRect(_ i: Int, textWidth: CGFloat, size: CGSize) -> CGRect {
+        let width = min(textWidth, (size.width - Metrics.padding * 2 - Metrics.iconColumn) * 0.55)
         return CGRect(x: size.width - Metrics.padding - width, y: rowCenterY(i) - 7.5, width: width, height: 15)
     }
 
-    private static func nameRect(_ card: TableCard, _ i: Int, size: CGSize) -> CGRect {
+    private static func nameRect(_ card: TableCard, _ i: Int, textWidth: CGFloat, before type: CGRect) -> CGRect {
         let c = card.table.columns[i]
-        let text = (c.name as NSString).size(withAttributes: [.font: c.pk ? Metrics.pkColumnFont : Metrics.columnFont]).width
         let x = Metrics.padding + Metrics.iconColumn
-        let maxWidth = typeRect(card, i, size: size).minX - x - 12 - (c.note != nil ? 10 : 0) - CGFloat(card.markers(i).count) * markerWidth - (isRequired(c, card) ? requiredWidth : 0)
-        return CGRect(x: x, y: rowCenterY(i) - 8, width: max(0, min(text, maxWidth)), height: 16)
+        let maxWidth = type.minX - x - 12 - (c.note != nil ? 10 : 0) - CGFloat(card.markers(i).count) * markerWidth - (isRequired(c, card) ? requiredWidth : 0)
+        return CGRect(x: x, y: rowCenterY(i) - 8, width: max(0, min(textWidth, maxWidth)), height: 16)
     }
 
     static func headerTextColor(_ header: NSColor) -> NSColor {
@@ -204,12 +206,13 @@ enum TableRenderer {
             }
 
             let type = NSAttributedString(string: card.fieldType(i), attributes: [.font: Metrics.typeFont, .foregroundColor: holdsEmbed ? theme.embedded : card.enumColumns.contains(i) ? theme.enumType : theme.secondaryText])
-            type.draw(with: typeRect(card, i, size: size), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+            let typeRect = typeRect(i, textWidth: type.size().width, size: size)
+            type.draw(with: typeRect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
 
             var nameAttrs: [NSAttributedString.Key: Any] = [.font: c.pk ? Metrics.pkColumnFont : Metrics.columnFont, .foregroundColor: textColor]
             if !c.notNull && !c.pk { nameAttrs[.foregroundColor] = textColor.withAlphaComponent(0.82) }
             let name = NSAttributedString(string: c.name, attributes: nameAttrs)
-            let nameRect = nameRect(card, i, size: size)
+            let nameRect = nameRect(card, i, textWidth: name.size().width, before: typeRect)
             name.draw(with: nameRect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
 
             var after = nameRect.maxX

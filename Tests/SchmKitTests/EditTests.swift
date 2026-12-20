@@ -292,7 +292,7 @@ final class EditTests: XCTestCase {
                 XCTAssertEqual(after.diagrams.map(\.tables), before.diagrams.map(\.tables), t.id)
                 let last = t.owner.map { before.tables[$0.table].columns[$0.column].name } ?? t.name
                 XCTAssertEqual(try applyEdit(.renameTable(id: try XCTUnwrap(r.renamedTables[t.id]), to: last), to: r.source).source, src, t.id)
-                for c in t.columns {
+                for c in t.columns where !before.isFixed(c, in: t) {
                     let r = try applyEdit(.renameColumn(table: t.id, column: c.name, to: "renamed_x"), to: src)
                     XCTAssertEqual(cleanParse(r.source).refs.map(\.to), before.refs.map(\.to), "\(t.id).\(c.name)")
                     XCTAssertEqual(try applyEdit(.renameColumn(table: t.id, column: "renamed_x", to: c.name), to: r.source).source, src, "\(t.id).\(c.name)")

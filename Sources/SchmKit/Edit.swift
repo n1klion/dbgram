@@ -1,4 +1,5 @@
-// Small edits of a `.schm` source: rename a table or a column, change a column's type. Not part of schematic-core.
+// Small edits of a `.schm` source: renames and types here, adding and removing in `EditStructure.swift`.
+// Not part of schematic-core.
 //
 // An edit is a list of replaced spans, so the rest of the file stays byte for byte the same. The result is parsed
 // again before it is returned: an edit that would add a diagnostic or change what another name means is refused.
@@ -8,6 +9,19 @@ public enum SchemaEdit: Equatable, Sendable {
     case renameTable(id: String, to: String)
     case renameColumn(table: String, column: String, to: String)
     case changeType(table: String, column: String, to: String)
+    /// Sets the header color (`#3b82f6`), or removes it.
+    case setColor(table: String, to: String?)
+    /// Adds a table (a collection in MongoDB) with a primary key at the end of a database.
+    case addTable(database: String, name: String)
+    /// Removes tables with the relationships, group and diagram entries that name them.
+    case removeTables([String])
+    case addColumn(table: String, name: String, type: String)
+    /// Removes a column with its relationships and indexes.
+    case removeColumn(table: String, column: String)
+    case addRef(RefSpec)
+    /// Changes or removes a relationship by its index in `Schema.refs`.
+    case changeRef(Int, to: RefSpec)
+    case removeRef(Int)
 }
 
 /// One replaced piece of the source.
@@ -31,6 +45,8 @@ public struct EditResult: Equatable, Sendable {
     public var edits: [TextEdit]
     /// Old id -> new id of every table whose id changed, with the inline embeds inside a renamed one.
     public var renamedTables: [String: String]
+    /// Id of the table an `addTable` made.
+    public var newTable: String?
 }
 
 extension Schema {
@@ -68,18 +84,32 @@ public func applyEdit(_ edit: SchemaEdit, to src: String) throws(EditError) -> E
         return try before.rename(try before.column(id, column), to: name)
     case .changeType(let id, let column, let type):
         return try before.changeType(try before.column(id, column), to: type)
+    case .setColor(let id, let color): return try before.setColor(color, of: try before.tableIndex(id))
+    case .addTable(let database, let name): return try before.addTable(name, in: database)
+    case .removeTables(let ids):
+        var tables = Set<Int>()
+        for id in ids { tables.insert(try before.tableIndex(id)) }
+        return try before.remove(tables: tables)
+    case .addColumn(let id, let name, let type):
+        return try before.addColumn(name, type, to: try before.tableIndex(id))
+    case .removeColumn(let id, let column):
+        guard case .column(let t, let c) = try before.column(id, column) else { return before.unchanged }
+        return try before.remove(column: c, of: t)
+    case .addRef(let spec): return try before.addRef(spec)
+    case .changeRef(let i, let spec): return try before.changeRef(i, to: spec)
+    case .removeRef(let i): return try before.removeRef(i)
     }
 }
 
 /// What a rename changes: one named thing of the schema, by index.
-private enum Named: Equatable {
+enum Named: Equatable {
     case schema(String)
     case table(Int)
     case column(Int, Int)
 }
 
 /// A path written in the source and what it points at.
-private struct Reference {
+struct Reference {
     var path: PathRef
     /// Nil when it points at nothing (already reported) or is `*` or `db.*`.
     var target: Target?
@@ -97,10 +127,13 @@ private struct Reference {
 }
 
 /// A parsed source with every path in it, resolved the way `Resolve.swift` does.
-private struct References {
+struct References {
     let source: [UInt8]
     let schema: Schema
     let all: [Reference]
+    let stmts: [Stmt]
+    /// What the paths were written for, in the order of `all`.
+    let pending: (refs: [PendingRef], lineage: [PendingLineage], members: [PendingMembers])
 
     init(_ src: String) {
         self.init(Array(src.utf8), src)
@@ -112,7 +145,9 @@ private struct References {
         self.schema = schema
         let names = Names(schema)
         var lowerer = Lowerer(src, [])
-        lowerer.file(parseSyntax(src).stmts)
+        stmts = parseSyntax(src).stmts
+        lowerer.file(stmts)
+        pending = (lowerer.refs, lowerer.lineage, lowerer.members)
 
         var all: [Reference] = []
         func add(_ path: PathRef, _ ctx: Int?, columns: Bool) {
@@ -178,7 +213,7 @@ private struct References {
     }
 
     /// The parts of a table's local name: `billing`, `invoices`, or the collection and the fields of an inline embed.
-    private func nameParts(_ table: Int) -> [(what: Named, name: String)] {
+    func nameParts(_ table: Int) -> [(what: Named, name: String)] {
         let t = schema.tables[table]
         if let owner = t.owner {
             return nameParts(owner.table)
@@ -214,9 +249,10 @@ private struct References {
             let table = schema.tables[t]
             let column = table.columns[c]
             if name == column.name { return unchanged }
-            try checkName(name)
-            if table.column(name) != nil { throw EditError("`\(table.id)` already has a column `\(name)`.") }
-            text = isBareName(name) && !statementWords.contains(name.asciiLowercased()) ? name : quotedName(name)
+            try checkNotFixed(t, c)
+            try checkColumnName(name, table)
+            if table.kind == .collection, name == "_id" { throw EditError("`_id` is always the first field of a collection.") }
+            text = columnText(name)
             edits.append(TextEdit(span: column.nameSpan, text: text))
             for part in table.indexes.flatMap(\.columns) where !part.isExpression && part.expr == column.name {
                 edits += nameSpans(part.span).prefix(1).map { TextEdit(span: $0, text: text) }
@@ -226,14 +262,25 @@ private struct References {
         return try finishRename(edits)
     }
 
-    private var unchanged: EditResult {
+    var unchanged: EditResult {
         EditResult(source: String(decoding: source, as: UTF8.self), edits: [], renamedTables: [:])
     }
 
-    private func checkName(_ name: String) throws(EditError) {
+    func checkName(_ name: String) throws(EditError) {
         if name.isEmpty { throw EditError("The name can't be empty.") }
         if name.unicodeScalars.contains(where: { $0 == "\"" || $0 == "\\" || $0.properties.generalCategory == .control }) {
             throw EditError("A name can't contain quotes, backslashes or line breaks.")
+        }
+    }
+
+    func checkColumnName(_ name: String, _ table: Table) throws(EditError) {
+        try checkName(name)
+        if table.column(name) != nil { throw EditError("`\(table.id)` already has a column `\(name)`.") }
+    }
+
+    func checkNotFixed(_ t: Int, _ c: Int) throws(EditError) {
+        if schema.isFixed(schema.tables[t].columns[c], in: schema.tables[t]) {
+            throw EditError("Every collection has an `_id`, so it can't be changed or removed.")
         }
     }
 
@@ -324,18 +371,13 @@ private struct References {
     func changeType(_ what: Named, to newType: String) throws(EditError) -> EditResult {
         guard case .column(let t, let c) = what else { return unchanged }
         let column = schema.tables[t].columns[c]
+        try checkNotFixed(t, c)
         if let embed = column.embed, schema.tables[embed].owner != nil {
             throw EditError("`\(column.name)` holds an inline document, so its type can't be changed here.")
         }
         let text = newType.trimmingSpaces()
-        if text.isEmpty { throw EditError("The type can't be empty.") }
-        if text == column.ty.text { return unchanged }
-        let tree = parseSyntax(text)
-        guard tree.diagnostics.isEmpty, tree.comments.isEmpty, !text.utf8.contains(0x0A), !text.utf8.contains(UInt8(ascii: ";")),
-            tree.stmts.count == 1, tree.stmts[0].settings == nil, tree.stmts[0].body == nil
-        else {
-            throw EditError("`\(text)` is not a type.")
-        }
+        if text == column.ty.text, !text.isEmpty { return unchanged }
+        try checkTypeText(text)
         let edit =
             column.ty.name.isEmpty
             ? TextEdit(span: Span(start: column.nameSpan.end, end: column.nameSpan.end), text: " " + text)
@@ -350,9 +392,19 @@ private struct References {
         return result([edit], after)
     }
 
+    func checkTypeText(_ text: String) throws(EditError) {
+        if text.isEmpty { throw EditError("The type can't be empty.") }
+        let tree = parseSyntax(text)
+        guard tree.diagnostics.isEmpty, tree.comments.isEmpty, !text.utf8.contains(0x0A), !text.utf8.contains(UInt8(ascii: ";")),
+            tree.stmts.count == 1, tree.stmts[0].settings == nil, tree.stmts[0].body == nil
+        else {
+            throw EditError("`\(text)` is not a type.")
+        }
+    }
+
     // ---- result --------------------------------------------------------------------------------------------
 
-    private func splice(_ edits: [TextEdit]) -> References {
+    func splice(_ edits: [TextEdit]) -> References {
         var out: [UInt8] = []
         out.reserveCapacity(source.count + 64)
         var at = 0
@@ -369,14 +421,17 @@ private struct References {
         edits.sorted { ($0.span.start, $0.span.end) < ($1.span.start, $1.span.end) }
     }
 
-    private func result(_ edits: [TextEdit], _ after: References) -> EditResult {
+    func result(_ edits: [TextEdit], _ after: References) -> EditResult {
         var renamed: [String: String] = [:]
-        for (old, new) in zip(schema.tables, after.schema.tables) where old.id != new.id { renamed[old.id] = new.id }
+        // Adding and removing tables moves the others to new indexes, but renames none.
+        if schema.tables.count == after.schema.tables.count {
+            for (old, new) in zip(schema.tables, after.schema.tables) where old.id != new.id { renamed[old.id] = new.id }
+        }
         return EditResult(source: String(decoding: after.source, as: UTF8.self), edits: sorted(edits), renamedTables: renamed)
     }
 
     /// Refuses a result with more diagnostics of any kind than the file has now.
-    private func checkDiagnostics(_ after: Schema) throws(EditError) {
+    func checkDiagnostics(_ after: Schema) throws(EditError) {
         var known: [String: Int] = [:]
         for d in schema.diagnostics { known[d.code, default: 0] += 1 }
         for (code, list) in Dictionary(grouping: after.diagnostics, by: \.code) where list.count > known[code, default: 0] {
@@ -393,7 +448,7 @@ private struct References {
 private let statementWords: Set<String> = ["note", "indexes", "as", "ref"]
 
 /// Whether a name can be written without quotes.
-private func isBareName(_ name: String) -> Bool {
+func isBareName(_ name: String) -> Bool {
     let tokens = lex(name)
     return tokens.diagnostics.isEmpty && tokens.comments.isEmpty && tokens.tokens.count == 2
         && tokens.tokens[0].kind == .ident && tokens.tokens[0].span.range.count == name.utf8.count
@@ -401,12 +456,16 @@ private func isBareName(_ name: String) -> Bool {
 
 private func quotedName(_ name: String) -> String { "\"\(name)\"" }
 
-private func quoteIfNeeded(_ name: String) -> String {
+func columnText(_ name: String) -> String {
+    isBareName(name) && !statementWords.contains(name.asciiLowercased()) ? name : quotedName(name)
+}
+
+func quoteIfNeeded(_ name: String) -> String {
     isBareName(name) ? name : "\"" + name.replacingBytes([(0x5C, "\\\\"), (0x22, "\\\"")]) + "\""
 }
 
 extension String {
-    fileprivate func trimmingSpaces() -> String {
+    func trimmingSpaces() -> String {
         var s = unicodeScalars[...]
         while let first = s.first, first.properties.isWhitespace { s.removeFirst() }
         while let last = s.last, last.properties.isWhitespace { s.removeLast() }

@@ -72,6 +72,18 @@ public struct DiagramRef: Equatable, Sendable {
     public var crossDatabase: Bool
     public var span: Span
 
+    /// The relationship as written: both ends and the arrow between them.
+    public var spec: RefSpec {
+        let op: Op =
+            switch (from.cardinality, to.cardinality) {
+            case (.many, .one): .gt
+            case (.one, .many): .lt
+            case (.one, .one): .minus
+            case (.many, .many): .ltGt
+            }
+        return RefSpec(from: .init(table: from.table, columns: from.columns), op: op, to: .init(table: to.table, columns: to.columns))
+    }
+
     private var fromIsParent: Bool { from.cardinality == .one && to.cardinality == .many }
 
     /// The side that is pointed at (the "one" side).
@@ -267,9 +279,9 @@ public struct DiagramModel: Sendable {
         table.owner.map { file.tables[$0.table].columns[$0.column].name } ?? table.name
     }
 
-    /// A field holding an inline document has no type of its own to change.
-    public func canChangeType(of column: SchmKit.Column) -> Bool {
-        column.embed.map { file.tables[$0].owner == nil } ?? true
+    /// A field holding an inline document has no type of its own to change, and `_id` is fixed.
+    public func canChangeType(of column: SchmKit.Column, in table: SchmKit.Table) -> Bool {
+        !file.isFixed(column, in: table) && (column.embed.map { file.tables[$0].owner == nil } ?? true)
     }
 
     /// The enum a column's type names.

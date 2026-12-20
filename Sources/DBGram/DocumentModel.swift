@@ -444,35 +444,83 @@ final class DocumentModel {
         edit(.changeType(table: table, column: column, to: type), name: "Change Type")
     }
 
-    private func edit(_ edit: SchemaEdit, name: String) {
-        guard canEdit, let source = lastSource else { return }
+    func setColor(_ color: String?, of table: String) { edit(.setColor(table: table, to: color), name: "Change Color") }
+
+    /// A new table is in no diagram yet, so it is shown among all tables.
+    func addTable(_ name: String, to database: String) {
+        guard let id = edit(.addTable(database: database, name: name), name: "Add Table")?.newTable else { return }
+        if schema.table(id: id) == nil { selectView(.main) }
+        select(id, focus: true)
+    }
+
+    func removeTables(_ ids: Set<String>) {
+        edit(.removeTables(ids.sorted()), name: ids.count == 1 ? "Delete Table" : "Delete \(ids.count) Tables")
+    }
+
+    func addColumn(_ name: String, type: String, to table: String) {
+        edit(.addColumn(table: table, name: name, type: type), name: "Add Column")
+    }
+
+    func removeColumn(_ column: String, of table: String) {
+        edit(.removeColumn(table: table, column: column), name: "Delete Column")
+    }
+
+    func addRef(_ spec: RefSpec) {
+        edit(.addRef(spec), name: "Add Relationship")
+    }
+
+    func changeRef(_ ref: DiagramRef, to spec: RefSpec) {
+        guard let i = fileIndex(of: ref), edit(.changeRef(i, to: spec), name: "Change Relationship") != nil else { return }
+        if let new = schema.refs.firstIndex(where: { $0.kind == .reference && $0.spec == spec }) { selectRef(new, reveal: false) }
+    }
+
+    func removeRef(_ ref: DiagramRef) {
+        guard let i = fileIndex(of: ref) else { return }
+        edit(.removeRef(i), name: "Delete Relationship")
+    }
+
+    /// The Delete key: the selected relationship or tables.
+    func removeSelection() {
+        if let i = selectedRef, schema.refs.indices.contains(i) { removeRef(schema.refs[i]) }
+        else if !selectedTables.isEmpty { removeTables(selectedTables) }
+    }
+
+    /// `schema` can show only a part of the file's relationships.
+    private func fileIndex(of ref: DiagramRef) -> Int? {
+        file.refs.firstIndex { $0.kind == ref.kind && $0.span == ref.span }
+    }
+
+    /// Nil when nothing was written.
+    @discardableResult private func edit(_ edit: SchemaEdit, name: String) -> EditResult? {
+        guard canEdit, let source = lastSource else { return nil }
         do {
             let result = try applyEdit(edit, to: source)
-            guard !result.edits.isEmpty else { return }
-            write(FileEdit(name: name, before: source, after: result.source, renamedTables: result.renamedTables))
+            guard !result.edits.isEmpty else { return nil }
+            return write(FileEdit(name: name, before: source, after: result.source, renamedTables: result.renamedTables)) ? result : nil
         } catch {
             editProblem = EditProblem(message: error.message)
+            return nil
         }
     }
 
     /// Writes an edit (or its undo) to the file and shows it through the normal reload.
-    private func write(_ edit: FileEdit) {
-        guard let url else { return }
+    @discardableResult private func write(_ edit: FileEdit) -> Bool {
+        guard let url else { return false }
         guard edit.before == lastSource else {
             editProblem = EditProblem(message: "The file has changed since this edit, so it can't be undone or redone here.")
-            return
+            return false
         }
         do {
             try SchemaFile.replace(edit.before, with: edit.after, at: url)
         } catch SchemaFile.WriteError.changedOnDisk {
             editProblem = EditProblem(message: "\(url.lastPathComponent) has changed on disk. Nothing was written. Reload it and try again.", offersReload: true)
-            return
+            return false
         } catch SchemaFile.WriteError.readOnly {
             editProblem = EditProblem(message: "\(url.lastPathComponent) is read-only.")
-            return
+            return false
         } catch {
             editProblem = EditProblem(message: "Can't write \(url.lastPathComponent): \(error.localizedDescription)")
-            return
+            return false
         }
         let ids = edit.renamedTables
         let tables = Set(selectedTables.map { ids[$0] ?? $0 }), primary = selection.map { ids[$0] ?? $0 }
@@ -483,9 +531,11 @@ final class DocumentModel {
             store?.renameTables(ids)
         }
         reload(initial: false)
-        if !tables.isEmpty { canvas?.setSelection(tables, primary: primary) }
+        let left = tables.filter { schema.table(id: $0) != nil }
+        if !left.isEmpty { canvas?.setSelection(left, primary: primary.flatMap { left.contains($0) ? $0 : nil } ?? left.first) }
         if let ref, selectedRef == nil, schema.refs.count == refCount { selectRef(ref, reveal: false) }
         registerEditUndo(edit.reversed)
+        return true
     }
 
     private func registerEditUndo(_ edit: FileEdit) {

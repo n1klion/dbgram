@@ -45,6 +45,8 @@ final class DiagramCanvas: NSView {
     var onRenameTable: ((_ table: String, _ name: String) -> Void)?
     var onRenameColumn: ((_ table: String, _ column: String, _ name: String) -> Void)?
     var onChangeType: ((_ table: String, _ column: String, _ type: String) -> Void)?
+    /// The Delete key.
+    var onRemoveSelection: (() -> Void)?
 
     private(set) var scene: DiagramScene?
     private(set) var zoom: CGFloat = 1
@@ -735,10 +737,11 @@ final class DiagramCanvas: NSView {
             editName(scene.schema.editableName(of: table), at: rect, font: Metrics.headerFont) { [weak self] in self?.onRenameTable?(id, $0) }
         case .name(let i):
             let column = table.columns[i].name
+            guard !scene.schema.file.isFixed(table.columns[i], in: table) else { return false }
             select(id)
             editName(column, at: rect, font: Metrics.columnFont) { [weak self] in self?.onRenameColumn?(id, column, $0) }
         case .type(let i):
-            guard scene.schema.canChangeType(of: table.columns[i]) else { return false }
+            guard scene.schema.canChangeType(of: table.columns[i], in: table) else { return false }
             select(id)
             pickType(of: table.columns[i], in: id, at: rect)
         }
@@ -940,6 +943,10 @@ final class DiagramCanvas: NSView {
         let arrows: [UInt16: CGPoint] = [123: CGPoint(x: -1, y: 0), 124: CGPoint(x: 1, y: 0), 125: CGPoint(x: 0, y: 1), 126: CGPoint(x: 0, y: -1)]
         if let dir = arrows[e.keyCode], !selectedTables.isEmpty {
             nudge(by: dir, step: e.modifierFlags.contains(.shift) ? 10 : 1)
+            return
+        }
+        if e.keyCode == 51 || e.keyCode == 117, canEdit?() == true, selectedRef != nil || !selectedTables.isEmpty {
+            onRemoveSelection?()
             return
         }
         switch e.charactersIgnoringModifiers {

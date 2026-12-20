@@ -12,7 +12,7 @@ the file, so it works well next to an editor or an AI agent.
 > **About Schematic.** `.schm` is the file format of [Schematic](https://github.com/n1klion/schematic), and
 > DBGram contains a Swift port of its parser (`SchmKit`), pinned to a Schematic commit and checked against it
 > by golden tests. Schematic also has a command line, a formatter, diff and SQL/Mongoose export; DBGram
-> views, checks and renders, and makes small edits.
+> views, checks and renders, and edits tables, fields and relationships.
 
 ## Features
 
@@ -30,11 +30,13 @@ the file, so it works well next to an editor or an AI agent.
   with editors that save by replacing the file, and with files that are deleted and recreated (e.g. by
   `git checkout`). Tables you dragged stay where you put them. Mistakes are listed with line numbers and the rest
   still renders.
-- **Small edits on the diagram.** Rename a table, collection or field, or pick another type for a field, on the card
-  or in the inspector. The `.schm` stays the source of truth: only the changed words are rewritten, refs, indexes,
-  groups, diagrams and lineage follow a rename, tables keep their place, and ⌘Z undoes it. Text inside SQL,
-  expressions and engine settings (`as:`, `` `lower(email)` ``, `order_by`) is not touched. Pasted schemas and files
-  with syntax errors can't be edited.
+- **Edits on the diagram.** Add, rename and delete tables, collections and fields, change field types and header
+  colors, and add, change or delete relationships. The `.schm` stays the source of truth: only the affected text is
+  rewritten, refs, indexes, groups, diagrams and lineage follow a rename, tables keep their place, and ⌘Z undoes it.
+  Deleting a table or field also deletes its refs and indexes; a table that a view reads from, or an embed that a
+  field uses, is kept until those are gone. The `_id` of a collection is fixed. Text inside SQL, expressions and
+  engine settings (`as:`, `` `lower(email)` ``, `order_by`) is not touched. Pasted schemas and files with syntax
+  errors can't be edited.
 - **Groups and diagrams.** `group` draws a colored cluster; `diagram` is a named view with its own layout.
   Pick them in the toolbar or step through them with ⌘[ / ⌘].
 - **Auto layout in three styles** (the Arrange button in the toolbar): Left to Right, Pipeline (along the data
@@ -143,6 +145,12 @@ over go to standard error, and the exit status is 1 when the result has errors.
 | Focus a table | double-click an empty part of it, or click it in the sidebar |
 | Rename a table, collection or field | double-click its name, or the pencil in the inspector (Return saves, Esc cancels) |
 | Change a field's type | double-click the type, or click it in the inspector |
+| Add a table or collection | **+** next to the database name in the sidebar |
+| Add or delete a field | *Add Column…* / *Add Field…* or the trash button in the inspector |
+| Change a table's header color | click the colored square next to its name in the inspector |
+| Add a relationship | *Add Relationship…* in the inspector of a table |
+| Change or delete a relationship | click its line, then *Change…* or *Delete* in the inspector |
+| Delete the selected tables or relationship | ⌫, or the trash button in the inspector |
 | Inspect a relationship | click its line; double-click to zoom to both tables |
 | Move a table | drag it (saved per file in `~/Library/Application Support/DBGram`) |
 | Select several tables | drag a rectangle on the background (⇧ adds to the selection), ⌘-click or ⇧-click (canvas or sidebar), ⌘A |

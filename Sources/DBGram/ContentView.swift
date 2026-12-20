@@ -84,11 +84,18 @@ struct ContentView: View {
     /// The sidebar content: tables of the current view that match the search, grouped by database.
     private var filteredSections: [(database: Database, tables: [SchmTable])] {
         let q = search.trimmingCharacters(in: .whitespaces).lowercased()
-        return model.schema.tablesByDatabase.compactMap { section in
+        var sections = model.schema.tablesByDatabase
+        // A database without tables is listed too, so its first table can be added.
+        if q.isEmpty, model.canEdit, model.view == .main {
+            for (i, d) in model.schema.databases.enumerated() where !sections.contains(where: { $0.database.name == d.name }) {
+                sections.insert((d, []), at: min(i, sections.count))
+            }
+        }
+        return sections.compactMap { section in
             let shown = q.isEmpty ? section.tables : section.tables.filter { t in
                 t.displayName.lowercased().contains(q) || t.columns.contains { $0.name.lowercased().contains(q) }
             }
-            return shown.isEmpty ? nil : (section.database, shown)
+            return shown.isEmpty && !q.isEmpty ? nil : (section.database, shown)
         }
     }
 
@@ -144,6 +151,11 @@ struct ContentView: View {
                                     Text(section.database.name).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                                     Spacer()
                                     Text("\(section.tables.count)").font(.caption).monospacedDigit().foregroundStyle(.tertiary)
+                                    if model.canEdit {
+                                        FormButton(help: "Add a \(section.database.engine == .mongoDb ? "collection" : "table") to \(section.database.name)") { close in
+                                            NewTableForm(database: section.database) { name in close(); model.addTable(name, to: section.database.name) }
+                                        } label: { Image(systemName: "plus").font(.caption).foregroundStyle(.secondary) }
+                                    }
                                 }
                                 .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 4)
                                 .background(.bar)
@@ -373,6 +385,7 @@ struct CanvasRepresentable: NSViewRepresentable {
         canvas.canEdit = { [weak model] in model?.canEdit ?? false }
         canvas.onRenameTable = { [weak model] table, name in model?.renameTable(table, to: name) }
         canvas.onRenameColumn = { [weak model] table, column, name in model?.renameColumn(column, of: table, to: name) }
+        canvas.onRemoveSelection = { [weak model] in model?.removeSelection() }
         canvas.onChangeType = { [weak model] table, column, type in model?.changeType(of: column, in: table, to: type) }
         model.canvas = canvas
         model.push(to: canvas, fit: true)
@@ -527,6 +540,7 @@ struct InspectorView: View {
                         shortcut("Diagrams", "⌘[ and ⌘] switch")
                         shortcut("Focus table", "double-click its empty part")
                         shortcut("Edit", "double-click a name or a type")
+                        shortcut("Delete", "⌫ deletes the selected tables or line")
                         shortcut("Select", "drag a rectangle; ⌘/⇧-click; ⌘A")
                         shortcut("Move", "drag, or arrow keys (⇧ = 10 pt)")
                         shortcut("Relationship", "click a line; double-click to show both ends")
@@ -561,6 +575,9 @@ private struct MultiTableInspector: View {
                 Text("\(tables.count) tables selected").font(.title3.weight(.semibold))
                 Text("Drag any of them to move them together, or use the arrow keys. ⌘Z undoes a move.")
                     .font(.callout).foregroundStyle(.secondary)
+                if model.canEdit {
+                    Button(role: .destructive) { model.removeTables(model.selectedTables) } label: { Label("Delete \(tables.count) Tables", systemImage: "trash") }
+                }
 
                 section("Tables")
                 VStack(alignment: .leading, spacing: 2) {
@@ -614,15 +631,23 @@ private struct TableInspector: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 8) {
-                    RoundedRectangle(cornerRadius: 4)
+                    let swatch = RoundedRectangle(cornerRadius: 4)
                         .fill(Color(nsColor: model.style?.headerColors[table.id] ?? Palette.neutral))
                         .frame(width: 14, height: 14)
-                    RenamableName(name: model.schema.editableName(of: table), canEdit: model.canEdit, onRename: { model.renameTable(table.id, to: $0) }) {
+                    if model.canEdit, !table.isInlineEmbed {
+                        FormButton(help: "Change the header color") { close in
+                            ColorForm(current: table.color) { color in close(); model.setColor(color, of: table.id) }
+                        } label: { swatch }
+                    } else {
+                        swatch
+                    }
+                    RenamableName(id: table.id, name: model.schema.editableName(of: table), showsPencil: model.canEdit, onRename: { model.renameTable(table.id, to: $0) }) {
                         (table.schema.map { Text($0 + ".").foregroundStyle(.secondary) } ?? Text(""))
                             .font(.title3.weight(.semibold))
                             + Text(table.schema == nil ? table.localName : table.name).font(.title3.weight(.semibold))
                     }
-                    .id(table.id)
+                    Spacer(minLength: 0)
+                    if model.canEdit { DeleteButton(help: "Delete \(table.displayName)") { model.removeTables([table.id]) } }
                 }
                 .textSelection(.enabled)
                 if let database {
@@ -674,16 +699,24 @@ private struct TableInspector: View {
                 section(isMongo ? "Fields" : "Columns")
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(table.columns.enumerated()), id: \.offset) { _, c in
-                        ColumnRow(column: c, typeText: model.schema.fieldType(c), enumType: model.schema.enumType(of: c),
+                        ColumnRow(id: "\(table.id).\(c.name)", column: c, typeText: model.schema.fieldType(c), enumType: model.schema.enumType(of: c),
                                   options: SchemaText.columnOptions(of: c), isMongo: isMongo, embed: c.embed.flatMap { model.schema.file.tables.indices.contains($0) ? model.schema.file.tables[$0] : nil },
                                   onSelect: { model.select($0, focus: true) }, onSelectEnum: { model.selectEnum($0) }, canSelect: { model.schema.table(id: $0) != nil },
-                                  canEdit: model.canEdit, canChangeType: model.canEdit && model.schema.canChangeType(of: c),
+                                  canEdit: model.canEdit && !model.file.isFixed(c, in: table), canChangeType: model.canEdit && model.schema.canChangeType(of: c, in: table),
                                   typeChoices: { model.file.typeChoices(forTable: table.id) },
                                   onRename: { model.renameColumn(c.name, of: table.id, to: $0) },
-                                  onChangeType: { model.changeType(of: c.name, in: table.id, to: $0) })
-                            .id("\(table.id).\(c.name)")
+                                  onChangeType: { model.changeType(of: c.name, in: table.id, to: $0) },
+                                  onRemove: { model.removeColumn(c.name, of: table.id) })
                         Divider().opacity(0.5)
                     }
+                }
+                if model.canEdit {
+                    FormButton(help: "Add a \(isMongo ? "field" : "column") to \(table.displayName)") { close in
+                        NewColumnForm(title: "New \(isMongo ? "field" : "column")", choices: model.file.typeChoices(forTable: table.id)) { name, type in
+                            close()
+                            model.addColumn(name, type: type, to: table.id)
+                        }
+                    } label: { addLabel("Add \(isMongo ? "Field" : "Column")…") }
                 }
 
                 let embedded = model.schema.embeds(in: table)
@@ -725,7 +758,7 @@ private struct TableInspector: View {
                     }
                 }
 
-                if !refs.isEmpty {
+                if !refs.isEmpty || model.canEdit {
                     section("Relationships")
                     ForEach(refs, id: \.offset) { index, r in
                         let other = r.from.table == table.id ? r.to : r.from
@@ -752,10 +785,19 @@ private struct TableInspector: View {
                         }
                         .buttonStyle(.plain)
                     }
+                    if model.canEdit, !table.columns.isEmpty {
+                        FormButton(help: "Connect a column of \(table.displayName) with another table") { close in
+                            RefForm(file: model.file, table: table) { spec in close(); model.addRef(spec) }
+                        } label: { addLabel("Add Relationship…") }
+                    }
                 }
             }
             .padding(16)
         }
+    }
+
+    private func addLabel(_ title: String) -> some View {
+        Label(title, systemImage: "plus").font(.callout).foregroundStyle(Color.accentColor)
     }
 
     private var uses: [EmbedUse] { table.kind == .embed ? model.schema.embedUses(of: table.id) : [] }
@@ -956,6 +998,15 @@ private struct RelationInspector: View {
                     Label("Show Both Tables", systemImage: "arrow.up.left.and.down.right.magnifyingglass")
                 }
                 .padding(.top, 4)
+                if model.canEdit, ref.kind == .reference {
+                    HStack {
+                        FormButton(help: "Change the columns or the kind") { close in
+                            RefForm(file: model.file, changing: ref.spec) { spec in close(); model.changeRef(ref, to: spec) }
+                        } label: { Label("Change…", systemImage: "pencil").foregroundStyle(Color.accentColor) }
+                        Spacer()
+                        Button(role: .destructive) { model.removeRef(ref) } label: { Label("Delete", systemImage: "trash") }
+                    }
+                }
             }
             .padding(16)
         }
@@ -1019,6 +1070,8 @@ private func optionSymbol(_ name: String) -> String {
 }
 
 private struct ColumnRow: View {
+    /// `table.column`, so an edit that was started doesn't move to another table.
+    let id: String
     let column: SchmColumn
     let typeText: String
     let enumType: SchmEnum?
@@ -1035,6 +1088,10 @@ private struct ColumnRow: View {
     let typeChoices: () -> [String]
     let onRename: (String) -> Void
     let onChangeType: (String) -> Void
+    let onRemove: () -> Void
+    /// The edit controls exist only in the row under the pointer: in every row they made selecting a table slow.
+    @State private var isHovered = false
+    @State private var isPicking = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -1042,13 +1099,17 @@ private struct ColumnRow: View {
                 if column.pk { Image(systemName: "key.fill").font(.caption2).foregroundStyle(.orange) }
                 else if column.fk { Image(systemName: "link").font(.caption2).foregroundStyle(.blue) }
                 else if embed != nil { Image(systemName: column.ty.arrayDims > 0 ? "square.stack.3d.up.fill" : "curlybraces").font(.caption2).foregroundStyle(.teal) }
-                RenamableName(name: column.name, canEdit: canEdit, onRename: onRename) {
+                RenamableName(id: id, name: column.name, showsPencil: canEdit && isHovered, onRename: onRename) {
                     Text(column.name).fontWeight(column.pk ? .semibold : .regular).textSelection(.enabled)
                 }
+                if canEdit, isHovered { DeleteButton(help: "Delete \(column.name)", action: onRemove) }
                 if isMongo, column.notNull, !column.pk { Text("*").fontWeight(.bold).foregroundStyle(.orange).help("required") }
                 Spacer()
-                EditableType(column: column, typeText: typeText, canEdit: canChangeType, color: embed != nil ? AnyShapeStyle(.teal) : AnyShapeStyle(.secondary),
-                             choices: typeChoices, onChange: onChangeType)
+                if canChangeType, isHovered || isPicking {
+                    EditableType(column: column, typeText: typeText, choices: typeChoices, isPicking: $isPicking, onChange: onChangeType)
+                } else {
+                    Text(typeText).font(.system(.caption, design: .monospaced)).foregroundStyle(embed != nil ? AnyShapeStyle(.teal) : AnyShapeStyle(.secondary))
+                }
             }
             let flags = [column.notNull && !column.pk ? (isMongo ? "required" : "not null") : nil,
                          isMongo && column.ty.arrayDims > 0 ? "array" : nil, column.unique ? "unique" : nil,
@@ -1087,6 +1148,8 @@ private struct ColumnRow: View {
             }
         }
         .padding(.vertical, 6)
+        .contentShape(Rectangle())
+        .onHover { isHovered = $0 }
     }
 }
 
