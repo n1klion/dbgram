@@ -156,7 +156,18 @@ enum Opener {
             openWindow(value: url)
         } else {
             pending.append(url)
+            DispatchQueue.main.async { requestWindow() }
         }
+    }
+
+    /// Launching with a file makes SwiftUI skip its first window, the one that would take the file;
+    /// a reopen event, as from a click in the Dock, makes it create one.
+    private static func requestWindow() {
+        guard !pending.isEmpty, !NSApp.windows.contains(where: \.isVisible) else { return }
+        let reopen = NSAppleEventDescriptor(eventClass: AEEventClass(kCoreEventClass), eventID: AEEventID(kAEReopenApplication),
+                                            targetDescriptor: .currentProcess(), returnID: AEReturnID(kAutoGenerateReturnID),
+                                            transactionID: AETransactionID(kAnyTransactionID))
+        _ = try? reopen.sendEvent(options: .noReply, timeout: TimeInterval(kAEDefaultTimeout))
     }
 
     static func takePending() -> URL? {
