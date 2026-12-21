@@ -598,7 +598,7 @@ final class DocumentModel {
     @discardableResult private func edit(_ edit: SchemaEdit, name: String) -> EditResult? {
         guard canEdit, let source = lastSource else { return nil }
         do {
-            let result = try applyEdit(edit, to: source)
+            let result = try applyEdit(edit, to: source, nameStyles: NameStyles.all())
             guard !result.edits.isEmpty else { return nil }
             return write(FileEdit(name: name, before: source, after: result.source, renamedTables: result.renamedTables)) ? result : nil
         } catch {

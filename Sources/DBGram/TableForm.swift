@@ -271,7 +271,7 @@ private struct NewFieldLine: View {
     private var shownPlace: String { [place, model.editedTable].compactMap { $0 }.first(where: places.contains) ?? places.first ?? "" }
     private var shownType: String { type.isEmpty ? choices.first { $0.lowercased() == "string" } ?? choices.first ?? "" : type }
     private var trimmedName: String { name.trimmingCharacters(in: .whitespaces) }
-    private var problem: String? { trimmedName.isEmpty ? nil : fieldNameProblem(trimmedName, engine: engine) }
+    private var problem: String? { trimmedName.isEmpty ? nil : NameStyles.problem(trimmedName, engine: engine) }
     private var isComplete: Bool { !trimmedName.isEmpty && problem == nil && !shownType.isEmpty }
 
     var body: some View {
@@ -340,7 +340,7 @@ private struct FieldLine: View {
             HStack(spacing: 6) {
                 HStack(spacing: 4) {
                     ZStack { Color.clear; leading }.frame(width: 16)
-                    CommitField("Name", value: column.name, onFocus: select, check: { [engine] in fieldNameProblem($0, engine: engine) }) { [model, id] name in
+                    CommitField("Name", value: column.name, onFocus: select, check: { [engine] in NameStyles.problem($0, engine: engine) }) { [model, id] name in
                         model.file.column(id) != nil && model.renameColumn(id.column, of: id.table, to: name)
                     }
                     .disabled(isFixed)

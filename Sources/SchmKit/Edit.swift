@@ -101,22 +101,61 @@ public struct ElementType: Equatable, Sendable {
     }
 }
 
-/// Why a new field name is not allowed in a database of `engine`, or nil when it is: Latin letters, digits and `_`,
-/// not starting with a digit, and at most 63 bytes in PostgreSQL.
-public func fieldNameProblem(_ name: String, engine: Engine) -> String? {
+/// How the words of a field name are joined. `any` only asks for Latin letters, digits and `_`.
+public enum NameStyle: String, CaseIterable, Sendable, Codable {
+    case any
+    case snakeCase = "snake_case"
+    case camelCase
+    case kebabCase = "kebab-case"
+
+    public var title: String {
+        switch self {
+        case .any: "Any"
+        case .snakeCase: "snake_case"
+        case .camelCase: "camelCase"
+        case .kebabCase: "kebab-case"
+        }
+    }
+}
+
+/// Why a new field name is not allowed in a database of `engine`, or nil when it is: Latin letters and digits joined
+/// as `style` asks, not starting with a digit, and at most 63 bytes in PostgreSQL.
+public func fieldNameProblem(_ name: String, engine: Engine, style: NameStyle = .any) -> String? {
     if name.isEmpty { return "The name can't be empty." }
-    let isLetter = { (c: UInt8) in (c >= 0x41 && c <= 0x5A) || (c >= 0x61 && c <= 0x7A) || c == UInt8(ascii: "_") }
-    let isDigit = { (c: UInt8) in c >= 0x30 && c <= 0x39 }
     let bytes = Array(name.utf8)
-    guard isLetter(bytes[0]), bytes.allSatisfy({ isLetter($0) || isDigit($0) }) else {
-        return "A field name can only have Latin letters, digits and `_`, and can't start with a digit."
+    let isLower = { (c: UInt8) in c >= 0x61 && c <= 0x7A }
+    let isUpper = { (c: UInt8) in c >= 0x41 && c <= 0x5A }
+    let isDigit = { (c: UInt8) in c >= 0x30 && c <= 0x39 }
+    let underscore = UInt8(ascii: "_"), dash = UInt8(ascii: "-")
+    let isWord = { (c: UInt8) in isLower(c) || isUpper(c) || isDigit(c) }
+    guard bytes.allSatisfy({ isWord($0) || $0 == underscore || (style == .kebabCase && $0 == dash) }),
+          let first = bytes.first(where: { $0 != underscore }), !isDigit(first) else {
+        return style == .kebabCase
+            ? "A field name can only have Latin letters, digits and `-`, and can't start with a digit."
+            : "A field name can only have Latin letters, digits and `_`, and can't start with a digit."
+    }
+    let body = Array(bytes.drop { $0 == underscore })
+    func joined(by separator: UInt8) -> Bool {
+        isLower(body[0]) && body.last != separator && body.allSatisfy { isLower($0) || isDigit($0) || $0 == separator }
+            && !zip(body, body.dropFirst()).contains { $0 == separator && $1 == separator }
+    }
+    switch style {
+    case .any: break
+    case .snakeCase:
+        if !joined(by: underscore) { return "Write the name in snake_case: lowercase words joined by `_`, like `created_at`." }
+    case .camelCase:
+        if !isLower(body[0]) || !body.allSatisfy(isWord) { return "Write the name in camelCase: words without separators, like `createdAt`." }
+    case .kebabCase:
+        if body.count != bytes.count || !joined(by: dash) { return "Write the name in kebab-case: lowercase words joined by `-`, like `created-at`." }
     }
     if engine == .postgres, bytes.count > 63 { return "A PostgreSQL name can have at most 63 characters." }
     return nil
 }
 
-public func applyEdit(_ edit: SchemaEdit, to src: String) throws(EditError) -> EditResult {
-    let before = References(src)
+/// `nameStyles` says how new field names are written in each kind of database; `any` where it has none.
+public func applyEdit(_ edit: SchemaEdit, to src: String, nameStyles: [Engine: NameStyle] = [:]) throws(EditError) -> EditResult {
+    var before = References(src)
+    before.nameStyles = nameStyles
     let schema = before.schema
     if schema.hasSyntaxErrors { throw EditError("The file has syntax errors. Fix them before editing on the diagram.") }
     switch edit {
@@ -193,6 +232,7 @@ struct References {
     let stmts: [Stmt]
     /// What the paths were written for, in the order of `all`.
     let pending: (refs: [PendingRef], lineage: [PendingLineage], members: [PendingMembers])
+    var nameStyles: [Engine: NameStyle] = [:]
 
     init(_ src: String) {
         self.init(Array(src.utf8), src)
@@ -333,7 +373,8 @@ struct References {
     }
 
     func checkColumnName(_ name: String, _ table: Table) throws(EditError) {
-        if let problem = fieldNameProblem(name, engine: schema.databases[table.database].engine) { throw EditError(problem) }
+        let engine = schema.databases[table.database].engine
+        if let problem = fieldNameProblem(name, engine: engine, style: nameStyles[engine] ?? .any) { throw EditError(problem) }
         if table.column(name) != nil { throw EditError("`\(table.id)` already has a column `\(name)`.") }
     }
 

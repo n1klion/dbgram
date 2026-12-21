@@ -220,7 +220,7 @@ struct NewColumnForm: View {
     private var engine: Engine { model.file.engine(ofTable: places.first ?? place) }
     private var problem: String? {
         let new = name.trimmingCharacters(in: .whitespaces)
-        return new.isEmpty ? nil : fieldNameProblem(new, engine: engine)
+        return new.isEmpty ? nil : NameStyles.problem(new, engine: engine)
     }
     private var isComplete: Bool { problem == nil && ![name, type.name].contains { $0.trimmingCharacters(in: .whitespaces).isEmpty } }
 

@@ -275,6 +275,32 @@ final class EditTests: XCTestCase {
         XCTAssertNotNil(fieldNameProblem(String(repeating: "a", count: 64), engine: .postgres))
     }
 
+    func testFieldNameStyles() {
+        let cases: [(NameStyle, good: [String], bad: [String])] = [
+            (.snakeCase, ["created_at", "user_id2", "_private", "__v", "a"], ["createdAt", "Created_at", "created__at", "created_", "created-at"]),
+            (.camelCase, ["createdAt", "userId2", "_private", "a"], ["created_at", "CreatedAt", "created-at"]),
+            (.kebabCase, ["created-at", "user-id2", "a"], ["created_at", "createdAt", "created--at", "-a", "a-"]),
+        ]
+        for (style, good, bad) in cases {
+            for name in good { XCTAssertNil(fieldNameProblem(name, engine: .mongoDb, style: style), "\(style) \(name)") }
+            for name in bad { XCTAssertNotNil(fieldNameProblem(name, engine: .mongoDb, style: style), "\(style) \(name)") }
+            XCTAssertNotNil(fieldNameProblem("назва", engine: .mongoDb, style: style))
+        }
+        XCTAssertNotNil(fieldNameProblem(String(repeating: "a", count: 64), engine: .postgres, style: .camelCase))
+    }
+
+    func testEditsFollowTheStyleOfTheirEngine() throws {
+        let mongo = "mongodb app {\n  collection c {\n    _id ObjectId [pk]\n    a String\n  }\n}\n"
+        let styles: [Engine: NameStyle] = [.mongoDb: .snakeCase, .postgres: .kebabCase]
+        XCTAssertThrowsError(try applyEdit(.renameColumn(table: "app.c", column: "a", to: "createdAt"), to: mongo, nameStyles: styles))
+        XCTAssertThrowsError(try applyEdit(.addColumn(table: "app.c", name: "createdAt", type: "String"), to: mongo, nameStyles: styles))
+        XCTAssertNoThrow(try applyEdit(.renameColumn(table: "app.c", column: "a", to: "created_at"), to: mongo, nameStyles: styles))
+        XCTAssertNoThrow(try applyEdit(.renameColumn(table: "app.c", column: "a", to: "createdAt"), to: mongo))
+        let r = try applyEdit(.renameColumn(table: "main.users", column: "email", to: "e-mail"), to: shop, nameStyles: styles)
+        XCTAssertTrue(r.source.contains("\"e-mail\" text"))
+        XCTAssertEqual(renderDiags(parse(r.source)), renderDiags(parse(shop)))
+    }
+
     func testSameNameChangesNothing() throws {
         XCTAssertEqual(try applyEdit(.renameTable(id: "main.users", to: " users "), to: shop), EditResult(source: shop, edits: [], renamedTables: [:]))
         XCTAssertEqual(try applyEdit(.renameColumn(table: "main.users", column: "id", to: "id"), to: shop).edits, [])

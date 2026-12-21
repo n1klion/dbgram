@@ -20,6 +20,7 @@ struct SettingsView: View {
 struct TypeSettings: View {
     @State private var engine = Engine.mongoDb
     @State private var menu = TypeMenus.menu(.mongoDb)
+    @State private var style = NameStyles.style(.mongoDb)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -27,6 +28,15 @@ struct TypeSettings: View {
                 ForEach([Engine.mongoDb, .postgres, .clickHouse], id: \.self) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented).labelsHidden()
+            Picker("Field names", selection: $style) {
+                ForEach(NameStyle.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            .help("New and renamed fields must be written in this style")
+            Text(style == .any
+                ? "New field names can have Latin letters, digits and `_`."
+                : "New and renamed fields must be written in \(style.title). Names already in the file stay as they are.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Divider()
             Text("Checked types are in the type menus. Drag to change their order; any other type can still be typed.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             List {
@@ -39,14 +49,15 @@ struct TypeSettings: View {
                 }
                 .onMove { menu.items.move(fromOffsets: $0, toOffset: $1) }
             }
-            .frame(height: 340)
+            .frame(height: 300)
             HStack {
                 Spacer()
                 Button("Restore Defaults") { menu = TypeMenu(engine: engine) }.disabled(menu == TypeMenu(engine: engine))
             }
         }
         .padding(16)
-        .onChange(of: engine) { _, new in menu = TypeMenus.menu(new) }
+        .onChange(of: engine) { _, new in menu = TypeMenus.menu(new); style = NameStyles.style(new) }
+        .onChange(of: style) { _, new in NameStyles.save(new, engine) }
         .onChange(of: menu) { _, new in TypeMenus.save(new, engine) }
     }
 }

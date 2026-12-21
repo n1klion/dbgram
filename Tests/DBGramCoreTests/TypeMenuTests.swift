@@ -24,6 +24,19 @@ final class TypeMenuTests: XCTestCase {
         }
     }
 
+    func testNameStylesAreSavedPerEngine() throws {
+        let name = "NameStyleTests", defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        XCTAssertEqual(NameStyles.style(.mongoDb, in: defaults), .any)
+        NameStyles.save(.camelCase, .mongoDb, in: defaults)
+        NameStyles.save(.snakeCase, .postgres, in: defaults)
+        XCTAssertEqual(NameStyles.all(in: defaults), [.mongoDb: .camelCase, .postgres: .snakeCase, .clickHouse: .any])
+        XCTAssertNotNil(NameStyles.problem("created_at", engine: .mongoDb, in: defaults))
+        XCTAssertNil(NameStyles.problem("created_at", engine: .postgres, in: defaults))
+        NameStyles.save(.any, .mongoDb, in: defaults)
+        XCTAssertNil(defaults.object(forKey: "NameStyle.mongodb"))
+    }
+
     func testChoicesAreSavedPerEngine() throws {
         let name = "TypeMenuTests", defaults = try XCTUnwrap(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
