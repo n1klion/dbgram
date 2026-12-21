@@ -574,6 +574,115 @@ final class DocumentModel {
         DispatchQueue.main.async { [weak self] in self?.canvas?.reveal(id) }
     }
 
+    // MARK: copy and paste
+
+    private static let clipType = NSPasteboard.PasteboardType("app.dbgram.clip")
+
+    /// What ⌘C copies: the selected field, else the selected tables. The `_id` of a collection stays.
+    var canCopy: Bool {
+        if let f = selectedField { return !file.isFixed(f) }
+        return !selectedTables.isEmpty
+    }
+
+    func copySelection() {
+        if let f = selectedField { copy(field: f) } else { copy(tables: selectedTables) }
+    }
+
+    func copy(field: FieldID) {
+        guard let source = lastSource, let clip = copyField(field.column, of: field.table, in: source) else { return }
+        put(clip)
+    }
+
+    /// An object card is copied as the field that holds it.
+    func copy(tables ids: Set<String>) {
+        if ids.count == 1, let id = ids.first, let owner = file.tables.first(where: { $0.id == id })?.owner, file.tables.indices.contains(owner.table) {
+            let table = file.tables[owner.table]
+            return copy(field: FieldID(table: table.id, column: table.columns[owner.column].name))
+        }
+        guard let source = lastSource, let clip = copyTables(ids.sorted(), in: source) else { return }
+        put(clip)
+    }
+
+    private func put(_ clip: SchemaClip) {
+        guard let data = try? JSONEncoder().encode(clip) else { return }
+        let board = NSPasteboard.general
+        board.clearContents()
+        board.declareTypes([Self.clipType, .string], owner: nil)
+        board.setData(data, forType: Self.clipType)
+        board.setString(clip.text, forType: .string)
+    }
+
+    var clip: SchemaClip? {
+        NSPasteboard.general.data(forType: Self.clipType).flatMap { try? JSONDecoder().decode(SchemaClip.self, from: $0) }
+    }
+
+    var canPaste: Bool {
+        guard canEdit, let clip else { return false }
+        return clip.kind == .tables || pastePlace(near: nil, in: nil) != nil
+    }
+
+    /// Where a copied field goes: into the object of `field`, or after it; else into `table`, else where a new field goes.
+    private func pastePlace(near field: FieldID?, in table: String?) -> (table: String, after: String?)? {
+        if let table, field == nil { return file.table(table) == nil ? nil : (table, nil) }
+        if let field = field ?? selectedField {
+            if let document = file.documentID(of: field), file.table(document) != nil { return (document, nil) }
+            return file.table(field.table) == nil ? nil : (field.table, field.column)
+        }
+        return selection.flatMap { file.table($0) == nil ? nil : ($0, nil) }
+    }
+
+    /// Pastes a copied field next to `field`, into `table` or into the selection; or copied tables at `point` in the diagram.
+    func paste(near field: FieldID? = nil, in table: String? = nil, at point: CGPoint? = nil) {
+        guard canEdit, let clip else { return }
+        switch clip.kind {
+        case .field:
+            guard let place = pastePlace(near: field, in: table) else { return showProblem("Select a table or a field to paste the field next to it.") }
+            guard let r = edit(.pasteField(clip, into: place.table, after: place.after), name: "Paste Field"), let name = r.pasted.first else { return }
+            if closedDocuments.contains(place.table) { toggleDocument(place.table) }
+            canvas?.selectField(FieldID(table: place.table, column: name))
+        case .tables:
+            guard let database = pasteDatabase(for: clip) else {
+                return showProblem("These tables come from \(clip.engine.title), and this file has no \(clip.engine.title) database.")
+            }
+            pasteTables(clip, into: database, at: point)
+        }
+    }
+
+    /// The database the tables came from, else the one of the selected table, else the first of the same kind.
+    private func pasteDatabase(for clip: SchemaClip) -> String? {
+        let fitting = file.databases.filter { $0.engine == clip.engine }
+        if fitting.contains(where: { $0.name == clip.database }) { return clip.database }
+        if let id = selection, let d = fitting.first(where: { id.hasPrefix($0.name + ".") }) { return d.name }
+        return fitting.first?.name
+    }
+
+    /// Next to the tables they were copied from, or at `point`, or in the middle of the screen.
+    private func pasteTables(_ clip: SchemaClip, into database: String, at point: CGPoint?) {
+        let view = self.view
+        let name = clip.items.count == 1 ? "Paste Table" : "Paste \(clip.items.count) Tables"
+        guard let r = edit(.pasteTables(clip, into: database), name: name), !r.pasted.isEmpty else { return }
+        if r.pasted.contains(where: { schema.table(id: $0) == nil }) { selectView(.main) }
+        let old = rememberedPositions[self.view.layoutKey] ?? [:]
+        var placed = old.filter { !r.pasted.contains($0.key) }
+        if let canvas {
+            let visible = canvas.visibleWorldRect
+            for (i, id) in r.pasted.enumerated() {
+                guard let size = fileSizes[id] else { continue }
+                let item = clip.items[i]
+                let source = clip.database == database ? "\(database)." + (item.schema.map { "\($0)." } ?? "") + item.name : nil
+                let shift = CGFloat(i) * 30
+                let corner = (self.view == view ? point.map { CGPoint(x: $0.x + shift, y: $0.y + shift) } : nil)
+                    ?? source.flatMap { old[$0] }.map { CGPoint(x: $0.x + 40, y: $0.y + 40) }
+                    ?? CGPoint(x: (visible.midX - size.width / 2 + shift).rounded(), y: (visible.midY - size.height / 2 + shift).rounded())
+                placed[id] = SchemaLayout.freeOrigin(near: corner, size: size, positions: placed, sizes: fileSizes)
+            }
+            setPositions(placed.filter { r.pasted.contains($0.key) }, animated: false)
+        }
+        let ids = Set(r.pasted)
+        canvas?.setSelection(ids, primary: r.pasted.first)
+        if let first = r.pasted.first { DispatchQueue.main.async { [weak self] in self?.canvas?.reveal(first) } }
+    }
+
     /// Asks first when the tables take fields or relationships with them.
     func removeTables(_ ids: Set<String>) {
         let remove = { [weak self] in

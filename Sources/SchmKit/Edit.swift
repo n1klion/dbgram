@@ -27,6 +27,10 @@ public enum SchemaEdit: Equatable, Sendable {
     /// Changes or removes a relationship by its index in `Schema.refs`.
     case changeRef(Int, to: RefSpec)
     case removeRef(Int)
+    /// Puts a copied field into a table or object: after `after`, or last. A taken name gets `_copy`.
+    case pasteField(SchemaClip, into: String, after: String?)
+    /// Puts copied tables at the end of a database. A taken name gets `_copy`.
+    case pasteTables(SchemaClip, into: String)
 }
 
 /// One replaced piece of the source.
@@ -52,6 +56,8 @@ public struct EditResult: Equatable, Sendable {
     public var renamedTables: [String: String]
     /// Id of the table the edit made: with `addTable`, or a document in a field with the type `object`.
     public var newTable: String?
+    /// The names of pasted fields, or the ids of pasted tables.
+    public var pasted: [String] = []
 }
 
 extension Schema {
@@ -213,6 +219,8 @@ public func applyEdit(_ edit: SchemaEdit, to src: String, nameStyles: [Engine: N
     case .addRef(let spec): return try before.addRef(spec)
     case .changeRef(let i, let spec): return try before.changeRef(i, to: spec)
     case .removeRef(let i): return try before.removeRef(i)
+    case .pasteField(let clip, let id, let after): return try before.paste(field: clip, into: try before.tableIndex(id), after: after)
+    case .pasteTables(let clip, let database): return try before.paste(tables: clip, into: database)
     }
 }
 
@@ -339,7 +347,7 @@ struct References {
     }
 
     /// Spans of the names written inside `span`, in order.
-    private func nameSpans(_ span: Span) -> [Span] {
+    func nameSpans(_ span: Span) -> [Span] {
         lex(bytes: Array(source[span.range])).tokens
             .filter { $0.kind == .ident || $0.kind == .quotedIdent }
             .map { Span(start: $0.span.start + span.start, end: $0.span.end + span.start) }

@@ -54,6 +54,11 @@ final class DiagramCanvas: NSView {
     var onRemoveSelection: (() -> Void)?
     /// ⌥↑ and ⌥↓ on a field.
     var onMoveField: ((FieldID, _ step: Int) -> Void)?
+    /// ⌘C and ⌘V, and whether they can be done now.
+    var onCopy: (() -> Void)?
+    var onPaste: (() -> Void)?
+    var canCopy: (() -> Bool)?
+    var canPaste: (() -> Bool)?
     /// The menu for what was right-clicked; forms that it opens point at `rect`.
     var contextMenu: ((_ target: MenuTarget, _ rect: CGRect) -> NSMenu)?
 
@@ -611,6 +616,10 @@ final class DiagramCanvas: NSView {
     }
 
     /// Edit → Select All (⌘A) while the diagram has focus.
+    @objc func copy(_ sender: Any?) { onCopy?() }
+
+    @objc func paste(_ sender: Any?) { onPaste?() }
+
     override func selectAll(_ sender: Any?) {
         guard let scene else { return }
         setSelection(Set(scene.schema.tables.map(\.id)), primary: selection)
@@ -1307,4 +1316,14 @@ final class TooltipView: NSVisualEffectView {
     }
 
     required init?(coder: NSCoder) { fatalError() }
+}
+
+extension DiagramCanvas: NSMenuItemValidation {
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        switch item.action {
+        case #selector(copy(_:)): canCopy?() ?? false
+        case #selector(paste(_:)): canPaste?() ?? false
+        default: true
+        }
+    }
 }

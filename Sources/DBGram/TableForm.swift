@@ -462,6 +462,12 @@ private struct FieldLine: View {
         .background(RoundedRectangle(cornerRadius: 6).fill(Color.accentColor.opacity(model.selectedField == id ? 0.18 : 0)).padding(.horizontal, -4))
         .contentShape(Rectangle())
         .onTapGesture(perform: pick)
+        .contextMenu {
+            Button("Copy") { model.copy(field: id) }.disabled(isFixed)
+            Button("Paste") { model.paste(near: id) }
+            Divider()
+            Button("Delete \(column.name)") { model.removeColumn(id.column, of: id.table) }.disabled(isFixed)
+        }
     }
 
     @ViewBuilder private var leading: some View {

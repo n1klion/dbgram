@@ -32,12 +32,12 @@ the file, so it works well next to an editor or an AI agent.
   still renders.
 - **Edits on the diagram.** Windows open read-only; the **Edit** switch in the toolbar turns editing on and shows a
   bar above the diagram, and the inspector becomes a list of fields to edit in place: name, type, array, required,
-  note and order. Add, rename and delete tables, collections and fields, change header colors, and add, change or
-  delete relationships; the same actions are in the right-click menu. The `.schm` stays the source of truth: only
-  the affected text is rewritten, refs, indexes, groups, diagrams and lineage follow a rename, tables keep their
-  place, and ⌘Z undoes it. Deleting a table or field also deletes its refs and indexes; a table that a view reads
-  from, or an embed that a field uses, is kept until those are gone. The `_id` of a collection is fixed. Text
-  inside SQL, expressions and engine settings (`as:`, `` `lower(email)` ``, `order_by`) is not touched. Pasted
+  note and order. Add, rename, copy, paste and delete tables, collections and fields, change header colors, and add,
+  change or delete relationships; the same actions are in the right-click menu. The `.schm` stays the source of
+  truth: only the affected text is rewritten, refs, indexes, groups, diagrams and lineage follow a rename, tables
+  keep their place, and ⌘Z undoes it. Deleting a table or field also deletes its refs and indexes; a table that a
+  view reads from, or an embed that a field uses, is kept until those are gone. The `_id` of a collection is fixed.
+  Text inside SQL, expressions and engine settings (`as:`, `` `lower(email)` ``, `order_by`) is not touched. Pasted
   schemas and files with syntax errors can't be edited.
 - **Groups and diagrams.** `group` draws a colored cluster; `diagram` is a named view with its own layout.
   Pick them in the toolbar or step through them with ⌘[ / ⌘].
@@ -163,6 +163,7 @@ over go to standard error, and the exit status is 1 when the result has errors.
 | Show objects beside their collection, as separate cards | View ▸ *Show Objects Inside Cards or Beside Them* |
 | Add a relationship | *Relationship* in the edit bar, then click one field or table header and the other (a header stands for the key; Esc cancels), or right-click a field to start from it or to pick from a list |
 | Change or delete a relationship | click its line, then *Change* or *Delete* in the edit bar |
+| Copy and paste a field or tables | select a field (click its row) or one or more tables, ⌘C, then select where it goes and ⌘V, or use *Copy* / *Paste* in the right-click menu. A field takes its type, settings, note and relationship along, and an object everything inside it; it goes after the selected field, into the selected object, or at the end of the selected table. Tables keep their fields, indexes and settings and go next to the ones they were copied from, or where you right-clicked; they are in no group or diagram yet. A taken name gets `_copy`, `_copy2`, … (`Copy` with camelCase field names). In another database paths get the database in front, so they still point at the same tables; a field typed with an embed needs that embed there. The clipboard also holds the `.schm` text, for an editor or a chat |
 | Delete the selected field, tables or relationship | ⌫ (click the field row first), the trash button of a table in the inspector, or *Delete* in the edit bar for a relationship; a table with fields or relationships asks first (⌘Z brings it back either way) |
 | Inspect a relationship | click its line; double-click to zoom to both tables |
 | Move a table | drag it (saved per file in `~/Library/Application Support/DBGram`) |

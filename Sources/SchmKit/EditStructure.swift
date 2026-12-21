@@ -51,7 +51,7 @@ extension Schema {
     }
 }
 
-private struct ColumnKey: Hashable {
+struct ColumnKey: Hashable {
     var table: Int
     var column: Int
 }
@@ -507,7 +507,7 @@ extension References {
 
     // ---- text ------------------------------------------------------------------------------------------------
 
-    private var newline: String { source.contains(0x0D) ? "\r\n" : "\n" }
+    var newline: String { source.contains(0x0D) ? "\r\n" : "\n" }
 
     func isBlank(_ c: UInt8) -> Bool { c == 0x20 || c == 0x09 || c == 0x0D }
 
@@ -537,12 +537,12 @@ extension References {
         source[lineStart(Int(span.start))..<Int(span.start)].allSatisfy(isBlank)
     }
 
-    private func indent(_ span: Span) -> String {
+    func indent(_ span: Span) -> String {
         let start = lineStart(Int(span.start))
         return String(decoding: source[start..<skipBlanks(start)], as: UTF8.self)
     }
 
-    private func unit(_ indent: String) -> String { indent.contains("\t") ? "\t" : "  " }
+    func unit(_ indent: String) -> String { indent.contains("\t") ? "\t" : "  " }
 
     /// The statement written at exactly this span.
     func statement(_ span: Span) -> Stmt? {
@@ -555,7 +555,7 @@ extension References {
     }
 
     /// New lines in a body: after a statement, or at its start.
-    private func insertion(
+    func insertion(
         into body: Body, of owner: Stmt, after last: Stmt?, blankLine: Bool, _ lines: (_ indent: String, _ unit: String) -> [String]
     ) -> TextEdit {
         let outer = indent(owner.span)

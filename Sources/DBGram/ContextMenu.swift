@@ -37,7 +37,12 @@ extension DocumentModel {
         switch target {
         case .table(let id):
             if selectedTables.count > 1 {
-                if canEdit { menu.addItem(ActionItem("Delete \(selectedTables.count) Tables") { [weak self] in self?.removeSelection() }) }
+                let tables = selectedTables
+                addClipItems(to: menu, copy: "Copy \(tables.count) Tables", isEnabled: true, { [weak self] in self?.copy(tables: tables) }, paste: { [weak self] in self?.paste(in: id) }, pasteField: id)
+                if canEdit {
+                    menu.addItem(.separator())
+                    menu.addItem(ActionItem("Delete \(selectedTables.count) Tables") { [weak self] in self?.removeSelection() })
+                }
             } else {
                 addTableItems(to: menu, id, rect)
             }
@@ -73,6 +78,8 @@ extension DocumentModel {
             }
             menu.addItem(.separator())
         }
+        addClipItems(to: menu, copy: "Copy", isEnabled: true, { [weak self] in self?.copy(tables: [id]) }, paste: { [weak self] in self?.paste(in: id) }, pasteField: id)
+        menu.addItem(.separator())
         menu.addItem(ActionItem("Zoom to \(table.displayName)") { [weak self] in self?.canvas?.focus(table: id) })
         if table.kind == .collection, !MongooseExport.isExisting(table) { menu.addItem(ActionItem("Copy as Mongoose Schema") { [weak self] in self?.copyMongoose(of: id) }) }
         if canEdit {
@@ -106,6 +113,8 @@ extension DocumentModel {
         if isShown, let document, schema.card(holding: document) != document {
             menu.addItem(ActionItem("Show or Hide Its Fields") { [weak self] in self?.toggleDocument(document) })
         }
+        addClipItems(to: menu, copy: "Copy", isEnabled: !file.isFixed(id), { [weak self] in self?.copy(field: id) }, paste: { [weak self] in self?.paste(near: id) }, pasteField: id.table)
+        menu.addItem(.separator())
         let card = schema.card(holding: id.table)
         menu.addItem(ActionItem("Zoom to \(file.table(card)?.displayName ?? card)") { [weak self] in self?.canvas?.focus(table: card) })
         if canEdit {
@@ -156,9 +165,35 @@ extension DocumentModel {
             }))
             menu.addItem(.separator())
         }
+        if canEdit, clip?.kind == .tables {
+            let point = canvas?.toWorld(CGPoint(x: rect.midX, y: rect.midY))
+            addClipItems(to: menu, copy: nil, isEnabled: false, {}, paste: { [weak self] in self?.paste(at: point) }, pasteField: nil)
+            menu.addItem(.separator())
+        }
         menu.addItem(ActionItem("Zoom to Fit") { [weak self] in self?.canvas?.zoomToFit() })
         menu.addItem(ActionItem("Auto-Arrange Tables") { [weak self] in self?.arrange() })
         menu.addItem(ActionItem("Select All") { [weak self] in self?.canvas?.selectAll(nil) })
+    }
+
+    /// Copy, and Paste with what it would paste. A copied field goes into `pasteField`; without it only tables are pasted.
+    private func addClipItems(
+        to menu: NSMenu, copy title: String?, isEnabled: Bool, _ copy: @escaping () -> Void, paste: @escaping () -> Void, pasteField place: String?
+    ) {
+        if let title {
+            let item = ActionItem(title, isEnabled: isEnabled, copy)
+            item.keyEquivalent = "c"
+            menu.addItem(item)
+        }
+        guard canEdit else { return }
+        let clip = self.clip
+        let what: String? = switch clip?.kind {
+            case .field: place == nil ? nil : clip?.items.first.map { "Paste \($0.name)" }
+            case .tables: clip.map { $0.items.count == 1 ? "Paste \($0.items[0].name)" : "Paste \($0.items.count) Tables" }
+            case nil: nil
+            }
+        let item = ActionItem(what ?? "Paste", isEnabled: what != nil, paste)
+        item.keyEquivalent = "v"
+        menu.addItem(item)
     }
 
     private func newFieldItem(in place: String, _ rect: CGRect) -> NSMenuItem {

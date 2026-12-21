@@ -433,6 +433,10 @@ struct CanvasRepresentable: NSViewRepresentable {
         canvas.onMoveField = { [weak model] field, step in model?.moveColumn(field, by: step) }
         canvas.contextMenu = { [weak model] target, rect in model?.contextMenu(for: target, at: rect) ?? NSMenu() }
         canvas.onRemoveSelection = { [weak model] in model?.removeSelection() }
+        canvas.onCopy = { [weak model] in model?.copySelection() }
+        canvas.onPaste = { [weak model] in model?.paste() }
+        canvas.canCopy = { [weak model] in model?.canCopy ?? false }
+        canvas.canPaste = { [weak model] in model?.canPaste ?? false }
         canvas.onSelectField = { [weak model] field in if model?.selectedField != field { model?.selectedField = field } }
         canvas.onToggleDocument = { [weak model] id in model?.toggleDocument(id) }
         model.canvas = canvas
