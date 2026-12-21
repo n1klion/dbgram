@@ -8,7 +8,6 @@ struct ContentView: View {
     @Binding var fileURL: URL?
     var initialPaste: String? = nil
     @State private var model = DocumentModel()
-    @State private var search = ""
     @State private var showInspector = true
     @State private var showIssues = false
     @State private var windowID = UUID()
@@ -18,7 +17,7 @@ struct ContentView: View {
 
     var body: some View {
         NavigationSplitView {
-            sidebar
+            Sidebar(model: model, isSearchFocused: $searchFocused)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 360)
         } detail: {
             ZStack(alignment: .bottomLeading) {
@@ -34,10 +33,26 @@ struct ContentView: View {
                         .padding(.bottom, 60).padding(.leading, 14)
                 }
             }
+            .overlay(alignment: .top) { if model.canEdit { EditBar(model: model) } }
+            .overlay(alignment: .bottom) {
+                if let toast = model.toast {
+                    banner(toast, systemImage: "exclamationmark.circle.fill", color: .red)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .animation(.easeOut(duration: 0.2), value: model.toast)
         }
         .inspector(isPresented: $showInspector) {
             InspectorView(model: model)
-                .inspectorColumnWidth(min: 240, ideal: 290, max: 420)
+                .inspectorColumnWidth(min: model.canEdit ? 400 : 240, ideal: model.canEdit ? 440 : 290, max: model.canEdit ? 760 : 420)
+                // Above the inspector, where the toolbar has room: the toolbar above the canvas hides what doesn't fit.
+                .toolbar {
+                    ToolbarItemGroup {
+                        Spacer()
+                        editToggle
+                        inspectorButton
+                    }
+                }
         }
         .navigationTitle(model.title)
         .navigationSubtitle(subtitle)
@@ -62,15 +77,184 @@ struct ContentView: View {
             return true
         }
         .focusedSceneValue(\.windowActions, actions)
+        .sheet(isPresented: Binding(get: { model.isExportingSchemas }, set: { model.isExportingSchemas = $0 })) {
+            ExportForm(model: model)
+        }
+        .alert("The file was not changed", isPresented: Binding(get: { model.editProblem != nil }, set: { if !$0 { model.editProblem = nil } }),
+               presenting: model.editProblem) { problem in
+            if problem.offersReload {
+                Button("Reload") { model.reload(initial: false) }
+                Button("Cancel", role: .cancel) {}
+            } else {
+                Button("OK") {}
+            }
+        } message: { Text($0.message) }
     }
 
-    // MARK: sidebar
+    // MARK: title
 
     private var subtitle: String {
         guard model.hasContent else { return "" }
-        let counts = "\(model.schema.tables.count) tables · \(model.schema.refs.count) refs"
+        let counts = "\(model.schema.tables.count) tables · \(model.schema.refs.count) refs" + (model.canEdit ? " · Editing" : "")
         return model.view == .main ? counts : "\(model.title(of: model.view)) · \(counts)"
     }
+
+    // MARK: toolbar & banners
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .navigation) {
+            if model.views.count > 1 {
+                Picker("Diagram", selection: Binding(get: { model.view.storageKey }, set: { key in
+                    if let v = DiagramView(storageKey: key) { model.selectView(v) }
+                })) {
+                    ForEach(model.diagramViews, id: \.storageKey) { v in
+                        Text("\(model.title(of: v))  (\(model.tableCount(of: v)))").tag(v.storageKey)
+                    }
+                    if !model.groupViews.isEmpty {
+                        Divider()
+                        ForEach(model.groupViews, id: \.storageKey) { v in
+                            Text("\(model.title(of: v))  (\(model.tableCount(of: v)))").tag(v.storageKey)
+                        }
+                    }
+                }
+                .pickerStyle(.menu)
+                .frame(minWidth: 180)
+                .help("Show a diagram or group (⌘[ and ⌘] switch)")
+            }
+        }
+        if !showInspector {
+            ToolbarItem(placement: .primaryAction) { editToggle }
+        }
+        ToolbarItemGroup(placement: .primaryAction) {
+            Button { model.canvas?.zoom(by: 0.8, animated: true) } label: { Label("Zoom Out", systemImage: "minus.magnifyingglass") }
+            Button { model.canvas?.zoom(by: 1.25, animated: true) } label: { Label("Zoom In", systemImage: "plus.magnifyingglass") }
+            Button { model.canvas?.zoomToFit() } label: { Label("Fit", systemImage: "arrow.up.left.and.down.right.magnifyingglass") }
+                .help("Zoom to fit (⌘0)")
+            Menu {
+                Picker("Style", selection: Binding(get: { model.layoutStyle }, set: { model.arrange($0) })) {
+                    ForEach(LayoutStyle.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            } label: {
+                Label("Arrange", systemImage: "rectangle.3.group")
+            } primaryAction: {
+                model.arrange()
+            }
+            // The toolbar keeps its menu once built; a new identity rebuilds it with the right checkmark.
+            .id(model.layoutStyle)
+            .help("Auto-arrange tables (\(model.layoutStyle.title), ⌘⇧L). Use the arrow to pick a style.")
+            Menu {
+                Button("Open…", action: openPanel)
+                Button("Paste Schema from Clipboard", action: pasteFromClipboard)
+                Divider()
+                Button("Export PNG…") { model.exportPNG() }
+                Button("Export Visible Area as PNG…") { model.exportPNG(visibleOnly: true) }
+                Button("Export Mongoose Schemas…") { model.isExportingSchemas = true }.disabled(!model.hasCollections)
+            } label: { Label("More", systemImage: "ellipsis.circle") }
+            if !showInspector { inspectorButton }
+        }
+    }
+
+    private var inspectorButton: some View {
+        Button { showInspector.toggle() } label: { Label("Inspector", systemImage: "sidebar.right") }
+    }
+
+    private var editToggle: some View {
+        Toggle(isOn: Binding(get: { model.canEdit }, set: { model.isEditing = $0 })) {
+            Label("Edit", systemImage: "pencil").labelStyle(.titleAndIcon)
+        }
+        .toggleStyle(EditSwitchStyle())
+        .disabled(!model.isEditable)
+        .help(model.isEditable ? "Edit tables, fields and relationships on the diagram (⌘E)" : "Only a .schm file without syntax errors can be edited")
+    }
+
+    private var issuesButton: some View {
+        let diagnostics = model.schema.diagnostics
+        let hasErrors = diagnostics.contains { $0.severity == .error }
+        return Button { showIssues.toggle() } label: {
+            Label(DiagnosticFormat.summary(diagnostics), systemImage: hasErrors ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
+                .font(.callout.weight(.medium))
+                .padding(.horizontal, 12).padding(.vertical, 7)
+                .background(.regularMaterial, in: Capsule())
+                .foregroundStyle(hasErrors ? .red : .orange)
+        }
+        .buttonStyle(.plain)
+        .padding(14)
+        .popover(isPresented: $showIssues) {
+            DiagnosticsList(diagnostics: diagnostics, path: model.diagnosticsPath)
+        }
+    }
+
+    private func banner(_ text: String, systemImage: String, color: Color) -> some View {
+        Label(text, systemImage: systemImage)
+            .font(.callout)
+            .padding(.horizontal, 12).padding(.vertical, 7)
+            .background(.regularMaterial, in: Capsule())
+            .foregroundStyle(color)
+            .padding(14)
+    }
+
+    // MARK: actions
+
+    private func configureActions() {
+        let model = model
+        actions.open = openPanel
+        actions.paste = pasteFromClipboard
+        actions.export = { model.exportPNG() }
+        actions.exportVisible = { model.exportPNG(visibleOnly: true) }
+        actions.arrange = { model.arrange($0) }
+        actions.nextView = { model.selectView(offset: 1) }
+        actions.previousView = { model.selectView(offset: -1) }
+        actions.find = { searchFocused = true }
+        actions.zoomIn = { model.canvas?.zoom(by: 1.25, animated: true) }
+        actions.zoomOut = { model.canvas?.zoom(by: 0.8, animated: true) }
+        actions.zoomFit = { model.canvas?.zoomToFit() }
+        actions.zoomActual = { model.canvas?.zoom(by: 1 / (model.canvas?.zoom ?? 1), animated: true) }
+        actions.toggleEditing = { if model.isEditable { model.isEditing.toggle() } }
+        actions.toggleNesting = { model.toggleNesting() }
+        actions.toggleInspector = { showInspector.toggle() }
+    }
+
+    private func open(_ url: URL) {
+        if fileURL == nil && !model.isPasted { fileURL = url } else { openWindow(value: url) }
+    }
+
+    private func openPanel() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [UTType("dev.n1klion.schm") ?? UTType(filenameExtension: "schm") ?? .plainText, .plainText]
+        panel.allowsMultipleSelection = true
+        guard panel.runModal() == .OK else { return }
+        for url in panel.urls { open(url) }
+    }
+
+    private func pasteFromClipboard() {
+        guard let text = NSPasteboard.general.string(forType: .string), !text.isEmpty else { return }
+        if model.hasContent {
+            Opener.pendingPaste = text
+            openWindow(id: "paste")
+        } else {
+            Opener.unregisterEmpty(windowID)
+            model.loadPasted(text)
+        }
+    }
+}
+
+/// Window for a schema pasted from the clipboard.
+struct PasteWindowView: View {
+    @State private var url: URL?
+    @State private var text = Opener.takePaste()
+    var body: some View {
+        ContentView(fileURL: $url, initialPaste: text)
+    }
+}
+
+/// The search field and the tables of the current view. A view of its own, so a new selection doesn't rebuild the window and its toolbar.
+private struct Sidebar: View {
+    let model: DocumentModel
+    var isSearchFocused: FocusState<Bool>.Binding
+    @State private var search = ""
 
     /// The sidebar content: tables of the current view that match the search, grouped by database.
     private var filteredSections: [(database: Database, tables: [SchmTable])] {
@@ -92,13 +276,13 @@ struct ContentView: View {
         }
     }
 
-    private var sidebar: some View {
+    var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                 TextField("Find table or column", text: $search)
                     .textFieldStyle(.plain)
-                    .focused($searchFocused)
+                    .focused(isSearchFocused)
                     .onSubmit {
                         if let first = filteredSections.first?.tables.first { model.select(first.id, focus: true) }
                     }
@@ -148,137 +332,6 @@ struct ContentView: View {
                 }
             }
         }
-    }
-
-    // MARK: toolbar & banners
-
-    @ToolbarContentBuilder
-    private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .navigation) {
-            if model.views.count > 1 {
-                Picker("Diagram", selection: Binding(get: { model.view.storageKey }, set: { key in
-                    if let v = DiagramView(storageKey: key) { model.selectView(v) }
-                })) {
-                    ForEach(model.diagramViews, id: \.storageKey) { v in
-                        Text("\(model.title(of: v))  (\(model.tableCount(of: v)))").tag(v.storageKey)
-                    }
-                    if !model.groupViews.isEmpty {
-                        Divider()
-                        ForEach(model.groupViews, id: \.storageKey) { v in
-                            Text("\(model.title(of: v))  (\(model.tableCount(of: v)))").tag(v.storageKey)
-                        }
-                    }
-                }
-                .pickerStyle(.menu)
-                .frame(minWidth: 180)
-                .help("Show a diagram or group (⌘[ and ⌘] switch)")
-            }
-        }
-        ToolbarItemGroup(placement: .primaryAction) {
-            Button { model.canvas?.zoom(by: 0.8, animated: true) } label: { Label("Zoom Out", systemImage: "minus.magnifyingglass") }
-            Button { model.canvas?.zoom(by: 1.25, animated: true) } label: { Label("Zoom In", systemImage: "plus.magnifyingglass") }
-            Button { model.canvas?.zoomToFit() } label: { Label("Fit", systemImage: "arrow.up.left.and.down.right.magnifyingglass") }
-                .help("Zoom to fit (⌘0)")
-            Menu {
-                Picker("Style", selection: Binding(get: { model.layoutStyle }, set: { model.arrange($0) })) {
-                    ForEach(LayoutStyle.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.inline)
-                .labelsHidden()
-            } label: {
-                Label("Arrange", systemImage: "rectangle.3.group")
-            } primaryAction: {
-                model.arrange()
-            }
-            // The toolbar keeps its menu once built; a new identity rebuilds it with the right checkmark.
-            .id(model.layoutStyle)
-            .help("Auto-arrange tables (\(model.layoutStyle.title), ⌘⇧L). Use the arrow to pick a style.")
-            Menu {
-                Button("Open…", action: openPanel)
-                Button("Paste Schema from Clipboard", action: pasteFromClipboard)
-                Divider()
-                Button("Export PNG…") { model.exportPNG() }
-                Button("Export Visible Area as PNG…") { model.exportPNG(visibleOnly: true) }
-            } label: { Label("More", systemImage: "ellipsis.circle") }
-            Button { showInspector.toggle() } label: { Label("Inspector", systemImage: "sidebar.right") }
-        }
-    }
-
-    private var issuesButton: some View {
-        let diagnostics = model.schema.diagnostics
-        let hasErrors = diagnostics.contains { $0.severity == .error }
-        return Button { showIssues.toggle() } label: {
-            Label(DiagnosticFormat.summary(diagnostics), systemImage: hasErrors ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
-                .font(.callout.weight(.medium))
-                .padding(.horizontal, 12).padding(.vertical, 7)
-                .background(.regularMaterial, in: Capsule())
-                .foregroundStyle(hasErrors ? .red : .orange)
-        }
-        .buttonStyle(.plain)
-        .padding(14)
-        .popover(isPresented: $showIssues) {
-            DiagnosticsList(diagnostics: diagnostics, path: model.diagnosticsPath)
-        }
-    }
-
-    private func banner(_ text: String, systemImage: String, color: Color) -> some View {
-        Label(text, systemImage: systemImage)
-            .font(.callout)
-            .padding(.horizontal, 12).padding(.vertical, 7)
-            .background(.regularMaterial, in: Capsule())
-            .foregroundStyle(color)
-            .padding(14)
-    }
-
-    // MARK: actions
-
-    private func configureActions() {
-        let model = model
-        actions.open = openPanel
-        actions.paste = pasteFromClipboard
-        actions.export = { model.exportPNG() }
-        actions.exportVisible = { model.exportPNG(visibleOnly: true) }
-        actions.arrange = { model.arrange($0) }
-        actions.nextView = { model.selectView(offset: 1) }
-        actions.previousView = { model.selectView(offset: -1) }
-        actions.find = { searchFocused = true }
-        actions.zoomIn = { model.canvas?.zoom(by: 1.25, animated: true) }
-        actions.zoomOut = { model.canvas?.zoom(by: 0.8, animated: true) }
-        actions.zoomFit = { model.canvas?.zoomToFit() }
-        actions.zoomActual = { model.canvas?.zoom(by: 1 / (model.canvas?.zoom ?? 1), animated: true) }
-        actions.toggleInspector = { showInspector.toggle() }
-    }
-
-    private func open(_ url: URL) {
-        if fileURL == nil && !model.isPasted { fileURL = url } else { openWindow(value: url) }
-    }
-
-    private func openPanel() {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [UTType("dev.n1klion.schm") ?? UTType(filenameExtension: "schm") ?? .plainText, .plainText]
-        panel.allowsMultipleSelection = true
-        guard panel.runModal() == .OK else { return }
-        for url in panel.urls { open(url) }
-    }
-
-    private func pasteFromClipboard() {
-        guard let text = NSPasteboard.general.string(forType: .string), !text.isEmpty else { return }
-        if model.hasContent {
-            Opener.pendingPaste = text
-            openWindow(id: "paste")
-        } else {
-            Opener.unregisterEmpty(windowID)
-            model.loadPasted(text)
-        }
-    }
-}
-
-/// Window for a schema pasted from the clipboard.
-struct PasteWindowView: View {
-    @State private var url: URL?
-    @State private var text = Opener.takePaste()
-    var body: some View {
-        ContentView(fileURL: $url, initialPaste: text)
     }
 }
 
@@ -344,6 +397,19 @@ private struct SidebarRow: View {
     }
 }
 
+/// A switch that shows at a glance whether the diagram can be changed.
+private struct EditSwitchStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 6) {
+            configuration.label.foregroundStyle(configuration.isOn ? Color.accentColor : .primary)
+            Toggle("Edit", isOn: configuration.$isOn).labelsHidden().toggleStyle(.switch).controlSize(.mini)
+        }
+        .padding(.horizontal, 6)
+        .contentShape(Rectangle())
+        .onTapGesture { configuration.isOn.toggle() }
+    }
+}
+
 struct CanvasRepresentable: NSViewRepresentable {
     let model: DocumentModel
 
@@ -361,6 +427,18 @@ struct CanvasRepresentable: NSViewRepresentable {
         canvas.onClear = { [weak model] in if model?.selectedEnum != nil { model?.selectedEnum = nil } }
         canvas.onTablesMoved = { [weak model] old, new, isNudge in model?.tablesMoved(old: old, new: new, isNudge: isNudge) }
         canvas.onViewportChanged = { [weak model] z, o in model?.viewportChanged(zoom: z, offset: o) }
+        canvas.canEdit = { [weak model] in model?.canEdit ?? false }
+        canvas.onConnect = { [weak model] spec in model?.addRef(spec) }
+        canvas.onConnecting = { [weak model] isOn in model?.connectingChanged(isOn) }
+        canvas.onMoveField = { [weak model] field, step in model?.moveColumn(field, by: step) }
+        canvas.contextMenu = { [weak model] target, rect in model?.contextMenu(for: target, at: rect) ?? NSMenu() }
+        canvas.onRemoveSelection = { [weak model] in model?.removeSelection() }
+        canvas.onCopy = { [weak model] in model?.copySelection() }
+        canvas.onPaste = { [weak model] in model?.paste() }
+        canvas.canCopy = { [weak model] in model?.canCopy ?? false }
+        canvas.canPaste = { [weak model] in model?.canPaste ?? false }
+        canvas.onSelectField = { [weak model] field in if model?.selectedField != field { model?.selectedField = field } }
+        canvas.onToggleDocument = { [weak model] id in model?.toggleDocument(id) }
         model.canvas = canvas
         model.push(to: canvas, fit: true)
         return canvas
@@ -513,6 +591,13 @@ struct InspectorView: View {
                         shortcut("Find", "⌘F")
                         shortcut("Diagrams", "⌘[ and ⌘] switch")
                         shortcut("Focus table", "double-click")
+                        if model.canEdit {
+                            shortcut("Edit", "click a table, field or line, then use the list here, the bar above or the right mouse button")
+                            shortcut("Connect", "Relationship in the bar above, then click one field or header and the other")
+                            shortcut("Delete", "⌫ deletes what is selected")
+                        } else {
+                            shortcut("Edit", "⌘E turns editing on and off")
+                        }
                         shortcut("Select", "drag a rectangle; ⌘/⇧-click; ⌘A")
                         shortcut("Move", "drag, or arrow keys (⇧ = 10 pt)")
                         shortcut("Relationship", "click a line; double-click to show both ends")
@@ -597,17 +682,22 @@ private struct TableInspector: View {
     var body: some View {
         let refs = model.schema.refs.enumerated().filter { $0.element.from.table == table.id || $0.element.to.table == table.id }
         let database = model.schema.database(of: table)
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 8) {
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(Color(nsColor: model.style?.headerColors[table.id] ?? Palette.neutral))
-                        .frame(width: 14, height: 14)
-                    (table.schema.map { Text($0 + ".").foregroundStyle(.secondary) } ?? Text(""))
-                        .font(.title3.weight(.semibold))
-                        + Text(table.schema == nil ? table.localName : table.name).font(.title3.weight(.semibold))
+                if model.canEdit {
+                    TableHeaderForm(model: model, table: table)
+                } else {
+                    HStack(spacing: 8) {
+                        RoundedRectangle(cornerRadius: 4)
+                            .fill(Color(nsColor: model.style?.headerColors[table.id] ?? Palette.neutral))
+                            .frame(width: 14, height: 14)
+                        (table.schema.map { Text($0 + ".").foregroundStyle(.secondary) } ?? Text(""))
+                            .font(.title3.weight(.semibold))
+                            + Text(table.schema == nil ? table.localName : table.name).font(.title3.weight(.semibold))
+                    }
+                    .textSelection(.enabled)
                 }
-                .textSelection(.enabled)
                 if let database {
                     HStack(spacing: 6) {
                         if table.kind == .embed { Badge(text: "embedded") } else { EngineBadge(engine: database.engine) }
@@ -619,9 +709,9 @@ private struct TableInspector: View {
                     }
                 }
                 if let groups = model.style?.groupsOf[table.id] {
-                    Label(groups.joined(separator: ", "), systemImage: "square.dashed").font(.callout).foregroundStyle(.secondary)
+                    Label((groups.count == 1 ? "Group: " : "Groups: ") + groups.joined(separator: ", "), systemImage: "folder").font(.callout).foregroundStyle(.secondary)
                 }
-                if let note = table.note {
+                if let note = table.note, !model.canEdit {
                     Text(note).font(.callout).textSelection(.enabled)
                         .padding(10).frame(maxWidth: .infinity, alignment: .leading)
                         .background(RoundedRectangle(cornerRadius: 8).fill(.quaternary.opacity(0.5)))
@@ -655,14 +745,16 @@ private struct TableInspector: View {
                 }
 
                 section(isMongo ? "Fields" : "Columns")
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(table.columns.enumerated()), id: \.offset) { _, c in
-                        ColumnRow(column: c, typeText: model.schema.fieldType(c), enumType: model.schema.enumType(of: c),
+                if model.canEdit { FieldList(model: model, table: table).id(table.id) }
+                else { VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(table.columns.enumerated()), id: \.offset) { i, c in
+                        let field = model.schema.field(i, of: table)
+                        ColumnRow(depth: field.depth, isNested: field.document != nil, column: c, typeText: model.schema.fieldType(c), enumType: model.schema.enumType(of: c),
                                   options: SchemaText.columnOptions(of: c), isMongo: isMongo, embed: c.embed.flatMap { model.schema.file.tables.indices.contains($0) ? model.schema.file.tables[$0] : nil },
                                   onSelect: { model.select($0, focus: true) }, onSelectEnum: { model.selectEnum($0) }, canSelect: { model.schema.table(id: $0) != nil })
                         Divider().opacity(0.5)
                     }
-                }
+                } }
 
                 let embedded = model.schema.embeds(in: table)
                 if !embedded.isEmpty {
@@ -733,6 +825,8 @@ private struct TableInspector: View {
                 }
             }
             .padding(16)
+        }
+        .onChange(of: model.selectedField) { _, field in if let field { proxy.scrollTo(field) } }
         }
     }
 
@@ -997,6 +1091,10 @@ private func optionSymbol(_ name: String) -> String {
 }
 
 private struct ColumnRow: View {
+    /// How deep in the documents of the table the field is.
+    let depth: Int
+    /// The fields of its document are the rows below.
+    let isNested: Bool
     let column: SchmColumn
     let typeText: String
     let enumType: SchmEnum?
@@ -1026,7 +1124,7 @@ private struct ColumnRow: View {
             if !flags.isEmpty {
                 Text(flags.joined(separator: " · ")).font(.caption).foregroundStyle(.tertiary)
             }
-            if let embed {
+            if let embed, !isNested {
                 Button { onSelect(embed.id) } label: {
                     Label(embed.isInlineEmbed
                           ? "\(column.ty.arrayDims > 0 ? "Array of subdocuments" : "One embedded document") (\(embed.displayName))"
@@ -1057,6 +1155,7 @@ private struct ColumnRow: View {
             }
         }
         .padding(.vertical, 6)
+        .padding(.leading, CGFloat(depth) * Metrics.indent)
     }
 }
 

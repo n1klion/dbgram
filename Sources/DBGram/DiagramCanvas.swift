@@ -1,6 +1,7 @@
 import AppKit
 import DBGramCore
 import SchmKit
+import SwiftUI
 
 /// One cached bitmap per table. It is redrawn only when its content, theme or resolution changes,
 /// never while panning, zooming or dragging.
@@ -39,6 +40,27 @@ final class DiagramCanvas: NSView {
     /// Tables were dragged or nudged: positions before and after, for the tables that moved.
     var onTablesMoved: ((_ old: [String: CGPoint], _ new: [String: CGPoint], _ isNudge: Bool) -> Void)?
     var onViewportChanged: ((CGFloat, CGPoint) -> Void)?
+    /// Whether the diagram can be edited.
+    var canEdit: (() -> Bool)?
+    /// A field was clicked while editing is on, or the selection moved away from it.
+    var onSelectField: ((FieldID?) -> Void)?
+    /// The arrow of a field that holds a document was clicked.
+    var onToggleDocument: ((_ id: String) -> Void)?
+    /// Both ends of a new relationship were clicked.
+    var onConnect: ((RefSpec) -> Void)?
+    /// Choosing the ends of a relationship started or ended.
+    var onConnecting: ((Bool) -> Void)?
+    /// The Delete key.
+    var onRemoveSelection: (() -> Void)?
+    /// ⌥↑ and ⌥↓ on a field.
+    var onMoveField: ((FieldID, _ step: Int) -> Void)?
+    /// ⌘C and ⌘V, and whether they can be done now.
+    var onCopy: (() -> Void)?
+    var onPaste: (() -> Void)?
+    var canCopy: (() -> Bool)?
+    var canPaste: (() -> Bool)?
+    /// The menu for what was right-clicked; forms that it opens point at `rect`.
+    var contextMenu: ((_ target: MenuTarget, _ rect: CGRect) -> NSMenu)?
 
     private(set) var scene: DiagramScene?
     private(set) var zoom: CGFloat = 1
@@ -76,6 +98,8 @@ final class DiagramCanvas: NSView {
         case ref(Int)
     }
     private var currentFocus: Focus? {
+        // Any table can be the target of a new relationship, so none is dimmed.
+        if connection != nil { return nil }
         if let hovered { return .tables([hovered]) }
         if let selectedRef { return .ref(selectedRef) }
         return selectedTables.isEmpty ? nil : .tables(selectedTables)
@@ -103,7 +127,28 @@ final class DiagramCanvas: NSView {
     private var spaceHeld = false
     private let marqueeLayer = CAShapeLayer()
 
+    /// One column on a card; -1 is the header.
+    private struct Row: Equatable {
+        var table: String
+        var index: Int
+    }
+    /// The field that the edit bar works on.
+    private var selectedField: Row?
+    /// A relationship being made: one click picks each end.
+    private struct Connection {
+        var from: Row?
+        var target: Row?
+        /// In the view; nil while it is outside.
+        var pointer: CGPoint?
+    }
+    private var connection: Connection?
+    private let connectorLayer = CAShapeLayer()
+    private let connectionLayer = CAShapeLayer()
+    private let connectionTarget = CALayer()
+    private var connectionLabel: TooltipView?
+
     private var drag: Drag?
+    private weak var formPopover: NSPopover?
 
     static let minZoom: CGFloat = 0.04
     static let maxZoom: CGFloat = 4
@@ -123,6 +168,15 @@ final class DiagramCanvas: NSView {
             l.bounds = .zero
             world.addSublayer(l)
         }
+        for l in [connectionLayer, connectorLayer] {
+            l.isHidden = true
+            l.actions = ["path": NSNull(), "hidden": NSNull(), "lineWidth": NSNull()]
+            world.addSublayer(l)
+        }
+        connectionLayer.fillColor = nil
+        connectionLayer.lineCap = .round
+        connectionTarget.cornerRadius = 5
+        connectionTarget.borderWidth = 1
         root.addSublayer(world)
         marqueeLayer.lineWidth = 1
         marqueeLayer.isHidden = true
@@ -160,8 +214,10 @@ final class DiagramCanvas: NSView {
     /// Installs a new scene. Table layers whose table didn't change are reused as-is.
     func load(_ newScene: DiagramScene) {
         stopSlide()
+        cancelConnection()
         let oldCards = scene.map { old in Dictionary(old.schema.tables.map { ($0.id, old.schema.card($0)) }, uniquingKeysWith: { a, _ in a }) } ?? [:]
         let oldStyle = scene?.style
+        let oldField = selectedField.flatMap(fieldID)
         let oldRef = selectedRef.flatMap { i in scene.flatMap { i < $0.schema.refs.count ? $0.schema.refs[i] : nil } }
         scene = newScene
 
@@ -199,12 +255,19 @@ final class DiagramCanvas: NSView {
             rebuildGroups()
         }
         selectedTables = selectedTables.filter { newScene.schema.table(id: $0) != nil }
+        // A renamed table has a new id: forget the old one.
+        if let h = hovered, newScene.schema.table(id: h) == nil { hovered = nil }
+        if case .tables(_, let origins, _, _) = drag, origins.keys.contains(where: { newScene.schema.table(id: $0) == nil }) { drag = nil }
         if let s = selection, !selectedTables.contains(s) { selection = nil }
         // The same relationship may have moved to another index (or another line) after an edit.
-        let newRef = oldRef.flatMap { old in newScene.schema.refs.firstIndex { $0.from == old.from && $0.to == old.to } }
+        let newRef = oldRef.flatMap { old in newScene.schema.refs.firstIndex { $0.kind == old.kind && $0.from.isSame(as: old.from) && $0.to.isSame(as: old.to) } }
         if newRef != selectedRef {
             selectedRef = newRef
             onSelectRef?(newRef)
+        }
+        if let oldField {
+            selectedField = newScene.schema.row(of: oldField.column, in: oldField.table).map { Row(table: $0.card, index: $0.row) }
+            if selectedField == nil { onSelectField?(nil) }
         }
         updateRowHighlights()
         applySelectionRing()
@@ -373,11 +436,14 @@ final class DiagramCanvas: NSView {
         withoutAnimation {
             rowHighlights.forEach { $0.removeFromSuperlayer() }
             rowHighlights = []
-            guard let i = selectedRef, let scene, i < scene.schema.refs.count else { return }
-            let ref = scene.schema.refs[i]
-            for end in [ref.from, ref.to] {
-                guard let layer = tableLayers[end.table] else { continue }
-                for row in end.columnIndexes {
+            guard let scene else { return }
+            var rows: [(table: String, indexes: [Int])] = selectedField.map { [($0.table, [$0.index])] } ?? []
+            if let i = selectedRef, i < scene.schema.refs.count {
+                rows = [scene.schema.refs[i].from, scene.schema.refs[i].to].map { ($0.table, $0.columnIndexes) }
+            }
+            for (table, indexes) in rows {
+                guard let layer = tableLayers[table] else { continue }
+                for row in indexes {
                     let h = CALayer()
                     h.frame = CGRect(x: 3, y: Metrics.headerHeight + CGFloat(row) * Metrics.rowHeight + 1,
                                      width: layer.bounds.width - 6, height: Metrics.rowHeight - 2)
@@ -467,6 +533,7 @@ final class DiagramCanvas: NSView {
         }
         world.setAffineTransform(CGAffineTransform(a: zoom, b: 0, c: 0, d: zoom, tx: offset.x, ty: offset.y))
         CATransaction.commit()
+        if connection != nil { showConnection() }
         hideTooltip()
         scheduleSettle(delay: animated ? 0.3 : 0.12)
     }
@@ -505,6 +572,14 @@ final class DiagramCanvas: NSView {
         setViewport(zoom: z, offset: CGPoint(x: bounds.midX - r.midX * z, y: bounds.midY - r.midY * z), animated: true)
     }
 
+    /// Scrolls a table into the middle of the view at the same zoom, unless it is already in full view.
+    func reveal(_ id: String) {
+        guard let scene, scene.schema.table(id: id) != nil else { return }
+        let r = scene.rect(id)
+        guard !visibleWorldRect.insetBy(dx: 20, dy: 20).contains(r) else { return }
+        setViewport(zoom: zoom, offset: CGPoint(x: bounds.midX - r.midX * zoom, y: bounds.midY - r.midY * zoom), animated: true)
+    }
+
     func select(_ id: String?) {
         setSelection(id.map { [$0] } ?? [], primary: id)
     }
@@ -526,6 +601,7 @@ final class DiagramCanvas: NSView {
         let tables = tables.filter { scene.schema.table(id: $0) != nil }
         let primary = primary.flatMap { tables.contains($0) ? $0 : nil }
             ?? (tables.isEmpty ? nil : scene.schema.tables.first { tables.contains($0.id) }?.id)
+        if let f = selectedField, tables != [f.table] { selectField(nil) }
         if selectedRef != nil {
             selectedRef = nil
             updateRowHighlights()
@@ -540,6 +616,10 @@ final class DiagramCanvas: NSView {
     }
 
     /// Edit → Select All (⌘A) while the diagram has focus.
+    @objc func copy(_ sender: Any?) { onCopy?() }
+
+    @objc func paste(_ sender: Any?) { onPaste?() }
+
     override func selectAll(_ sender: Any?) {
         guard let scene else { return }
         setSelection(Set(scene.schema.tables.map(\.id)), primary: selection)
@@ -549,6 +629,7 @@ final class DiagramCanvas: NSView {
     func selectRef(_ i: Int?, reveal: Bool = false) {
         guard let scene else { return }
         let i = i.flatMap { $0 < scene.schema.refs.count ? $0 : nil }
+        if i != nil { selectField(nil) }
         if i != nil, !selectedTables.isEmpty {
             selection = nil
             selectedTables = []
@@ -567,13 +648,32 @@ final class DiagramCanvas: NSView {
         }
     }
 
+    /// Selects one field of the file, with the table that shows it.
+    func selectField(_ id: FieldID?) {
+        let row = id.flatMap { scene?.schema.row(of: $0.column, in: $0.table) }.map { Row(table: $0.card, index: $0.row) }
+        if let row { select(row.table) }
+        guard row != selectedField else { return }
+        selectedField = row
+        updateRowHighlights()
+        onSelectField?(row.flatMap(fieldID))
+    }
+
+    private func fieldID(_ row: Row) -> FieldID? {
+        guard let schema = scene?.schema, let t = schema.table(id: row.table), t.columns.indices.contains(row.index) else { return nil }
+        return FieldID(table: schema.field(row.index, of: t).table, column: t.columns[row.index].name)
+    }
+
     func clearSelection() {
         select(nil)
         onClear?()
     }
 
-    private func toWorld(_ p: CGPoint) -> CGPoint {
+    func toWorld(_ p: CGPoint) -> CGPoint {
         CGPoint(x: (p.x - offset.x) / zoom, y: (p.y - offset.y) / zoom)
+    }
+
+    private func toView(_ r: CGRect) -> CGRect {
+        CGRect(x: r.minX * zoom + offset.x, y: r.minY * zoom + offset.y, width: r.width * zoom, height: r.height * zoom)
     }
 
     var visibleWorldRect: CGRect {
@@ -666,8 +766,13 @@ final class DiagramCanvas: NSView {
         window?.makeFirstResponder(self)
         hideTooltip()
         let p = convert(e.locationInWindow, from: nil)
+        if e.modifierFlags.contains(.control) { showContextMenu(at: p); return }
         let extend = !e.modifierFlags.intersection([.shift, .command]).isEmpty
-        if let id = hitTable(p) {
+        if connection != nil, !spaceHeld {
+            if hitTable(p) == nil { startPan(at: p) } else { pickEnd(at: p) }
+        } else if !extend, let document = document(at: p) {
+            onToggleDocument?(document)
+        } else if let id = hitTable(p) {
             if e.clickCount == 2, !extend { focus(table: id); return }
             var collapse: String?
             if extend {
@@ -680,6 +785,7 @@ final class DiagramCanvas: NSView {
                 collapse = id
             } else {
                 select(id)
+                selectField(canEdit?() == true ? row(at: p, in: id).flatMap(fieldID) : nil)
             }
             finishSlide()
             guard let scene else { return }
@@ -699,15 +805,60 @@ final class DiagramCanvas: NSView {
         }
     }
 
+    /// Opens a form next to a part of the diagram; the form closes it when it is done.
+    func present<Form: View>(at rect: CGRect, @ViewBuilder _ form: (_ close: @escaping () -> Void) -> Form) {
+        let popover = NSPopover()
+        popover.behavior = .transient
+        popover.contentViewController = NSHostingController(rootView: form { [weak popover] in popover?.close() })
+        popover.show(relativeTo: rect.intersection(bounds.insetBy(dx: 1, dy: 1)), of: self, preferredEdge: .maxY)
+        formPopover = popover
+    }
+
+    // MARK: context menu
+
+    private func showContextMenu(at p: CGPoint) { menu(at: p)?.popUp(positioning: nil, at: p, in: self) }
+
+    /// Selects what is under a point, like a click, and makes its menu.
+    func menu(at p: CGPoint) -> NSMenu? {
+        guard let scene else { return nil }
+        hideTooltip()
+        if let id = hitTable(p) {
+            if selectedTables.contains(id), selectedTables.count > 1 { return contextMenu?(.table(id), toView(scene.rect(id))) }
+            let row = row(at: p, in: id)
+            select(id)
+            let field = row.flatMap(fieldID)
+            selectField(canEdit?() == true ? field : nil)
+            if let row, let field {
+                let top = scene.rect(id).minY + TableRenderer.rowCenterY(row.index) - Metrics.rowHeight / 2
+                return contextMenu?(.field(field), toView(CGRect(x: scene.rect(id).minX, y: top, width: scene.rect(id).width, height: Metrics.rowHeight)))
+            }
+            let header = CGRect(origin: scene.rect(id).origin, size: CGSize(width: scene.rect(id).width, height: Metrics.headerHeight))
+            return contextMenu?(.table(id), toView(header))
+        }
+        let point = CGRect(x: p.x - 2, y: p.y - 2, width: 4, height: 4)
+        if let edge = hitEdge(p) {
+            selectRef(edge)
+            return contextMenu?(.ref(edge), point)
+        }
+        clearSelection()
+        return contextMenu?(.background, point)
+    }
+
     private func startPan(at p: CGPoint) {
         drag = .pan(start: p, offset: offset, edge: nil)
         NSCursor.closedHand.push()
     }
 
-    // Right- or middle-button drag pans too.
+    // Right- or middle-button drag pans too. A right click ends making a relationship.
     override func rightMouseDown(with e: NSEvent) { hideTooltip(); startPan(at: convert(e.locationInWindow, from: nil)) }
     override func rightMouseDragged(with e: NSEvent) { mouseDragged(with: e) }
-    override func rightMouseUp(with e: NSEvent) { mouseUp(with: e) }
+    override func rightMouseUp(with e: NSEvent) {
+        let p = convert(e.locationInWindow, from: nil)
+        guard case .pan(let start, _, _) = drag, hypot(p.x - start.x, p.y - start.y) < 3 else { mouseUp(with: e); return }
+        NSCursor.pop()
+        drag = nil
+        if connection != nil { cancelConnection() } else { showContextMenu(at: p) }
+    }
     override func otherMouseDown(with e: NSEvent) { rightMouseDown(with: e) }
     override func otherMouseDragged(with e: NSEvent) { mouseDragged(with: e) }
     override func otherMouseUp(with e: NSEvent) { mouseUp(with: e) }
@@ -736,7 +887,7 @@ final class DiagramCanvas: NSView {
             NSCursor.pop()
             let p = convert(e.locationInWindow, from: nil)
             // A click (not a drag): select the line under it, or clear the selection.
-            if hypot(p.x - start.x, p.y - start.y) < 3 {
+            if connection == nil, hypot(p.x - start.x, p.y - start.y) < 3 {
                 if let edge { selectRef(edge) } else { clearSelection() }
             }
         case .tables(_, let origins, let collapse, let moved):
@@ -839,6 +990,12 @@ final class DiagramCanvas: NSView {
 
     override func mouseMoved(with e: NSEvent) {
         let p = convert(e.locationInWindow, from: nil)
+        if connection != nil {
+            if !spaceHeld { NSCursor.crosshair.set() }
+            connection?.pointer = p
+            showConnection()
+            return
+        }
         let id = hitTable(p)
         if id != hovered {
             hovered = id
@@ -852,7 +1009,155 @@ final class DiagramCanvas: NSView {
         if let edge { updateEdgeTooltip(at: p, ref: edge) } else { updateTooltip(at: p, table: id) }
     }
 
+    /// Drops an edit that is not finished.
+    func stopEditing() {
+        formPopover?.close()
+        cancelConnection()
+    }
+
+    // MARK: making a relationship
+
+    private static let connectorRadius: CGFloat = 5
+
+    /// The document whose arrow is under a point.
+    private func document(at p: CGPoint) -> String? {
+        guard let id = hitTable(p), let scene, let table = scene.schema.table(id: id) else { return nil }
+        let w = toWorld(p), r = scene.rect(id)
+        return TableRenderer.disclosure(at: CGPoint(x: w.x - r.minX, y: w.y - r.minY), card: scene.schema.card(table))
+            .flatMap { scene.schema.field($0, of: table).document }
+    }
+
+    private func row(at p: CGPoint, in id: String) -> Row? {
+        guard let scene, let table = scene.schema.table(id: id) else { return nil }
+        return TableRenderer.row(at: toWorld(p).y - scene.rect(id).minY, in: table).map { Row(table: id, index: $0) }
+    }
+
+    /// The dot at the start of a field or a header, in world coordinates.
+    private func connector(_ row: Row) -> CGPoint {
+        guard let r = scene?.rect(row.table) else { return .zero }
+        return CGPoint(x: r.minX, y: row.index < 0 ? r.minY + Metrics.headerHeight / 2 : r.minY + TableRenderer.rowCenterY(row.index))
+    }
+
+    /// Starts making a relationship: the next clicks pick its ends, or the second one when `field` is given.
+    func startConnecting(from field: FieldID? = nil, table: String? = nil) {
+        guard canEdit?() == true, let scene else { return }
+        stopEditing()
+        let row = field.flatMap { scene.schema.row(of: $0.column, in: $0.table) }.map { Row(table: $0.card, index: $0.row) } ?? table.map { Row(table: $0, index: -1) }
+        connection = Connection(from: row.flatMap { self.field(of: $0) == nil ? nil : $0 })
+        if hovered != nil { hovered = nil }
+        hideTooltip()
+        window?.makeFirstResponder(self)
+        applyHighlight()
+        if let window { connection?.pointer = convert(window.mouseLocationOutsideOfEventStream, from: nil) }
+        showConnection()
+        onConnecting?(true)
+    }
+
+    /// The field an end stands for: the header of a table is its key.
+    private func field(of row: Row) -> FieldID? {
+        if row.index >= 0 { return fieldID(row) }
+        return scene?.schema.table(id: row.table)?.primaryKey().first.flatMap { fieldID(Row(table: row.table, index: $0)) }
+    }
+
+    /// What a click at this point picks.
+    private func end(at p: CGPoint) -> Row? {
+        guard let id = hitTable(p), let row = row(at: p, in: id), let field = field(of: row), field != connection?.from.flatMap(field(of:)) else { return nil }
+        return row
+    }
+
+    private func pickEnd(at p: CGPoint) {
+        guard let row = end(at: p) else { return }
+        guard let from = connection?.from else {
+            connection = Connection(from: row, pointer: p)
+            showConnection()
+            return
+        }
+        let spec = spec(from, row)
+        cancelConnection()
+        if let spec { onConnect?(spec) }
+    }
+
+    private func spec(_ a: Row, _ b: Row) -> RefSpec? {
+        guard let file = scene?.schema.file, let a = field(of: a), let b = field(of: b) else { return nil }
+        return file.refSpec(connecting: .init(table: a.table, columns: [a.column]), with: .init(table: b.table, columns: [b.column]))
+    }
+
+    /// Marks the field or header under the pointer with a dot, draws the line from the first end and names both.
+    private func showConnection() {
+        guard let connection, let scene else { return }
+        let target = connection.pointer.flatMap(end(at:)), from = connection.from
+        self.connection?.target = target
+        withoutAnimation {
+            let dots = CGMutablePath(), r = Self.connectorRadius
+            for c in [from, target].compactMap({ $0 }).map(connector) { dots.addEllipse(in: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)) }
+            connectorLayer.path = dots
+            connectorLayer.fillColor = theme.accent.cgColor
+            connectorLayer.strokeColor = NSColor.white.cgColor
+            connectorLayer.lineWidth = 1.5
+            connectorLayer.isHidden = false
+
+            connectionLayer.isHidden = from == nil || connection.pointer == nil
+            if let from, let pointer = connection.pointer {
+                let a = connector(from), b = target.map(connector) ?? toWorld(pointer), path = CGMutablePath()
+                let reach = min(80, max(24, hypot(b.x - a.x, b.y - a.y) / 2))
+                path.move(to: a)
+                path.addCurve(to: b, control1: CGPoint(x: a.x - reach, y: a.y), control2: target == nil ? b : CGPoint(x: b.x - reach, y: b.y))
+                connectionLayer.path = path
+                connectionLayer.strokeColor = theme.accent.cgColor
+                connectionLayer.lineWidth = 2 / min(1, zoom)
+                connectionLayer.lineDashPattern = target == nil ? [6, 5] : nil
+            }
+            connectionTarget.removeFromSuperlayer()
+            if let target, let layer = tableLayers[target.table] {
+                connectionTarget.frame = target.index < 0 ? CGRect(x: 3, y: 3, width: layer.bounds.width - 6, height: Metrics.headerHeight - 6)
+                    : CGRect(x: 3, y: Metrics.headerHeight + CGFloat(target.index) * Metrics.rowHeight + 1, width: layer.bounds.width - 6, height: Metrics.rowHeight - 2)
+                connectionTarget.backgroundColor = theme.accent.withAlphaComponent(0.3).cgColor
+                connectionTarget.borderColor = theme.accent.cgColor
+                layer.addSublayer(connectionTarget)
+            }
+        }
+        func name(_ table: String, _ column: String) -> String { "\(RelationText.name(table, model: scene.schema)).\(column)" }
+        let text: String
+        if let from, let target, let spec = spec(from, target) {
+            text = "\(name(spec.from.table, spec.from.columns[0])) → \(name(spec.to.table, spec.to.columns[0]))"
+        } else if let from, let start = field(of: from) {
+            text = "\(name(start.table, start.column)) → click a field or a header (Esc cancels)"
+        } else if let target, let start = field(of: target) {
+            text = "Start at \(name(start.table, start.column))"
+        } else {
+            text = "Click a field or a header to start (Esc cancels)"
+        }
+        showConnectionLabel(text, at: connection.pointer)
+    }
+
+    private func showConnectionLabel(_ text: String, at p: CGPoint?) {
+        if connectionLabel?.key != text {
+            connectionLabel?.removeFromSuperview()
+            let label = TooltipView(text: NSAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor.labelColor]), key: text)
+            addSubview(label)
+            connectionLabel = label
+        }
+        guard let label = connectionLabel else { return }
+        label.isHidden = p == nil
+        guard let p else { return }
+        label.setFrameOrigin(CGPoint(x: max(8, min(p.x + 16, bounds.width - label.frame.width - 8)), y: max(8, min(p.y + 20, bounds.height - label.frame.height - 8))))
+    }
+
+    func cancelConnection() {
+        guard connection != nil else { return }
+        connection = nil
+        connectorLayer.isHidden = true
+        connectionLayer.isHidden = true
+        connectionTarget.removeFromSuperlayer()
+        connectionLabel?.removeFromSuperview()
+        connectionLabel = nil
+        applyHighlight()
+        if !spaceHeld { NSCursor.arrow.set() }
+        onConnecting?(false)
+    }
+
     override func mouseExited(with e: NSEvent) {
+        if connection != nil { connection?.pointer = nil; showConnection() }
         if hovered != nil { hovered = nil; applyHighlight() }
         if hoveredEdge != nil { hoveredEdge = nil; NSCursor.arrow.set() }
         hideTooltip()
@@ -864,12 +1169,21 @@ final class DiagramCanvas: NSView {
             return
         }
         let arrows: [UInt16: CGPoint] = [123: CGPoint(x: -1, y: 0), 124: CGPoint(x: 1, y: 0), 125: CGPoint(x: 0, y: 1), 126: CGPoint(x: 0, y: -1)]
+        if e.modifierFlags.contains(.option), e.keyCode == 125 || e.keyCode == 126, canEdit?() == true, let field = selectedField.flatMap(fieldID) {
+            onMoveField?(field, e.keyCode == 126 ? -1 : 1)
+            return
+        }
         if let dir = arrows[e.keyCode], !selectedTables.isEmpty {
             nudge(by: dir, step: e.modifierFlags.contains(.shift) ? 10 : 1)
             return
         }
+        if e.keyCode == 51 || e.keyCode == 117, canEdit?() == true, selectedRef != nil || !selectedTables.isEmpty {
+            onRemoveSelection?()
+            return
+        }
         switch e.charactersIgnoringModifiers {
-        case "\u{1B}": clearSelection()  // Esc
+        case "\u{1B}":  // Esc
+            if connection != nil { cancelConnection() } else { clearSelection() }
         case "f" where e.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty: zoomToFit()
         default: super.keyDown(with: e)
         }
@@ -1002,4 +1316,14 @@ final class TooltipView: NSVisualEffectView {
     }
 
     required init?(coder: NSCoder) { fatalError() }
+}
+
+extension DiagramCanvas: NSMenuItemValidation {
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        switch item.action {
+        case #selector(copy(_:)): canCopy?() ?? false
+        case #selector(paste(_:)): canPaste?() ?? false
+        default: true
+        }
+    }
 }

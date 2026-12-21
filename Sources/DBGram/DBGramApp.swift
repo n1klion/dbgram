@@ -49,6 +49,8 @@ struct DBGramApp: App {
                 Button("Next Diagram") { actions?.nextView() }.keyboardShortcut("]")
                 Button("Previous Diagram") { actions?.previousView() }.keyboardShortcut("[")
                 Divider()
+                Button("Toggle Editing") { actions?.toggleEditing() }.keyboardShortcut("e")
+                Button("Show Objects Inside Cards or Beside Them") { actions?.toggleNesting() }
                 Button("Toggle Inspector") { actions?.toggleInspector() }.keyboardShortcut("i", modifiers: [.command, .option])
                 Divider()
             }
@@ -154,7 +156,18 @@ enum Opener {
             openWindow(value: url)
         } else {
             pending.append(url)
+            DispatchQueue.main.async { requestWindow() }
         }
+    }
+
+    /// Launching with a file makes SwiftUI skip its first window, the one that would take the file;
+    /// a reopen event, as from a click in the Dock, makes it create one.
+    private static func requestWindow() {
+        guard !pending.isEmpty, !NSApp.windows.contains(where: \.isVisible) else { return }
+        let reopen = NSAppleEventDescriptor(eventClass: AEEventClass(kCoreEventClass), eventID: AEEventID(kAEReopenApplication),
+                                            targetDescriptor: .currentProcess(), returnID: AEReturnID(kAutoGenerateReturnID),
+                                            transactionID: AETransactionID(kAnyTransactionID))
+        _ = try? reopen.sendEvent(options: .noReply, timeout: TimeInterval(kAEDefaultTimeout))
     }
 
     static func takePending() -> URL? {
@@ -182,6 +195,8 @@ final class WindowActions {
     var zoomFit: () -> Void = {}
     var zoomActual: () -> Void = {}
     var toggleInspector: () -> Void = {}
+    var toggleEditing: () -> Void = {}
+    var toggleNesting: () -> Void = {}
 }
 
 struct WindowActionsKey: FocusedValueKey { typealias Value = WindowActions }

@@ -67,6 +67,60 @@ final class MongoTests: XCTestCase {
         XCTAssertEqual(m.table(id: "app.users")?.isInlineEmbed, false)
     }
 
+    // MARK: documents as rows of a card
+
+    private func tree(_ src: String, closed: Set<String> = []) throws -> DiagramModel {
+        try XCTUnwrap(DiagramModel(file: SchmKit.parse(src), source: src, nested: true, closed: closed))
+    }
+
+    func testInlineDocumentsAreRowsOfTheirCollection() throws {
+        let m = try tree(nested)
+        XCTAssertEqual(m.tables.map(\.id), ["app.users", "app.orgs", "app.logs", "app.Address", "app.Unused", "app.active"])
+        let users = try XCTUnwrap(m.table(id: "app.users")), card = m.card(users)
+        let rows = users.columns.indices.map { String(repeating: " ", count: card.depth($0)) + users.columns[$0].name }
+        XCTAssertEqual(rows, ["_id", "email", "created", "expireAt", "uid", "loc", "home", "work", "profile", " bio", " links", "  url", "sessions", " token", " geo", "  lat"])
+        XCTAssertEqual(card.isOpen(8), true)
+        XCTAssertNil(card.isOpen(6))
+        XCTAssertEqual(m.field(11, of: users), CardField(table: "app.users.profile.links", column: 0, depth: 2))
+        XCTAssertEqual(m.row(of: "lat", in: "app.users.sessions.geo")?.row, 15)
+        XCTAssertEqual(m.card(holding: "app.users.sessions.geo"), "app.users")
+        XCTAssertEqual(m.refs.filter { $0.kind == .embedding }.map(\.to.table), ["app.Address", "app.Address", "app.Address"])
+        XCTAssertEqual(m.layoutGraph.embedParents, ["app.Address": "app.users"])
+    }
+
+    func testAClosedDocumentHidesItsFields() throws {
+        let m = try tree(nested, closed: ["app.users.profile", "app.users.sessions.geo"])
+        let users = try XCTUnwrap(m.table(id: "app.users"))
+        XCTAssertEqual(users.columns.suffix(4).map(\.name), ["profile", "sessions", "token", "geo"])
+        XCTAssertEqual(m.card(users).isOpen(8), false)
+        XCTAssertNil(m.row(of: "url", in: "app.users.profile.links"))
+    }
+
+    func testRelationshipsOfFieldsInDocuments() throws {
+        let src = "mongodb a {\n  collection o { _id ObjectId [pk], by { user ObjectId [ref: > u] } }\n  collection u { _id ObjectId [pk] }\n  group g { o }\n}\n"
+        let plain = try model(src), open = try tree(src), closed = try tree(src, closed: ["a.o.by"])
+        let written = try XCTUnwrap(plain.refs.first { $0.kind == .reference }).spec
+        for (m, row) in [(open, 2), (closed, 1)] {
+            let r = try XCTUnwrap(m.refs.first)
+            XCTAssertEqual(m.refs.count, 1)
+            XCTAssertEqual(r.from.table, "a.o")
+            XCTAssertEqual(r.from.columns, ["by.user"])
+            XCTAssertEqual(r.from.columnIndexes, [row])
+            XCTAssertEqual(r.spec, written)
+            XCTAssertEqual(m.findRef("a.o.by.user"), 0)
+            XCTAssertEqual(m.groups.map(\.tableIDs), [["a.o"]])
+        }
+        XCTAssertTrue(try XCTUnwrap(open.refs.first).from.isSame(as: try XCTUnwrap(closed.refs.first).from))
+    }
+
+    func testFilesWithoutInlineDocumentsAreUnchanged() throws {
+        let src = "postgres p { table a { id int [pk] }, table b { a_id int [ref: > a.id] } }"
+        let a = try model(src), b = try tree(src)
+        XCTAssertEqual(a.tables, b.tables)
+        XCTAssertEqual(a.refs, b.refs)
+        XCTAssertEqual(a.tables.map(a.card), b.tables.map(b.card))
+    }
+
     func testOwnerCollectionFollowsNestedEmbedsAndTakesTheFirstOfSeveral() throws {
         let m = try model(nested)
         XCTAssertEqual(m.ownerCollection(of: "app.users.profile"), "app.users")

@@ -22,6 +22,8 @@ struct Theme: Equatable {
     var fk: NSColor
     /// Fields that hold an embedded document.
     var embedded: NSColor
+    /// The `[]` of an array.
+    var array: NSColor
     /// The required-field marker (MongoDB).
     var required: NSColor
     var shadowOpacity: Float
@@ -42,6 +44,7 @@ struct Theme: Equatable {
         pk: NSColor(hex: "#D99A0B")!,
         fk: NSColor(hex: "#5B8DEF")!,
         embedded: NSColor(hex: "#0E8F7E")!,
+        array: NSColor(hex: "#2F6FEB")!,
         required: NSColor(hex: "#D9480F")!,
         shadowOpacity: 0.10)
 
@@ -61,6 +64,7 @@ struct Theme: Equatable {
         pk: NSColor(hex: "#F2B84B")!,
         fk: NSColor(hex: "#7EA6F5")!,
         embedded: NSColor(hex: "#3CC8B4")!,
+        array: NSColor(hex: "#5B9BFF")!,
         required: NSColor(hex: "#FF8A5C")!,
         shadowOpacity: 0.45)
 
@@ -105,6 +109,8 @@ enum Metrics {
     static let rowHeight: CGFloat = 26
     static let padding: CGFloat = 12
     static let iconColumn: CGFloat = 20
+    /// How far the fields of an embedded document are moved to the right.
+    static let indent: CGFloat = 16
     static let minWidth: CGFloat = 190
     static let maxWidth: CGFloat = 460
     static let cornerRadius: CGFloat = 10

@@ -445,7 +445,7 @@ You never write these; they follow from what you wrote:
 | Cardinality | the operator | a bar for "one", a crow's foot for "many" at each end |
 | Optional relationship | the foreign key is nullable (no `not null`, no `pk`) | a small hollow circle at that end |
 | Cross-database relationship | the two tables are in different databases | a dashed line in its own color |
-| Embedding | a field typed with an `embed`, or with a body | an embedded document as a dashed box beside its parent, joined by a dashed line from the field; a crow's foot at the embed for arrays (`Name[]`, `object[]`), a bar for a single document |
+| Embedding | a field typed with an `embed`, or with a body | an inline document as indented rows under its field; a named `embed` as a dashed box beside its parent, joined by a dashed line from the field, with a crow's foot at the embed for arrays (`Name[]`), a bar for a single document |
 | Lineage | `from:` and `to:` on views, materialized views | a dotted purple line with an arrowhead where the data arrives |
 | Required / array markers | `not null` / `[]` on MongoDB fields | small markers on the field row (MongoDB only) |
 | Enums | `enum` statements | not drawn on the canvas: listed in the sidebar and shown in the inspector; a column typed with one shows the values in its tooltip |

@@ -44,11 +44,21 @@ enum TableRenderer {
         for (i, c) in table.columns.enumerated() {
             let name = (c.name as NSString).size(withAttributes: [.font: c.pk ? Metrics.pkColumnFont : Metrics.columnFont]).width
             let type = (card.fieldType(i) as NSString).size(withAttributes: [.font: Metrics.typeFont]).width
-            rowWidth = max(rowWidth, Metrics.iconColumn + name + (c.note != nil ? 10 : 0) + CGFloat(card.markers(i).count) * markerWidth + (isRequired(c, card) ? requiredWidth : 0) + 28 + type)
+            rowWidth = max(rowWidth, indent(card, i) + Metrics.iconColumn + name + (c.note != nil ? 10 : 0) + CGFloat(card.markers(i).count) * markerWidth + (isRequired(c, card) ? requiredWidth : 0) + 28 + type)
         }
         let width = min(Metrics.maxWidth, max(Metrics.minWidth, header, rowWidth + Metrics.padding * 2)).rounded(.up)
         let height = Metrics.headerHeight + CGFloat(max(table.columns.count, 1)) * Metrics.rowHeight + 4
         return CGSize(width: width, height: height)
+    }
+
+    /// Fields of an embedded document stand to the right of the field that holds it.
+    private static func indent(_ card: TableCard, _ i: Int) -> CGFloat { CGFloat(card.depth(i)) * Metrics.indent }
+
+    /// The row whose document a click at this point opens or closes.
+    static func disclosure(at p: CGPoint, card: TableCard) -> Int? {
+        guard let row = row(at: p.y, in: card.table), row >= 0, card.isOpen(row) != nil else { return nil }
+        let x = p.x - indent(card, row)
+        return x >= 0 && x < Metrics.padding + Metrics.iconColumn - 2 ? row : nil
     }
 
     static func rowCenterY(_ index: Int) -> CGFloat {
@@ -62,14 +72,38 @@ enum TableRenderer {
         return i < table.columns.count ? i : nil
     }
 
+    private static func titleRect(_ card: TableCard, size: CGSize) -> CGRect {
+        // With a subtitle the title moves up and the subtitle sits under it.
+        let y = card.subtitle == nil ? Metrics.headerHeight / 2 - 9 : 3.5
+        let noteSpace: CGFloat = card.table.note != nil ? 22 : 0
+        return CGRect(x: Metrics.padding, y: y, width: size.width - Metrics.padding * 2 - noteSpace - badgeSpace(card), height: 18)
+    }
+
+    private static func typeRect(_ i: Int, textWidth: CGFloat, size: CGSize) -> CGRect {
+        let width = min(textWidth, (size.width - Metrics.padding * 2 - Metrics.iconColumn) * 0.55)
+        return CGRect(x: size.width - Metrics.padding - width, y: rowCenterY(i) - 7.5, width: width, height: 15)
+    }
+
+    private static func nameRect(_ card: TableCard, _ i: Int, textWidth: CGFloat, before type: CGRect) -> CGRect {
+        let c = card.table.columns[i]
+        let x = Metrics.padding + Metrics.iconColumn + indent(card, i)
+        let maxWidth = type.minX - x - 12 - (c.note != nil ? 10 : 0) - CGFloat(card.markers(i).count) * markerWidth - (isRequired(c, card) ? requiredWidth : 0)
+        return CGRect(x: x, y: rowCenterY(i) - 8, width: max(0, min(textWidth, maxWidth)), height: 16)
+    }
+
     static func headerTextColor(_ header: NSColor) -> NSColor {
-        header.luminance > 0.62 ? NSColor(white: 0.1, alpha: 0.92) : .white
+        guard let c = header.usingColorSpace(.sRGB) else { return .white }
+        let isDark = HeaderText.isDark(onRed: Double(c.redComponent), green: Double(c.greenComponent), blue: Double(c.blueComponent))
+        return isDark ? NSColor(white: 0.1, alpha: 0.92) : .white
     }
 
     /// A required field of a MongoDB document: `not null`, not the `_id`.
     private static func isRequired(_ c: SchmKit.Column, _ card: TableCard) -> Bool {
         card.showsFieldFlags && c.notNull && !c.pk
     }
+
+    /// The length of the `[]` at the end of a type.
+    private static func arrayBrackets(_ type: String) -> Int { type.reversed().prefix { $0 == "[" || $0 == "]" }.count }
 
     /// The title. An inline embed shows its field path: the collection faded, the field in full, `[]` for an array.
     private static func attributedHeader(_ card: TableCard, color: NSColor) -> NSAttributedString {
@@ -149,34 +183,36 @@ enum TableRenderer {
             }
             let mid = top + Metrics.rowHeight / 2
 
-            let icon = CGPoint(x: Metrics.padding + 6, y: mid)
+            for level in 0..<card.depth(i) {
+                ctx.setFillColor(theme.divider.cgColor)
+                ctx.fill(CGRect(x: Metrics.padding + 5.5 + CGFloat(level) * Metrics.indent, y: top, width: 1, height: Metrics.rowHeight))
+            }
+            let icon = CGPoint(x: Metrics.padding + 6 + indent(card, i), y: mid)
             let holdsEmbed = c.embed != nil
-            if c.pk {
+            if let isOpen = card.isOpen(i) {
+                drawSymbol(isOpen ? "chevron.down" : "chevron.right", color: theme.embedded, center: icon, pointSize: 9)
+            } else if c.pk {
                 drawSymbol("key.fill", color: theme.pk, center: icon, pointSize: 9.5)
             } else if c.fk {
                 drawSymbol("link", color: theme.fk, center: icon, pointSize: 9.5)
             } else if holdsEmbed {
-                drawSymbol(c.ty.arrayDims > 0 ? "square.stack.3d.up.fill" : "curlybraces", color: theme.embedded, center: icon, pointSize: 9)
-            } else if card.showsFieldFlags && c.ty.arrayDims > 0 {
-                drawSymbol("square.stack.3d.up", color: theme.secondaryText, center: icon, pointSize: 9)
+                drawSymbol("curlybraces", color: theme.embedded, center: icon, pointSize: 9)
             }
 
-            let type = NSAttributedString(string: card.fieldType(i), attributes: [.font: Metrics.typeFont, .foregroundColor: holdsEmbed ? theme.embedded : card.enumColumns.contains(i) ? theme.enumType : theme.secondaryText])
-            let typeWidth = min(type.size().width, (size.width - Metrics.padding * 2 - Metrics.iconColumn) * 0.55)
-            let typeRect = CGRect(x: size.width - Metrics.padding - typeWidth, y: mid - 7.5, width: typeWidth, height: 15)
+            let type = NSMutableAttributedString(string: card.fieldType(i), attributes: [.font: Metrics.typeFont, .foregroundColor: holdsEmbed ? theme.embedded : card.enumColumns.contains(i) ? theme.enumType : theme.secondaryText])
+            let brackets = arrayBrackets(type.string)
+            if brackets > 0 { type.addAttribute(.foregroundColor, value: theme.array, range: NSRange(location: type.length - brackets, length: brackets)) }
+            let typeRect = typeRect(i, textWidth: type.size().width, size: size)
             type.draw(with: typeRect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
 
             var nameAttrs: [NSAttributedString.Key: Any] = [.font: c.pk ? Metrics.pkColumnFont : Metrics.columnFont, .foregroundColor: textColor]
             if !c.notNull && !c.pk { nameAttrs[.foregroundColor] = textColor.withAlphaComponent(0.82) }
             let name = NSAttributedString(string: c.name, attributes: nameAttrs)
-            let nameX = Metrics.padding + Metrics.iconColumn
-            let required = isRequired(c, card)
-            let maxName = typeRect.minX - nameX - 12 - (c.note != nil ? 10 : 0) - CGFloat(card.markers(i).count) * markerWidth - (required ? requiredWidth : 0)
-            let nameWidth = max(0, min(name.size().width, maxName))
-            name.draw(with: CGRect(x: nameX, y: mid - 8, width: nameWidth, height: 16), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+            let nameRect = nameRect(card, i, textWidth: name.size().width, before: typeRect)
+            name.draw(with: nameRect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
 
-            var after = nameX + nameWidth
-            if required {
+            var after = nameRect.maxX
+            if isRequired(c, card) {
                 NSAttributedString(string: "*", attributes: [.font: Metrics.pkColumnFont, .foregroundColor: theme.required])
                     .draw(at: CGPoint(x: after + 2, y: mid - 7))
                 after += requiredWidth
@@ -201,15 +237,11 @@ enum TableRenderer {
         let titleColor = isWashed(card) ? theme.text : headerTextColor(header)
         let headerText = attributedHeader(card, color: titleColor)
         let badge = badgeSpace(card)
-        let noteSpace: CGFloat = table.note != nil ? 22 : 0
-        // With a subtitle the title moves up and the subtitle sits under it.
-        let titleY = card.subtitle == nil ? Metrics.headerHeight / 2 - 9 : 3.5
-        let titleWidth = size.width - Metrics.padding * 2 - noteSpace - badge
-        headerText.draw(with: CGRect(x: Metrics.padding, y: titleY, width: titleWidth, height: 18),
-                        options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+        let titleRect = titleRect(card, size: size)
+        headerText.draw(with: titleRect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
         if let subtitle = card.subtitle {
             attributedSubtitle(subtitle, color: titleColor)
-                .draw(with: CGRect(x: Metrics.padding, y: 21, width: titleWidth, height: 12), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+                .draw(with: CGRect(x: Metrics.padding, y: 21, width: titleRect.width, height: 12), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
         }
         if table.note != nil {
             drawSymbol("text.bubble.fill", color: titleColor.withAlphaComponent(0.75),

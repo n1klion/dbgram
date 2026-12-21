@@ -4,12 +4,12 @@
 
 extension Diagnostic: Error {}
 
-private struct DbName: Hashable {
+struct DbName: Hashable {
     var db: Int
     var name: String
 }
 
-private struct Names {
+struct Names {
     var databases: [String: Int] = [:]
     /// (database, local name) -> table.
     var local: [DbName: Int] = [:]

@@ -84,7 +84,7 @@ enum ImageExporter {
         let source = try CLI.readSource(a.input)
         let file = SchmKit.parse(source)
         let names = try NameResolver(file: file).resolve(diagram: a.diagram, group: a.group, path: a.input)
-        guard let model = DiagramModel(file: file, view: names.view, source: source) else { return 1 }
+        guard let model = DiagramModel(file: file, view: names.view, source: source, nested: true) else { return 1 }
         let t1 = Date()
         var scene = DiagramScene(schema: model, positions: [:])
         scene.positions = SchemaLayout.compute(graph: model.layoutGraph, sizes: scene.sizes, style: a.style)

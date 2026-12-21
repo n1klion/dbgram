@@ -151,6 +151,25 @@ final class LayoutStoreTests: XCTestCase {
         XCTAssertEqual(other.positions(for: "main"), [:])
     }
 
+    func testRenamedTablesKeepTheirPositionsInEveryDiagram() throws {
+        let dir = tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let doc = URL(fileURLWithPath: "/tmp/some/shop.schm")
+        let store = try XCTUnwrap(LayoutStore(for: doc, directory: dir))
+        let a = CGPoint(x: 1, y: 2), b = CGPoint(x: 3, y: 4), stale = CGPoint(x: 9, y: 9)
+        store.save(positions: ["m.users": a, "m.posts": b, "m.people": stale], for: "main")
+        store.save(positions: ["m.users": b], for: "diagram:D")
+        store.save(positions: ["m.posts": b], for: "diagram:E")
+        store.renameTables(["m.users": "m.people"])
+        store.flush()
+        let again = try XCTUnwrap(LayoutStore(for: doc, directory: dir))
+        XCTAssertEqual(again.positions(for: "main"), ["m.people": a, "m.posts": b])
+        XCTAssertEqual(again.positions(for: "diagram:D"), ["m.people": b])
+        XCTAssertEqual(again.positions(for: "diagram:E"), ["m.posts": b])
+        // Two names swapped at once.
+        XCTAssertEqual(LayoutStore.renaming(["x": 1, "y": 2], ["x": "y", "y": "x"]), ["x": 2, "y": 1])
+    }
+
     func testOldVersionOneLayoutIsIgnored() throws {
         let dir = tempDir()
         defer { try? FileManager.default.removeItem(at: dir) }

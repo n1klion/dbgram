@@ -27,6 +27,8 @@ public struct LayoutFile: Codable, Equatable, Sendable {
     public var styles: [String: String]?
     /// The view shown last (`DiagramView.storageKey`).
     public var view: String?
+    /// Ids of the embedded documents whose fields are folded away on the card.
+    public var closed: [String]?
 
     public init() {}
 
@@ -96,9 +98,29 @@ public final class LayoutStore {
         scheduleWrite()
     }
 
+    public var closedDocuments: Set<String> { Set(data.closed ?? []) }
+
+    public func save(closedDocuments: Set<String>) {
+        data.closed = closedDocuments.isEmpty ? nil : closedDocuments.sorted()
+        scheduleWrite()
+    }
+
     public func save(view: DiagramView) {
         data.view = view.storageKey
         scheduleWrite()
+    }
+
+    /// Moves saved positions to the new ids of renamed tables, in every diagram.
+    public func renameTables(_ ids: [String: String]) {
+        data.positions = data.positions.mapValues { Self.renaming($0, ids) }
+        scheduleWrite()
+    }
+
+    /// `values` with the keys in `ids` replaced by their new ids. A renamed table wins over a stale entry.
+    public static func renaming<Value>(_ values: [String: Value], _ ids: [String: String]) -> [String: Value] {
+        var result = values.filter { ids[$0.key] == nil }
+        for (old, new) in ids { if let v = values[old] { result[new] = v } }
+        return result
     }
 
     /// Writes pending changes now.
