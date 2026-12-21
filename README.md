@@ -163,7 +163,7 @@ over go to standard error, and the exit status is 1 when the result has errors.
 | Show objects beside their collection, as separate cards | View ▸ *Show Objects Inside Cards or Beside Them* |
 | Add a relationship | *Relationship* in the edit bar, then click one field or table header and the other (a header stands for the key; Esc cancels), or right-click a field to start from it or to pick from a list |
 | Change or delete a relationship | click its line, then *Change* or *Delete* in the edit bar |
-| Delete the selected field, tables or relationship | ⌫, the trash buttons in the inspector, or *Delete* in the edit bar for a relationship; a table with fields or relationships asks first (⌘Z brings it back either way) |
+| Delete the selected field, tables or relationship | ⌫ (click the field row first), the trash button of a table in the inspector, or *Delete* in the edit bar for a relationship; a table with fields or relationships asks first (⌘Z brings it back either way) |
 | Inspect a relationship | click its line; double-click to zoom to both tables |
 | Move a table | drag it (saved per file in `~/Library/Application Support/DBGram`) |
 | Select several tables | drag a rectangle on the background (⇧ adds to the selection), ⌘-click or ⇧-click (canvas or sidebar), ⌘A |
