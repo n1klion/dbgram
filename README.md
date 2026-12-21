@@ -147,6 +147,7 @@ over go to standard error, and the exit status is 1 when the result has errors.
 | Focus a table | double-click it, or click it in the sidebar |
 | Turn editing on or off | **Edit** in the toolbar, or ⌘E |
 | Rename a table, collection or field | edit its name in the inspector, or select it and click *Rename* in the edit bar (Return saves, Esc cancels) |
+| Name a field | Latin letters, digits and `_` (snake_case or camelCase), not starting with a digit; at most 63 characters in PostgreSQL. A name that breaks this is outlined in red with the reason |
 | Change a field's type | pick it in the inspector, or select the field and click *Type* in the edit bar |
 | Make a field an array or required | the *ARR* and *REQ* boxes in the inspector, or *Array* and *Required* in the edit bar |
 | Change the order of fields | drag the ✥ handle in the inspector (an object moves with its fields, open or closed), or select the field and press ⌥↑ / ⌥↓ |

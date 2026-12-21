@@ -101,6 +101,20 @@ public struct ElementType: Equatable, Sendable {
     }
 }
 
+/// Why a new field name is not allowed in a database of `engine`, or nil when it is: Latin letters, digits and `_`,
+/// not starting with a digit, and at most 63 bytes in PostgreSQL.
+public func fieldNameProblem(_ name: String, engine: Engine) -> String? {
+    if name.isEmpty { return "The name can't be empty." }
+    let isLetter = { (c: UInt8) in (c >= 0x41 && c <= 0x5A) || (c >= 0x61 && c <= 0x7A) || c == UInt8(ascii: "_") }
+    let isDigit = { (c: UInt8) in c >= 0x30 && c <= 0x39 }
+    let bytes = Array(name.utf8)
+    guard isLetter(bytes[0]), bytes.allSatisfy({ isLetter($0) || isDigit($0) }) else {
+        return "A field name can only have Latin letters, digits and `_`, and can't start with a digit."
+    }
+    if engine == .postgres, bytes.count > 63 { return "A PostgreSQL name can have at most 63 characters." }
+    return nil
+}
+
 public func applyEdit(_ edit: SchemaEdit, to src: String) throws(EditError) -> EditResult {
     let before = References(src)
     let schema = before.schema
@@ -319,7 +333,7 @@ struct References {
     }
 
     func checkColumnName(_ name: String, _ table: Table) throws(EditError) {
-        try checkName(name)
+        if let problem = fieldNameProblem(name, engine: schema.databases[table.database].engine) { throw EditError(problem) }
         if table.column(name) != nil { throw EditError("`\(table.id)` already has a column `\(name)`.") }
     }
 

@@ -90,7 +90,7 @@ extension DocumentModel {
             addRefItems(to: menu, from: table, id.column, rect)
             menu.addItem(.separator())
             menu.addItem(ActionItem("Rename…", isEnabled: !isFixed, form(rect) { [weak self] close in
-                RenameForm(title: "Rename \(id.column)", name: id.column) { name in close(); self?.renameColumn(id.column, of: id.table, to: name) }
+                RenameForm(title: "Rename \(id.column)", name: id.column, check: { [engine] in fieldNameProblem($0, engine: engine) }) { name in close(); self?.renameColumn(id.column, of: id.table, to: name) }
             }))
             menu.addItem(typeItem(id, column, element, engine, rect, isEnabled: !isFixed))
             menu.addItem(ActionItem("Array", isOn: element.isArray, isEnabled: !isFixed) { [weak self] in self?.setArray(!element.isArray, of: id) })

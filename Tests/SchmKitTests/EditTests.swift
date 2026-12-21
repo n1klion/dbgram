@@ -155,7 +155,7 @@ final class EditTests: XCTestCase {
             (4, "id bigserial", "uid bigserial"), (6, "> users.id", "> users.uid"), (8, "id desc", "uid desc"), (18, "(id, boss_id)", "(uid, boss_id)"),
             (20, "users.id", "users.uid"),
         ])
-        expect(.renameColumn(table: "main.users", column: "email", to: "e-mail"), in: shop, changes: [(5, "email", "\"e-mail\""), (8, "(email", "(\"e-mail\"")])
+        expect(.renameColumn(table: "main.users", column: "email", to: "mail"), in: shop, changes: [(5, "email", "mail"), (8, "(email", "(mail")])
         expect(.renameColumn(table: "main.billing.invoices", column: "user_id", to: "owner"), in: shop, changes: [(13, "user_id", "owner"), (18, "user_id", "owner"), (20, "user_id", "owner")])
     }
 
@@ -245,6 +245,34 @@ final class EditTests: XCTestCase {
         expectRefused(.renameColumn(table: "main.users", column: "id", to: "email"), in: shop, "already")
         expectRefused(.renameTable(id: "main.nope", to: "x"), in: shop, "main.nope")
         expectRefused(.renameColumn(table: "main.users", column: "nope", to: "x"), in: shop, "nope")
+    }
+
+    func testFieldNamesAreLatinLettersDigitsAndUnderscores() {
+        let mongo = "mongodb app {\n  collection c {\n    _id ObjectId [pk]\n    a String\n    ship { zip String }\n  }\n}\n"
+        let clickHouse = "clickhouse ev {\n  table t [engine: MergeTree, order_by: `a`] { a UInt64 }\n}\n"
+        let sources = [("main.users", "id", shop), ("app.c", "a", mongo), ("app.c.ship", "zip", mongo), ("ev.t", "a", clickHouse)]
+        for (table, column, src) in sources {
+            for name in ["назва", "first name", "first-name", "a.b", "a$b", "1st", "ü", "a😀"] {
+                expectRefused(.renameColumn(table: table, column: column, to: name), in: src, "Latin")
+                expectRefused(.addColumn(table: table, name: name, type: src == shop ? "int" : src == mongo ? "String" : "UInt64"), in: src, "Latin")
+            }
+            for name in ["created_at", "createdAt", "_private", "v2", "__v", "A"] {
+                XCTAssertNoThrow(try applyEdit(.renameColumn(table: table, column: column, to: name), to: src), "\(table) \(name)")
+            }
+        }
+    }
+
+    func testPostgresFieldNamesFitItsLimit() {
+        XCTAssertNoThrow(try applyEdit(.renameColumn(table: "main.users", column: "id", to: String(repeating: "a", count: 63)), to: shop))
+        expectRefused(.renameColumn(table: "main.users", column: "id", to: String(repeating: "a", count: 64)), in: shop, "63")
+    }
+
+    func testFieldNameProblemPerEngine() {
+        XCTAssertNil(fieldNameProblem("user_id", engine: .mongoDb))
+        XCTAssertNotNil(fieldNameProblem("user id", engine: .mongoDb))
+        XCTAssertNotNil(fieldNameProblem("", engine: .postgres))
+        XCTAssertNil(fieldNameProblem(String(repeating: "a", count: 64), engine: .clickHouse))
+        XCTAssertNotNil(fieldNameProblem(String(repeating: "a", count: 64), engine: .postgres))
     }
 
     func testSameNameChangesNothing() throws {

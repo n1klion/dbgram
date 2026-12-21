@@ -9,16 +9,22 @@ struct CommitField: View {
     let value: String
     var axis: Axis = .horizontal
     var onFocus: () -> Void = {}
+    /// Why a typed text can't be written, shown while it is typed.
+    var check: (String) -> String? = { _ in nil }
     /// False when nothing was written.
     let onCommit: (String) -> Bool
     @State private var text: String
     @FocusState private var focused: Bool
 
-    init(_ title: String, value: String, axis: Axis = .horizontal, onFocus: @escaping () -> Void = {}, onCommit: @escaping (String) -> Bool) {
+    init(
+        _ title: String, value: String, axis: Axis = .horizontal, onFocus: @escaping () -> Void = {},
+        check: @escaping (String) -> String? = { _ in nil }, onCommit: @escaping (String) -> Bool
+    ) {
         self.title = title
         self.value = value
         self.axis = axis
         self.onFocus = onFocus
+        self.check = check
         self.onCommit = onCommit
         _text = State(initialValue: value)
     }
@@ -40,8 +46,16 @@ struct CommitField: View {
                 .padding(.horizontal, 7).padding(.vertical, 4)
                 .background(RoundedRectangle(cornerRadius: 5).fill(.quaternary.opacity(0.5)))
         } else {
+            let problem = self.problem
             TextField(title, text: $text).textFieldStyle(.roundedBorder)
+                .overlay { if problem != nil { RoundedRectangle(cornerRadius: 5).stroke(.red, lineWidth: 1.5) } }
+                .help(problem ?? "")
         }
+    }
+
+    private var problem: String? {
+        let new = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return new == value ? nil : check(new)
     }
 
     private func commit() {
@@ -256,7 +270,9 @@ private struct NewFieldLine: View {
 
     private var shownPlace: String { [place, model.editedTable].compactMap { $0 }.first(where: places.contains) ?? places.first ?? "" }
     private var shownType: String { type.isEmpty ? choices.first { $0.lowercased() == "string" } ?? choices.first ?? "" : type }
-    private var isComplete: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty && !shownType.isEmpty }
+    private var trimmedName: String { name.trimmingCharacters(in: .whitespaces) }
+    private var problem: String? { trimmedName.isEmpty ? nil : fieldNameProblem(trimmedName, engine: engine) }
+    private var isComplete: Bool { !trimmedName.isEmpty && problem == nil && !shownType.isEmpty }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -274,6 +290,7 @@ private struct NewFieldLine: View {
                 CheckBox("Required", isOn: $isRequired)
                 Button("Add", action: add).controlSize(.small).disabled(!isComplete).frame(width: FieldList.Width.icon * 3 + 12)
             }
+            if let problem { Text(problem).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
         }
         .font(.callout)
         .padding(8)
@@ -323,7 +340,7 @@ private struct FieldLine: View {
             HStack(spacing: 6) {
                 HStack(spacing: 4) {
                     ZStack { Color.clear; leading }.frame(width: 16)
-                    CommitField("Name", value: column.name, onFocus: select) { [model, id] name in
+                    CommitField("Name", value: column.name, onFocus: select, check: { [engine] in fieldNameProblem($0, engine: engine) }) { [model, id] name in
                         model.file.column(id) != nil && model.renameColumn(id.column, of: id.table, to: name)
                     }
                     .disabled(isFixed)

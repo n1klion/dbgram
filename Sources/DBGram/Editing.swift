@@ -131,24 +131,33 @@ struct SearchList: View {
 /// A new name for a table or field.
 struct RenameForm: View {
     let title: String
+    /// Why a typed name can't be used.
+    var check: (String) -> String? = { _ in nil }
     let onDone: (String) -> Void
     @State private var name: String
     @FocusState private var focused: Bool
 
-    init(title: String, name: String, onDone: @escaping (String) -> Void) {
+    init(title: String, name: String, check: @escaping (String) -> String? = { _ in nil }, onDone: @escaping (String) -> Void) {
         self.title = title
+        self.check = check
         self.onDone = onDone
         _name = State(initialValue: name)
+    }
+
+    private var problem: String? {
+        let new = name.trimmingCharacters(in: .whitespaces)
+        return new.isEmpty ? nil : check(new)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.headline)
-            TextField("Name", text: $name).textFieldStyle(.roundedBorder).focused($focused).onSubmit { onDone(name) }
+            TextField("Name", text: $name).textFieldStyle(.roundedBorder).focused($focused).onSubmit { if problem == nil { onDone(name) } }
+            if let problem { Text(problem).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
             HStack {
                 Spacer()
                 Button("Rename") { onDone(name) }.buttonStyle(.borderedProminent)
-                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || problem != nil)
             }
         }
         .padding(12)
@@ -209,7 +218,11 @@ struct NewColumnForm: View {
     }
 
     private var engine: Engine { model.file.engine(ofTable: places.first ?? place) }
-    private var isComplete: Bool { ![name, type.name].contains { $0.trimmingCharacters(in: .whitespaces).isEmpty } }
+    private var problem: String? {
+        let new = name.trimmingCharacters(in: .whitespaces)
+        return new.isEmpty ? nil : fieldNameProblem(new, engine: engine)
+    }
+    private var isComplete: Bool { problem == nil && ![name, type.name].contains { $0.trimmingCharacters(in: .whitespaces).isEmpty } }
 
     var body: some View {
         let choices = model.file.typeChoices(forTable: places.first ?? place, types: TypeMenus.menu(engine).shown)
@@ -221,6 +234,7 @@ struct NewColumnForm: View {
                 Text("In \(model.placeName(place))").font(.callout).foregroundStyle(.secondary)
             }
             TextField("Name", text: $name).textFieldStyle(.roundedBorder).focused($focused).onSubmit { add(closes: true) }
+            if let problem { Text(problem).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
             HStack(spacing: 16) {
                 Toggle("Array", isOn: $type.isArray).help("Many values of this type in one field")
                 Toggle("Required", isOn: $isRequired).help("The field always has a value")

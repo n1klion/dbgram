@@ -82,7 +82,7 @@ struct EditBar: View {
         } else if let field = model.selectedField {
             let isFixed = model.file.isFixed(field)
             BarButton("Rename", "pencil", help: isFixed ? "The _id of a collection is fixed" : "Rename the field") { close in
-                RenameForm(title: "Rename \(field.column)", name: field.column) { name in close(); model.renameColumn(field.column, of: field.table, to: name) }
+                RenameForm(title: "Rename \(field.column)", name: field.column, check: { [engine = model.file.engine(ofTable: field.table)] in fieldNameProblem($0, engine: engine) }) { name in close(); model.renameColumn(field.column, of: field.table, to: name) }
             }
             .disabled(isFixed)
             BarButton("Type", "textformat", help: isFixed ? "The _id of a collection is fixed" : "Change the type") { close in
