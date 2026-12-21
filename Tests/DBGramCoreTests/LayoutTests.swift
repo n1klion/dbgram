@@ -102,6 +102,28 @@ final class SchemaLayoutTests: XCTestCase {
         }
     }
 
+    func testAGrownCardPushesDownWhatItCovers() {
+        let size = CGSize(width: 100, height: 100)
+        var sizes = ["a": size, "b": size, "c": size, "side": size]
+        let positions: [String: CGPoint] = ["a": .zero, "b": CGPoint(x: 20, y: 140), "c": CGPoint(x: 0, y: 280), "side": CGPoint(x: 300, y: 140)]
+        XCTAssertEqual(SchemaLayout.makeRoom(for: ["a"], positions: positions, sizes: sizes), positions)
+        sizes["a"]!.height = 200
+        let moved = SchemaLayout.makeRoom(for: ["a"], positions: positions, sizes: sizes)
+        XCTAssertEqual(moved, ["a": .zero, "b": CGPoint(x: 20, y: 240), "c": CGPoint(x: 0, y: 380), "side": CGPoint(x: 300, y: 140)])
+        XCTAssertEqual(SchemaLayout.makeRoom(for: ["a"], positions: moved, sizes: sizes), moved)
+    }
+
+    func testANewCardGoesWhereItWasAskedForUnlessThatIsTaken() {
+        let size = CGSize(width: 100, height: 100)
+        let sizes = ["a": size, "b": size]
+        let positions: [String: CGPoint] = ["a": .zero, "b": CGPoint(x: 0, y: 140)]
+        XCTAssertEqual(SchemaLayout.freeOrigin(near: CGPoint(x: 500, y: 30), size: size, positions: positions, sizes: sizes), CGPoint(x: 500, y: 30))
+        let origin = SchemaLayout.freeOrigin(near: CGPoint(x: 50, y: 50), size: size, positions: positions, sizes: sizes)
+        XCTAssertEqual(origin.x, 50)
+        let placed = CGRect(origin: origin, size: size)
+        for p in positions.values { XCTAssertFalse(placed.insetBy(dx: -10, dy: -10).intersects(CGRect(origin: p, size: size))) }
+    }
+
     func testEmbedsSitBesideTheirParent() throws {
         var embeds = 0
         for (name, m) in try sources() {

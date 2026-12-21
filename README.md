@@ -11,17 +11,17 @@ the file, so it works well next to an editor or an AI agent.
 
 > **About Schematic.** `.schm` is the file format of [Schematic](https://github.com/n1klion/schematic), and
 > DBGram contains a Swift port of its parser (`SchmKit`), pinned to a Schematic commit and checked against it
-> by golden tests. Schematic also has a command line, a formatter, diff and SQL/Mongoose export; DBGram only
-> views, checks and renders.
+> by golden tests. Schematic also has a command line, a formatter, diff and SQL/Mongoose export; DBGram
+> views, checks and renders, edits tables, fields and relationships, and writes collections as Mongoose schemas.
 
 ## Features
 
 - **Three engines, one file.** `postgres`, `mongodb` and `clickhouse` databases side by side. Tables get an
   engine badge; relationships between databases are drawn in their own dashed style.
 - **PostgreSQL:** schemas (`billing.invoices`), enums, views and materialized views, indexes, checks, defaults, notes.
-- **MongoDB:** collections with named and inline embedded documents drawn as dashed boxes beside their parent,
-  embedding lines with a crow's foot for arrays, required and array markers, references between collections,
-  collection options and indexes in the inspector.
+- **MongoDB:** collections with their inline objects as a tree of fields that folds, named embeds drawn as dashed
+  boxes beside their parent, embedding lines with a crow's foot for arrays, required and array markers, references
+  between collections, collection options and indexes in the inspector.
 - **ClickHouse:** engines, `order_by`, partitioning and TTL, materialized views, dictionaries, column codecs.
   Views and materialized views are joined to their sources and targets by dotted **lineage** lines.
 - **Fast.** Each table is drawn once into a cached Core Animation layer, so pan, zoom and drag only move
@@ -30,6 +30,15 @@ the file, so it works well next to an editor or an AI agent.
   with editors that save by replacing the file, and with files that are deleted and recreated (e.g. by
   `git checkout`). Tables you dragged stay where you put them. Mistakes are listed with line numbers and the rest
   still renders.
+- **Edits on the diagram.** Windows open read-only; the **Edit** switch in the toolbar turns editing on and shows a
+  bar above the diagram, and the inspector becomes a list of fields to edit in place: name, type, array, required,
+  note and order. Add, rename, copy, paste and delete tables, collections and fields, change header colors, and add,
+  change or delete relationships; the same actions are in the right-click menu. The `.schm` stays the source of
+  truth: only the affected text is rewritten, refs, indexes, groups, diagrams and lineage follow a rename, tables
+  keep their place, and ⌘Z undoes it. Deleting a table or field also deletes its refs and indexes; a table that a
+  view reads from, or an embed that a field uses, is kept until those are gone. The `_id` of a collection is fixed.
+  Text inside SQL, expressions and engine settings (`as:`, `` `lower(email)` ``, `order_by`) is not touched. Pasted
+  schemas and files with syntax errors can't be edited.
 - **Groups and diagrams.** `group` draws a colored cluster; `diagram` is a named view with its own layout.
   Pick them in the toolbar or step through them with ⌘[ / ⌘].
 - **Auto layout in three styles** (the Arrange button in the toolbar): Left to Right, Pipeline (along the data
@@ -67,12 +76,12 @@ Requires macOS 14 or later, on Apple Silicon or Intel.
 ### Updates
 
 From 2.0 on, DBGram updates itself with [Sparkle](https://sparkle-project.org): it checks GitHub Releases once a
-day, and **DBGram → Check for Updates…** checks right away. **DBGram → Settings** (⌘,) lets you turn automatic
+day, and **DBGram → Check for Updates…** checks right away. **DBGram → Settings** (⌘,) → **Updates** lets you turn automatic
 checks and automatic download and install on or off. Updates are signed with an EdDSA key, so a download that
 was not built by this project is refused.
 
 If you have 1.x, install 2.0 by hand once, as above; it cannot update itself because 1.x has no updater.
-Pre-releases (betas) are skipped unless you turn on **Include pre-releases** in Settings.
+Pre-releases (betas) are skipped unless you turn on **Include pre-releases** there.
 
 ## Try it
 
@@ -136,15 +145,36 @@ over go to standard error, and the exit status is 1 when the result has errors.
 | Show or hide the inspector | ⌥⌘I |
 | Find a table or column | ⌘F, then Enter |
 | Focus a table | double-click it, or click it in the sidebar |
+| Turn editing on or off | **Edit** in the toolbar, or ⌘E |
+| Rename a table, collection or field | edit its name in the inspector (Return or leaving the field saves, Esc cancels), or right-click it ▸ *Rename…* |
+| Name a field, table or collection | Latin letters, digits and `_`, not starting with a digit; at most 63 characters in PostgreSQL; not the name of another field of the same table or object, or of another table. The *New field*, *New table* and *Rename* windows say what is wrong as you type. In the inspector a name is checked when you press Return or leave it: a refused one is outlined in red and the reason shows at the bottom of the window until you change it. A name already in the file that breaks the rules is outlined in red too. Letters from another alphabet that look Latin are named in the message. Clearing a name brings the old one back |
+| Lock field names to a style | **Settings** (⌘,) ▸ **Types** ▸ *Field names*: snake_case, camelCase or kebab-case for each kind of database; names already in the file stay |
+| Change a field's type | pick it in the inspector (*Settings ▸ Types* chooses which types the menu shows). An object with fields can get another type too: it asks first, since its fields go with it |
+| Make a field an array or required | the *ARR* and *REQ* boxes in the inspector |
+| Change the order of fields | drag the ✥ handle in the inspector (an object moves with its fields, open or closed), or select the field and press ⌥↑ / ⌥↓ |
+| Edit a note | the *Note* field of a table, or the bubble next to a field, in the inspector |
+| Choose and order the types in the menus | **Settings** (⌘,) ▸ **Types** |
+| All actions for a table, field or relationship | right-click it |
+| Add a table or collection | *Table* in the edit bar (it goes to the middle of what is on screen, and the view scrolls to it when that place is taken), or right-click the background ▸ *Add Table…* (it goes where you clicked) |
+| Add a field | fill in the *New field* line in the inspector, or right-click a table ▸ *Add Field to …* |
+| Change a table's header color | the color square next to its name in the inspector, or right-click it ▸ *Header Color…*; the title turns white or dark, whichever reads better on that color |
+| Add fields to a MongoDB object | give a field the type `Object`, then click *+* next to it in the inspector: a new line opens inside the object (Return adds the field, Esc or leaving it empty drops it) |
+| Fold or unfold an object | click the arrow in front of it |
+| Show objects beside their collection, as separate cards | View ▸ *Show Objects Inside Cards or Beside Them* |
+| Add a relationship | *Relationship* in the edit bar, then click one field or table header and the other (a header stands for the key; Esc cancels), or right-click a field to start from it or to pick from a list |
+| Change or delete a relationship | click its line, then *Change* or *Delete* in the edit bar |
+| Copy and paste a field or tables | select a field (click its row) or one or more tables, ⌘C, then select where it goes and ⌘V, or use *Copy* / *Paste* in the right-click menu. A field takes its type, settings, note and relationship along, and an object everything inside it; it goes after the selected field, into the selected object, or at the end of the selected table. Tables keep their fields, indexes and settings and go next to the ones they were copied from, or where you right-clicked; they are in no group or diagram yet. A taken name gets `_copy`, `_copy2`, … (`Copy` with camelCase field names). In another database paths get the database in front, so they still point at the same tables; a field typed with an embed needs that embed there. The clipboard also holds the `.schm` text, for an editor or a chat |
+| Delete the selected field, tables or relationship | ⌫ (click the field row first), the trash button of a table in the inspector, or *Delete* in the edit bar for a relationship; a table with fields or relationships asks first (⌘Z brings it back either way) |
 | Inspect a relationship | click its line; double-click to zoom to both tables |
 | Move a table | drag it (saved per file in `~/Library/Application Support/DBGram`) |
 | Select several tables | drag a rectangle on the background (⇧ adds to the selection), ⌘-click or ⇧-click (canvas or sidebar), ⌘A |
 | Move the selection | drag any selected table, or arrow keys (⇧ = 10 pt) |
-| Undo / redo a move or an auto-arrange | ⌘Z / ⌘⇧Z |
+| Undo / redo a move, an auto-arrange or an edit | ⌘Z / ⌘⇧Z |
 | Show a diagram or group | the picker in the toolbar, or ⌘[ / ⌘] |
 | Re-arrange everything | ⌘⇧L or the Arrange button (its arrow picks Left to Right, Pipeline or Compact) |
 | Paste a schema from the clipboard | ⌘⇧V |
-| Export PNG: whole diagram / visible area | ⌘⇧E / ⌥⌘⇧E |
+| Export PNG: whole diagram / visible area, with every object open | ⌘⇧E / ⌥⌘⇧E |
+| Export collections as Mongoose schemas | the ⋯ menu ▸ *Export Mongoose Schemas…*: pick the collections (by group, all chosen at first) and Markdown for documentation (a heading and a `js` block each) or JavaScript. A collection with only an `_id` stands for one described elsewhere: it is drawn with its relationships but never written, and fields keep their `ref` to it. Right-click a collection ▸ *Copy as Mongoose Schema* copies one |
 | Clear the selection | Esc |
 
 ## For AI agents
