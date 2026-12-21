@@ -396,14 +396,11 @@ struct CanvasRepresentable: NSViewRepresentable {
         canvas.onTablesMoved = { [weak model] old, new, isNudge in model?.tablesMoved(old: old, new: new, isNudge: isNudge) }
         canvas.onViewportChanged = { [weak model] z, o in model?.viewportChanged(zoom: z, offset: o) }
         canvas.canEdit = { [weak model] in model?.canEdit ?? false }
-        canvas.onRenameTable = { [weak model] table, name in model?.renameTable(table, to: name) }
-        canvas.onRenameColumn = { [weak model] table, column, name in model?.renameColumn(column, of: table, to: name) }
         canvas.onConnect = { [weak model] spec in model?.addRef(spec) }
         canvas.onConnecting = { [weak model] isOn in model?.connectingChanged(isOn) }
         canvas.onMoveField = { [weak model] field, step in model?.moveColumn(field, by: step) }
         canvas.contextMenu = { [weak model] target, rect in model?.contextMenu(for: target, at: rect) ?? NSMenu() }
         canvas.onRemoveSelection = { [weak model] in model?.removeSelection() }
-        canvas.onChangeType = { [weak model] table, column, type in model?.changeType(of: column, in: table, to: type) }
         canvas.onSelectField = { [weak model] field in if model?.selectedField != field { model?.selectedField = field } }
         canvas.onToggleDocument = { [weak model] id in model?.toggleDocument(id) }
         model.canvas = canvas

@@ -3,51 +3,6 @@ import DBGramCore
 import SchmKit
 import SwiftUI
 
-/// The text field that appears over a name on the canvas. Return or a click elsewhere commits, Esc cancels.
-final class NameEditor: NSTextField, NSTextFieldDelegate {
-    /// Where the name is drawn, in world coordinates.
-    let worldRect: CGRect
-    private let commit: (String) -> Void
-    private var isDone = false
-
-    init(text: String, worldRect: CGRect, font: NSFont, commit: @escaping (String) -> Void) {
-        self.worldRect = worldRect
-        self.commit = commit
-        super.init(frame: .zero)
-        stringValue = text
-        self.font = font
-        delegate = self
-        isBordered = true
-        drawsBackground = true
-        focusRingType = .exterior
-        usesSingleLineMode = true
-        cell?.isScrollable = true
-    }
-
-    required init?(coder: NSCoder) { fatalError() }
-
-    func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
-        switch selector {
-        case #selector(NSResponder.insertNewline(_:)): finish(commits: true)
-        case #selector(NSResponder.cancelOperation(_:)): finish(commits: false)
-        default: return false
-        }
-        return true
-    }
-
-    func controlTextDidEndEditing(_ notification: Notification) { finish(commits: true) }
-
-    func finish(commits: Bool) {
-        guard !isDone else { return }
-        isDone = true
-        let text = stringValue, canvas = superview
-        if currentEditor() != nil { window?.makeFirstResponder(canvas) }
-        removeFromSuperview()
-        // The commit reloads the canvas, which must not happen while the window is still switching focus.
-        if commits { DispatchQueue.main.async { [commit] in commit(text) } }
-    }
-}
-
 /// A field by the table or inline document it is written in.
 struct FieldID: Hashable {
     var table: String

@@ -40,11 +40,8 @@ final class DiagramCanvas: NSView {
     /// Tables were dragged or nudged: positions before and after, for the tables that moved.
     var onTablesMoved: ((_ old: [String: CGPoint], _ new: [String: CGPoint], _ isNudge: Bool) -> Void)?
     var onViewportChanged: ((CGFloat, CGPoint) -> Void)?
-    /// Whether names and types can be edited in place.
+    /// Whether the diagram can be edited.
     var canEdit: (() -> Bool)?
-    var onRenameTable: ((_ table: String, _ name: String) -> Void)?
-    var onRenameColumn: ((_ table: String, _ column: String, _ name: String) -> Void)?
-    var onChangeType: ((_ table: String, _ column: String, _ type: String) -> Void)?
     /// A field was clicked while editing is on, or the selection moved away from it.
     var onSelectField: ((FieldID?) -> Void)?
     /// The arrow of a field that holds a document was clicked.
@@ -146,7 +143,6 @@ final class DiagramCanvas: NSView {
     private var connectionLabel: TooltipView?
 
     private var drag: Drag?
-    private weak var nameEditor: NameEditor?
     private weak var formPopover: NSPopover?
 
     static let minZoom: CGFloat = 0.04
@@ -213,7 +209,6 @@ final class DiagramCanvas: NSView {
     /// Installs a new scene. Table layers whose table didn't change are reused as-is.
     func load(_ newScene: DiagramScene) {
         stopSlide()
-        nameEditor?.finish(commits: false)
         cancelConnection()
         let oldCards = scene.map { old in Dictionary(old.schema.tables.map { ($0.id, old.schema.card($0)) }, uniquingKeysWith: { a, _ in a }) } ?? [:]
         let oldStyle = scene?.style
@@ -533,7 +528,6 @@ final class DiagramCanvas: NSView {
         }
         world.setAffineTransform(CGAffineTransform(a: zoom, b: 0, c: 0, d: zoom, tx: offset.x, ty: offset.y))
         CATransaction.commit()
-        placeNameEditor()
         if connection != nil { showConnection() }
         hideTooltip()
         scheduleSettle(delay: animated ? 0.3 : 0.12)
@@ -762,10 +756,7 @@ final class DiagramCanvas: NSView {
         } else if !extend, let document = document(at: p) {
             onToggleDocument?(document)
         } else if let id = hitTable(p) {
-            if e.clickCount == 2, !extend {
-                if !beginEditing(id, at: p) { focus(table: id) }
-                return
-            }
+            if e.clickCount == 2, !extend { focus(table: id); return }
             var collapse: String?
             if extend {
                 toggle(id)
@@ -794,54 +785,6 @@ final class DiagramCanvas: NSView {
             let edge = hitEdge(p)
             if let edge, e.clickCount == 2, !extend { selectRef(edge, reveal: true); return }
             drag = .marquee(start: p, base: extend ? selectedTables : [], edge: edge, active: false)
-        }
-    }
-
-    /// Below this zoom the texts are too small to aim at, so a double-click focuses the table.
-    private static let minEditZoom: CGFloat = 0.5
-
-    /// Starts editing the name or type under a point. False when there is none, or the file can't be edited.
-    private func beginEditing(_ id: String, at p: CGPoint) -> Bool {
-        guard zoom >= Self.minEditZoom, canEdit?() == true, let scene, let table = scene.schema.table(id: id) else { return false }
-        let card = scene.rect(id), w = toWorld(p)
-        guard let hit = TableRenderer.part(at: CGPoint(x: w.x - card.minX, y: w.y - card.minY), card: scene.schema.card(table), size: card.size) else { return false }
-        let rect = hit.rect.offsetBy(dx: card.minX, dy: card.minY)
-        switch hit.part {
-        case .title:
-            select(id)
-            editName(scene.schema.editableName(of: table), at: rect, font: Metrics.headerFont) { [weak self] in self?.onRenameTable?(id, $0) }
-        case .name(let i):
-            guard let field = fieldID(Row(table: id, index: i)), !scene.schema.file.isFixed(field) else { return false }
-            selectField(field)
-            editName(field.column, at: rect, font: Metrics.columnFont) { [weak self] in self?.onRenameColumn?(field.table, field.column, $0) }
-        case .type(let i):
-            guard let field = fieldID(Row(table: id, index: i)), !scene.schema.file.isFixed(field) else { return false }
-            selectField(field)
-            pickType(of: field, at: rect)
-        }
-        return true
-    }
-
-    private func editName(_ name: String, at rect: CGRect, font: NSFont, commit: @escaping (String) -> Void) {
-        let scaled = NSFont(descriptor: font.fontDescriptor, size: max(11, font.pointSize * zoom)) ?? font
-        let editor = NameEditor(text: name, worldRect: rect, font: scaled, commit: commit)
-        nameEditor = editor
-        addSubview(editor)
-        placeNameEditor()
-        window?.makeFirstResponder(editor)
-    }
-
-    private func placeNameEditor() {
-        guard let nameEditor else { return }
-        let r = toView(nameEditor.worldRect)
-        let height = max(r.height, nameEditor.intrinsicContentSize.height)
-        nameEditor.frame = CGRect(x: r.minX - 4, y: r.midY - height / 2, width: max(r.width + 24, 160), height: height)
-    }
-
-    private func pickType(of field: FieldID, at rect: CGRect) {
-        guard let file = scene?.schema.file else { return }
-        present(at: toView(rect)) { [weak self] close in
-            TypePicker(file: file, field: field) { type in close(); self?.onChangeType?(field.table, field.column, type) }
         }
     }
 
@@ -1051,7 +994,6 @@ final class DiagramCanvas: NSView {
 
     /// Drops an edit that is not finished.
     func stopEditing() {
-        nameEditor?.finish(commits: false)
         formPopover?.close()
         cancelConnection()
     }

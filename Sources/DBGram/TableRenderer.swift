@@ -72,31 +72,6 @@ enum TableRenderer {
         return i < table.columns.count ? i : nil
     }
 
-    /// A text on a card that can be edited.
-    enum Part: Equatable {
-        case title
-        case name(Int)
-        case type(Int)
-    }
-
-    /// The text under a point in card coordinates, and where it is drawn.
-    static func part(at p: CGPoint, card: TableCard, size: CGSize) -> (part: Part, rect: CGRect)? {
-        guard let row = row(at: p.y, in: card.table) else { return nil }
-        var parts: [(part: Part, rect: CGRect)] = []
-        if row == -1 {
-            var rect = titleRect(card, size: size)
-            rect.size.width = min(rect.width, attributedHeader(card, color: .black).size().width)
-            parts = [(.title, rect)]
-        } else {
-            let c = card.table.columns[row]
-            let typeWidth = (card.fieldType(row) as NSString).size(withAttributes: [.font: Metrics.typeFont]).width
-            let nameWidth = (c.name as NSString).size(withAttributes: [.font: c.pk ? Metrics.pkColumnFont : Metrics.columnFont]).width
-            let type = typeRect(row, textWidth: typeWidth, size: size)
-            parts = [(.name(row), nameRect(card, row, textWidth: nameWidth, before: type)), (.type(row), type)]
-        }
-        return parts.first { $0.rect.insetBy(dx: -4, dy: -4).contains(p) }
-    }
-
     private static func titleRect(_ card: TableCard, size: CGSize) -> CGRect {
         // With a subtitle the title moves up and the subtitle sits under it.
         let y = card.subtitle == nil ? Metrics.headerHeight / 2 - 9 : 3.5

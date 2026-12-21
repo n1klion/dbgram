@@ -144,10 +144,10 @@ over go to standard error, and the exit status is 1 when the result has errors.
 | Fit / 100% | ⌘0 or `F` / ⌘1 |
 | Show or hide the inspector | ⌥⌘I |
 | Find a table or column | ⌘F, then Enter |
-| Focus a table | double-click it (an empty part of it while editing), or click it in the sidebar |
+| Focus a table | double-click it, or click it in the sidebar |
 | Turn editing on or off | **Edit** in the toolbar, or ⌘E |
-| Rename a table, collection or field | double-click its name, or select it and click *Rename* in the edit bar (Return saves, Esc cancels) |
-| Change a field's type | double-click the type, or select the field and click *Type* in the edit bar; or pick it in the inspector |
+| Rename a table, collection or field | edit its name in the inspector, or select it and click *Rename* in the edit bar (Return saves, Esc cancels) |
+| Change a field's type | pick it in the inspector, or select the field and click *Type* in the edit bar |
 | Make a field an array or required | the *ARR* and *REQ* boxes in the inspector, or *Array* and *Required* in the edit bar |
 | Change the order of fields | drag the ✥ handle in the inspector (an object moves with its fields, open or closed), or select the field and press ⌥↑ / ⌥↓ |
 | Edit a note | the *Note* field of a table, or the bubble next to a field, in the inspector |
