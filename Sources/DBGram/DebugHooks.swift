@@ -5,7 +5,7 @@ import AppKit
 enum DebugHooks {
     /// DBGRAM_SCREENSHOT=out.png renders the whole window to a PNG a few seconds after opening, then quits.
     /// Optional: DBGRAM_APPEARANCE=light|dark, DBGRAM_SELECT_TABLE=db.name,
-    /// DBGRAM_SELECT_REF=table.column (a relationship by one of its columns) or from>to (two table ids, for lineage), DBGRAM_SELECT_ENUM=db.name, DBGRAM_VIEW=diagram or group name (`main`: all tables; the last view of a file is remembered otherwise), DBGRAM_SIZE=WxH (window size, default 1440x860), DBGRAM_SHOW_ISSUES=1, DBGRAM_EDIT=1 (editing on).
+    /// DBGRAM_SELECT_REF=table.column (a relationship by one of its columns) or from>to (two table ids, for lineage), DBGRAM_SELECT_ENUM=db.name, DBGRAM_VIEW=diagram or group name (`main`: all tables; the last view of a file is remembered otherwise), DBGRAM_SIZE=WxH (window size, default 1440x860), DBGRAM_SHOW_ISSUES=1, DBGRAM_EDIT=1 (editing on), DBGRAM_EXPORT=1 (the export sheet, which is then what is rendered).
     static func screenshotIfRequested(_ model: DocumentModel) {
         let env = ProcessInfo.processInfo.environment
         guard let out = env["DBGRAM_SCREENSHOT"] else { return }
@@ -30,13 +30,15 @@ enum DebugHooks {
                 }
             }
             if let e = env["DBGRAM_SELECT_ENUM"] { model.selectEnum(e) }
+            if env["DBGRAM_EXPORT"] != nil { model.isExportingSchemas = true }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { model.canvas?.zoomToFit(animated: false) }
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-            if let window = model.canvas?.window, let image = render(window) {
+            if let window = model.canvas?.window, let image = render(window.attachedSheet ?? window) {
                 try? ImageExporter.writePNG(image, to: URL(fileURLWithPath: out))
             }
-            NSApp.terminate(nil)
+            model.isExportingSchemas = false
+            DispatchQueue.main.async { NSApp.terminate(nil) }
         }
     }
 

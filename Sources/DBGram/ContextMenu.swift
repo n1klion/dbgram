@@ -1,5 +1,6 @@
 import AppKit
 import DBGramCore
+import SchmConvert
 import SchmKit
 import SwiftUI
 
@@ -73,7 +74,7 @@ extension DocumentModel {
             menu.addItem(.separator())
         }
         menu.addItem(ActionItem("Zoom to \(table.displayName)") { [weak self] in self?.canvas?.focus(table: id) })
-        if table.kind == .collection { menu.addItem(ActionItem("Copy as Mongoose Schema") { [weak self] in self?.copyMongoose(of: id) }) }
+        if table.kind == .collection, !MongooseExport.isExisting(table) { menu.addItem(ActionItem("Copy as Mongoose Schema") { [weak self] in self?.copyMongoose(of: id) }) }
         if canEdit {
             menu.addItem(.separator())
             menu.addItem(ActionItem("Delete \(table.displayName)") { [weak self] in self?.removeTables([id]) })

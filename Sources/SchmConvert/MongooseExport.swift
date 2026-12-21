@@ -5,16 +5,57 @@ import SchmKit
 /// `required: true` is written only for fields that are required.
 public enum MongooseExport {
     /// `collections`: ids of the ones to write, with the embeds they use; nil for all of them.
+    /// Collections that only have an `_id` are described elsewhere and never written, though refs to them are.
     /// Nil when there is nothing to write.
     public static func text(_ schema: Schema, collections: Set<String>? = nil) -> String? {
+        writer(schema, collections).map { (["import { Schema } from 'mongoose';"] + $0.blocks.map(\.text)).joined(separator: "\n\n") + "\n" }
+    }
+
+    /// The same schemas for documentation: a `##` heading and a `js` code block for each.
+    public static func markdown(_ schema: Schema, collections: Set<String>? = nil) -> String? {
+        writer(schema, collections).map { $0.blocks.map { "## \($0.title)\n\n```js\n\($0.text)\n```\n" }.joined(separator: "\n") }
+    }
+
+    /// A collection with nothing but its `_id`: one that exists and is only shown to be referenced.
+    public static func isExisting(_ t: Table) -> Bool {
+        t.kind == .collection && t.columns.count == 1 && t.columns[0].name == "_id"
+    }
+
+    /// The collections that can be written, by group in the order of the file (each in its first group),
+    /// then those in no group by database.
+    public static func sections(_ schema: Schema) -> [(title: String, collections: [String])] {
+        let writable = schema.tables.indices.filter { i in
+            let t = schema.tables[i]
+            return t.kind == .collection && schema.databases[t.database].engine == .mongoDb && !isExisting(t)
+        }
+        var placed = Set<Int>()
+        var sections: [(title: String, collections: [String])] = []
+        for g in schema.groups {
+            let own = g.tables.filter { writable.contains($0) && placed.insert($0).inserted }
+            if !own.isEmpty { sections.append((g.name, own.map { schema.tables[$0].id })) }
+        }
+        for (d, database) in schema.databases.enumerated() {
+            let rest = writable.filter { schema.tables[$0].database == d && !placed.contains($0) }
+            if !rest.isEmpty { sections.append((database.name, rest.map { schema.tables[$0].id })) }
+        }
+        return sections
+    }
+
+    /// Ids of the collections that are only referenced (see `isExisting`).
+    public static func existing(_ schema: Schema) -> [String] {
+        schema.tables.filter { isExisting($0) && schema.databases[$0.database].engine == .mongoDb }.map(\.id)
+    }
+
+    private static func writer(_ schema: Schema, _ collections: Set<String>?) -> Writer? {
         var writer = Writer(schema: schema)
         let shown = schema.tables.indices.filter { i in
             let t = schema.tables[i]
-            return t.kind == .collection && schema.databases[t.database].engine == .mongoDb && collections?.contains(t.id) ?? true
+            return t.kind == .collection && schema.databases[t.database].engine == .mongoDb && !isExisting(t)
+                && collections?.contains(t.id) ?? true
         }
         guard !shown.isEmpty else { return nil }
         for i in shown { writer.add(i, path: []) }
-        return writer.text
+        return writer
     }
 
     private struct Writer {
@@ -22,7 +63,7 @@ public enum MongooseExport {
         private let refs: [Place: Ref]
         private var written: [Int: String] = [:]
         private var names = Uniquer()
-        private var blocks: [String] = []
+        private(set) var blocks: [(title: String, text: String)] = []
 
         private struct Place: Hashable {
             var table: Int
@@ -39,8 +80,6 @@ public enum MongooseExport {
             self.refs = refs
         }
 
-        var text: String { (["import { Schema } from 'mongoose';"] + blocks).joined(separator: "\n\n") + "\n" }
-
         /// Writes a collection or a named embed after the embeds it uses. `path`: the tables being written around it.
         mutating func add(_ i: Int, path: Set<Int>) {
             guard written[i] == nil else { return }
@@ -50,7 +89,7 @@ public enum MongooseExport {
             written[i] = name
             var head = t.note.map(Self.comment) ?? ""
             head += "export const \(name) = new Schema({\n\(body)}, \(options(of: t)));"
-            blocks.append(([head] + indexes(of: t, name: name)).joined(separator: "\n"))
+            blocks.append((t.name, ([head] + indexes(of: t, name: name)).joined(separator: "\n")))
         }
 
         // MARK: fields

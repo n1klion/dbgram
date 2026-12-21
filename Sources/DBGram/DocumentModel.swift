@@ -3,6 +3,7 @@ import DBGramCore
 import Observation
 import SchmConvert
 import SchmKit
+import UniformTypeIdentifiers
 
 /// State of one window: the open file, its parsed schema, the view on screen, table positions and selection.
 @Observable
@@ -550,8 +551,26 @@ final class DocumentModel {
         select(id, focus: false)
     }
 
+    /// Asks first when the tables take fields or relationships with them.
     func removeTables(_ ids: Set<String>) {
-        edit(.removeTables(ids.sorted()), name: ids.count == 1 ? "Delete Table" : "Delete \(ids.count) Tables")
+        let remove = { [weak self] in
+            _ = self?.edit(.removeTables(ids.sorted()), name: ids.count == 1 ? "Delete Table" : "Delete \(ids.count) Tables")
+        }
+        let loss = file.removalLoss(of: ids)
+        guard !loss.isNothing, let window = canvas?.window else { return remove() }
+        let names = ids.sorted().compactMap { id in file.tables.first { $0.id == id }?.name }
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = names.count == 1 ? "Delete \(names[0])?" : "Delete \(names.count) tables?"
+        let parts = [Self.count(loss.fields, "field"), Self.count(loss.refs, "relationship")].compactMap { $0 }
+        alert.informativeText = parts.joined(separator: " and ") + " will be removed from the file. ⌘Z brings them back."
+        alert.addButton(withTitle: "Delete").hasDestructiveAction = true
+        alert.addButton(withTitle: "Cancel")
+        alert.beginSheetModal(for: window) { if $0 == .alertFirstButtonReturn { remove() } }
+    }
+
+    private static func count(_ n: Int, _ noun: String) -> String? {
+        n == 0 ? nil : "\(n) \(noun)\(n == 1 ? "" : "s")"
     }
 
     @discardableResult func addColumn(_ name: String, type: String, required: Bool = false, to table: String) -> Bool {
@@ -762,12 +781,17 @@ final class DocumentModel {
         NSPasteboard.general.setString(text, forType: .string)
     }
 
-    /// Saves every collection as Mongoose schemas in one JavaScript file.
-    func exportMongoose() {
-        guard let window = canvas?.window, let text = MongooseExport.text(file) else { return }
+    /// Shows the export sheet: which collections, and as JavaScript or Markdown.
+    var isExportingSchemas = false
+
+    /// Saves `collections` as Mongoose schemas in one JavaScript file, or in Markdown for documentation.
+    func exportMongoose(_ collections: Set<String>, markdown: Bool) {
+        let text = markdown ? MongooseExport.markdown(file, collections: collections) : MongooseExport.text(file, collections: collections)
+        guard let window = canvas?.window, let text else { return }
         let panel = NSSavePanel()
-        panel.allowedContentTypes = [.javaScript]
-        panel.nameFieldStringValue = (url?.deletingPathExtension().lastPathComponent ?? "schema") + ".js"
+        let type = markdown ? UTType(filenameExtension: "md") ?? .plainText : .javaScript
+        panel.allowedContentTypes = [type]
+        panel.nameFieldStringValue = (url?.deletingPathExtension().lastPathComponent ?? "schema") + (markdown ? ".md" : ".js")
         panel.beginSheetModal(for: window) { [weak self] response in
             guard response == .OK, let dest = panel.url else { return }
             do { try text.write(to: dest, atomically: true, encoding: .utf8) }

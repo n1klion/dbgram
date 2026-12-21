@@ -147,7 +147,7 @@ over go to standard error, and the exit status is 1 when the result has errors.
 | Focus a table | double-click it, or click it in the sidebar |
 | Turn editing on or off | **Edit** in the toolbar, or ⌘E |
 | Rename a table, collection or field | edit its name in the inspector, or select it and click *Rename* in the edit bar (Return saves, Esc cancels) |
-| Name a field, table or collection | Latin letters, digits and `_`, not starting with a digit; at most 63 characters in PostgreSQL. A name that breaks this, even one already in the file, is outlined in red with the reason; clearing a name brings the old one back |
+| Name a field, table or collection | Latin letters, digits and `_`, not starting with a digit; at most 63 characters in PostgreSQL. A new name is checked when you press Return or *Add*/*Rename*, and the reason shows under it; a name already in the file that breaks this is outlined in red. Clearing a name brings the old one back |
 | Lock field names to a style | **Settings** (⌘,) ▸ **Types** ▸ *Field names*: snake_case, camelCase or kebab-case for each kind of database; names already in the file stay |
 | Change a field's type | pick it in the inspector, or select the field and click *Type* in the edit bar |
 | Make a field an array or required | the *ARR* and *REQ* boxes in the inspector, or *Array* and *Required* in the edit bar |
@@ -163,7 +163,7 @@ over go to standard error, and the exit status is 1 when the result has errors.
 | Show objects beside their collection, as separate cards | View ▸ *Show Objects Inside Cards or Beside Them* |
 | Add a relationship | *Relationship* in the edit bar, then click one field or table header and the other (a header stands for the key; Esc cancels), or right-click a field to start from it or to pick from a list |
 | Change or delete a relationship | click its line, then *Change* or *Delete* in the edit bar |
-| Delete the selected field, tables or relationship | ⌫, or *Delete* in the edit bar |
+| Delete the selected field, tables or relationship | ⌫, or *Delete* in the edit bar; a table with fields or relationships asks first (⌘Z brings it back either way) |
 | Inspect a relationship | click its line; double-click to zoom to both tables |
 | Move a table | drag it (saved per file in `~/Library/Application Support/DBGram`) |
 | Select several tables | drag a rectangle on the background (⇧ adds to the selection), ⌘-click or ⇧-click (canvas or sidebar), ⌘A |
@@ -173,7 +173,7 @@ over go to standard error, and the exit status is 1 when the result has errors.
 | Re-arrange everything | ⌘⇧L or the Arrange button (its arrow picks Left to Right, Pipeline or Compact) |
 | Paste a schema from the clipboard | ⌘⇧V |
 | Export PNG: whole diagram / visible area, with every object open | ⌘⇧E / ⌥⌘⇧E |
-| Export collections as Mongoose schemas (JS) | the ⋯ menu in the toolbar, or right-click a collection ▸ *Copy as Mongoose Schema* |
+| Export collections as Mongoose schemas | the ⋯ menu ▸ *Export Mongoose Schemas…*: pick the collections (by group, all chosen at first) and Markdown for documentation (a heading and a `js` block each) or JavaScript. A collection with only an `_id` stands for one described elsewhere: it is drawn with its relationships but never written, and fields keep their `ref` to it. Right-click a collection ▸ *Copy as Mongoose Schema* copies one |
 | Clear the selection | Esc |
 
 ## For AI agents

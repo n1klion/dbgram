@@ -141,6 +141,8 @@ struct RenameForm: View {
     var check: (String) -> String? = { _ in nil }
     let onDone: (String) -> Void
     @State private var name: String
+    /// Why the last rename was refused; cleared by typing.
+    @State private var refused: String?
     @FocusState private var focused: Bool
 
     init(title: String, name: String, check: @escaping (String) -> String? = { _ in nil }, onDone: @escaping (String) -> Void) {
@@ -150,25 +152,28 @@ struct RenameForm: View {
         _name = State(initialValue: name)
     }
 
-    private var problem: String? {
-        let new = name.trimmingCharacters(in: .whitespaces)
-        return new.isEmpty ? nil : check(new)
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.headline)
-            TextField("Name", text: $name).textFieldStyle(.roundedBorder).focused($focused).onSubmit { if problem == nil { onDone(name) } }
-            if let problem { Text(problem).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
+            TextField("Name", text: $name).textFieldStyle(.roundedBorder).focused($focused).onSubmit(done)
+            if let refused { Text(refused).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
             HStack {
                 Spacer()
-                Button("Rename") { onDone(name) }.buttonStyle(.borderedProminent)
-                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || problem != nil)
+                Button("Rename", action: done).buttonStyle(.borderedProminent)
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
         .padding(12)
         .frame(width: 260)
         .onAppear { focused = true }
+        .onChange(of: name) { refused = nil }
+    }
+
+    private func done() {
+        let new = name.trimmingCharacters(in: .whitespaces)
+        guard !new.isEmpty else { return }
+        if let problem = check(new) { refused = problem; return }
+        onDone(name)
     }
 }
 
@@ -177,6 +182,8 @@ struct NewTableForm: View {
     let onAdd: (_ database: String, _ name: String) -> Void
     @State private var database: String
     @State private var name = ""
+    /// Why the last add was refused; cleared by typing or picking another database.
+    @State private var refused: String?
     @FocusState private var focused: Bool
 
     init(databases: [Database], selected: String, onAdd: @escaping (_ database: String, _ name: String) -> Void) {
@@ -185,11 +192,6 @@ struct NewTableForm: View {
         _database = State(initialValue: selected)
     }
 
-    private var problem: String? {
-        let new = name.trimmingCharacters(in: .whitespaces)
-        guard !new.isEmpty, let engine = databases.first(where: { $0.name == database })?.engine else { return nil }
-        return tableNameProblem(new, engine: engine)
-    }
 
     var body: some View {
         let isMongo = databases.first { $0.name == database }?.engine == .mongoDb
@@ -198,17 +200,26 @@ struct NewTableForm: View {
             if databases.count > 1 {
                 Picker("In", selection: $database) { ForEach(databases, id: \.name) { Text($0.name).tag($0.name) } }
             }
-            TextField("Name", text: $name).textFieldStyle(.roundedBorder).focused($focused).onSubmit { if problem == nil { onAdd(database, name) } }
-            if let problem { Text(problem).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
+            TextField("Name", text: $name).textFieldStyle(.roundedBorder).focused($focused).onSubmit(add)
+            if let refused { Text(refused).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
             HStack {
                 Spacer()
-                Button("Add") { onAdd(database, name) }.buttonStyle(.borderedProminent)
-                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || problem != nil)
+                Button("Add", action: add).buttonStyle(.borderedProminent)
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
         .padding(12)
         .frame(width: 260)
         .onAppear { focused = true }
+        .onChange(of: name) { refused = nil }
+        .onChange(of: database) { refused = nil }
+    }
+
+    private func add() {
+        let new = name.trimmingCharacters(in: .whitespaces)
+        guard !new.isEmpty, let engine = databases.first(where: { $0.name == database })?.engine else { return }
+        if let problem = tableNameProblem(new, engine: engine) { refused = problem; return }
+        onAdd(database, name)
     }
 }
 
@@ -221,6 +232,8 @@ struct NewColumnForm: View {
     @State private var name = ""
     @State private var type = ElementType(name: "", isArray: false)
     @State private var isRequired = false
+    /// Why the last add was refused; cleared by typing.
+    @State private var refused: String?
     @FocusState private var focused: Bool
 
     init(model: DocumentModel, places: [String], selected: String, onClose: @escaping () -> Void) {
@@ -231,11 +244,7 @@ struct NewColumnForm: View {
     }
 
     private var engine: Engine { model.file.engine(ofTable: places.first ?? place) }
-    private var problem: String? {
-        let new = name.trimmingCharacters(in: .whitespaces)
-        return new.isEmpty ? nil : NameStyles.problem(new, engine: engine)
-    }
-    private var isComplete: Bool { problem == nil && ![name, type.name].contains { $0.trimmingCharacters(in: .whitespaces).isEmpty } }
+    private var isComplete: Bool { ![name, type.name].contains { $0.trimmingCharacters(in: .whitespaces).isEmpty } }
 
     var body: some View {
         let choices = model.file.typeChoices(forTable: places.first ?? place, types: TypeMenus.menu(engine).shown)
@@ -247,7 +256,7 @@ struct NewColumnForm: View {
                 Text("In \(model.placeName(place))").font(.callout).foregroundStyle(.secondary)
             }
             TextField("Name", text: $name).textFieldStyle(.roundedBorder).focused($focused).onSubmit { add(closes: true) }
-            if let problem { Text(problem).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
+            if let refused { Text(refused).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
             HStack(spacing: 16) {
                 Toggle("Array", isOn: $type.isArray).help("Many values of this type in one field")
                 Toggle("Required", isOn: $isRequired).help("The field always has a value")
@@ -265,10 +274,13 @@ struct NewColumnForm: View {
         .padding(12)
         .frame(width: 280)
         .onAppear { focused = true }
+        .onChange(of: name) { refused = nil }
     }
 
     private func add(closes: Bool) {
-        guard isComplete, model.addColumn(name, type: type.text(engine: engine), required: isRequired, to: place) else { return }
+        guard isComplete else { return }
+        if let problem = NameStyles.problem(name.trimmingCharacters(in: .whitespaces), engine: engine) { refused = problem; focused = true; return }
+        guard model.addColumn(name, type: type.text(engine: engine), required: isRequired, to: place) else { return }
         if closes { onClose(); return }
         name = ""
         isRequired = false

@@ -63,6 +63,9 @@ struct ContentView: View {
             return true
         }
         .focusedSceneValue(\.windowActions, actions)
+        .sheet(isPresented: Binding(get: { model.isExportingSchemas }, set: { model.isExportingSchemas = $0 })) {
+            ExportForm(model: model)
+        }
         .alert("The file was not changed", isPresented: Binding(get: { model.editProblem != nil }, set: { if !$0 { model.editProblem = nil } }),
                presenting: model.editProblem) { problem in
             if problem.offersReload {
@@ -217,7 +220,7 @@ struct ContentView: View {
                 Divider()
                 Button("Export PNG…") { model.exportPNG() }
                 Button("Export Visible Area as PNG…") { model.exportPNG(visibleOnly: true) }
-                Button("Export Mongoose Schemas (JS)…") { model.exportMongoose() }.disabled(!model.hasCollections)
+                Button("Export Mongoose Schemas…") { model.isExportingSchemas = true }.disabled(!model.hasCollections)
             } label: { Label("More", systemImage: "ellipsis.circle") }
             Button { showInspector.toggle() } label: { Label("Inspector", systemImage: "sidebar.right") }
         }
