@@ -157,7 +157,7 @@ over go to standard error, and the exit status is 1 when the result has errors.
 | All actions for a table, field or relationship | right-click it |
 | Add a table or collection | *Table* in the edit bar (it goes to the middle of what is on screen), or right-click the background ▸ *Add Table…* (it goes where you clicked) |
 | Add a field | select a table, an object or a field next to it, then *Field* in the edit bar; or fill in the *New field* line in the inspector |
-| Change a table's header color | select it, then *Color* in the edit bar |
+| Change a table's header color | select it, then *Color* in the edit bar; the title turns white or dark, whichever reads better on that color |
 | Add fields to a MongoDB object | give a field the type `Object`, then click *+* next to it in the inspector: a new line opens inside the object (Return adds the field, Esc or leaving it empty drops it); or select it and click *Field* in the edit bar |
 | Fold or unfold an object | click the arrow in front of it |
 | Show objects beside their collection, as separate cards | View ▸ *Show Objects Inside Cards or Beside Them* |

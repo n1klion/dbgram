@@ -390,9 +390,13 @@ struct ColorForm: View {
         VStack(alignment: .leading, spacing: 10) {
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(24), spacing: 8), count: 6), spacing: 8) {
                 ForEach(Self.colors, id: \.self) { color in
+                    let fill = NSColor(hex: color) ?? .gray, text = Color(nsColor: TableRenderer.headerTextColor(fill))
                     Button { onPick(color) } label: {
-                        RoundedRectangle(cornerRadius: 5).fill(Color(nsColor: NSColor(hex: color) ?? .gray)).frame(width: 24, height: 24)
-                            .overlay { if color == current?.lowercased() { Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(.white) } }
+                        RoundedRectangle(cornerRadius: 5).fill(Color(nsColor: fill)).frame(width: 24, height: 24)
+                            .overlay {
+                                if color == current?.lowercased() { Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(text) }
+                                else { Text("Aa").font(.caption2.bold()).foregroundStyle(text) }
+                            }
                     }
                     .buttonStyle(.plain)
                     .help(color)

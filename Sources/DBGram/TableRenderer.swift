@@ -92,7 +92,9 @@ enum TableRenderer {
     }
 
     static func headerTextColor(_ header: NSColor) -> NSColor {
-        header.luminance > 0.62 ? NSColor(white: 0.1, alpha: 0.92) : .white
+        guard let c = header.usingColorSpace(.sRGB) else { return .white }
+        let isDark = HeaderText.isDark(onRed: Double(c.redComponent), green: Double(c.greenComponent), blue: Double(c.blueComponent))
+        return isDark ? NSColor(white: 0.1, alpha: 0.92) : .white
     }
 
     /// A required field of a MongoDB document: `not null`, not the `_id`.
