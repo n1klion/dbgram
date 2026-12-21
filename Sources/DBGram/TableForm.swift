@@ -174,8 +174,9 @@ struct FieldList: View {
 
     fileprivate enum Width {
         static let type: CGFloat = 92
-        static let check: CGFloat = 26
+        static let check: CGFloat = 22
         static let icon: CGFloat = 18
+        static let gap: CGFloat = 4
     }
     fileprivate static let rowHeight: CGFloat = 24
 
@@ -316,12 +317,12 @@ private struct FieldListHeader: View {
     let leading: CGFloat
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: FieldList.Width.gap) {
             Text("NAME").frame(maxWidth: .infinity, alignment: .leading).padding(.leading, leading)
             Text("TYPE").frame(width: FieldList.Width.type, alignment: .leading)
             Text("ARR").frame(width: FieldList.Width.check).help("Array: many values in one field")
             Text("REQ").frame(width: FieldList.Width.check).help("Required: the field always has a value")
-            Color.clear.frame(width: FieldList.Width.icon * 3 + 12, height: 1)
+            Color.clear.frame(width: FieldList.Width.icon * 3 + FieldList.Width.gap * 2, height: 1)
         }
         .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
     }
@@ -356,13 +357,13 @@ private struct NewFieldLine: View {
                 .controlSize(.small)
             }
             FieldListHeader(leading: 2)
-            HStack(spacing: 6) {
+            HStack(spacing: FieldList.Width.gap) {
                 TextField("New field", text: $name).textFieldStyle(.roundedBorder).focused($focused).onSubmit(add)
                     .overlay { if refused != nil { RoundedRectangle(cornerRadius: 5).stroke(.red, lineWidth: 1.5) } }
                 TypeButton(text: shownType, choices: choices) { type = $0 }.frame(width: FieldList.Width.type)
                 CheckBox("Array", isOn: $isArray)
                 CheckBox("Required", isOn: $isRequired)
-                Button("Add", action: add).controlSize(.small).disabled(!isComplete).frame(width: FieldList.Width.icon * 3 + 12)
+                Button("Add", action: add).controlSize(.small).disabled(!isComplete).frame(width: FieldList.Width.icon * 3 + FieldList.Width.gap * 2)
             }
         }
         .font(.callout)
@@ -417,7 +418,7 @@ private struct FieldLine: View {
         let element = file.elementType(of: column, engine: engine)
         let document = file.documentID(of: id)
         VStack(spacing: 0) {
-            HStack(spacing: 6) {
+            HStack(spacing: FieldList.Width.gap) {
                 HStack(spacing: 4) {
                     ZStack { Color.clear; leading }.frame(width: 16)
                     CommitField("Name", value: column.name, onFocus: select, isName: true, check: { [file, id] in file.fieldNameProblem($0, in: id.table, renaming: id.column) }, onProblem: model.showProblem, isDrawn: true) { [model, id] name in
@@ -513,7 +514,7 @@ private struct DraftFieldLine: View {
     }
 
     private var row: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: FieldList.Width.gap) {
             HStack(spacing: 4) {
                 Color.clear.frame(width: 16)
                 TextField("New field", text: $name).textFieldStyle(.roundedBorder).focused($focused)

@@ -8,7 +8,6 @@ struct ContentView: View {
     @Binding var fileURL: URL?
     var initialPaste: String? = nil
     @State private var model = DocumentModel()
-    @State private var search = ""
     @State private var showInspector = true
     @State private var showIssues = false
     @State private var windowID = UUID()
@@ -18,7 +17,7 @@ struct ContentView: View {
 
     var body: some View {
         NavigationSplitView {
-            sidebar
+            Sidebar(model: model, isSearchFocused: $searchFocused)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 360)
         } detail: {
             ZStack(alignment: .bottomLeading) {
@@ -46,6 +45,14 @@ struct ContentView: View {
         .inspector(isPresented: $showInspector) {
             InspectorView(model: model)
                 .inspectorColumnWidth(min: model.canEdit ? 420 : 240, ideal: model.canEdit ? 470 : 290, max: model.canEdit ? 760 : 420)
+                // Above the inspector, where the toolbar has room: the toolbar above the canvas hides what doesn't fit.
+                .toolbar {
+                    ToolbarItemGroup {
+                        Spacer()
+                        editToggle
+                        inspectorButton
+                    }
+                }
         }
         .navigationTitle(model.title)
         .navigationSubtitle(subtitle)
@@ -84,90 +91,12 @@ struct ContentView: View {
         } message: { Text($0.message) }
     }
 
-    // MARK: sidebar
+    // MARK: title
 
     private var subtitle: String {
         guard model.hasContent else { return "" }
         let counts = "\(model.schema.tables.count) tables · \(model.schema.refs.count) refs" + (model.canEdit ? " · Editing" : "")
         return model.view == .main ? counts : "\(model.title(of: model.view)) · \(counts)"
-    }
-
-    /// The sidebar content: tables of the current view that match the search, grouped by database.
-    private var filteredSections: [(database: Database, tables: [SchmTable])] {
-        let q = search.trimmingCharacters(in: .whitespaces).lowercased()
-        return model.schema.tablesByDatabase.compactMap { section in
-            let shown = q.isEmpty ? section.tables : section.tables.filter { t in
-                t.displayName.lowercased().contains(q) || t.columns.contains { $0.name.lowercased().contains(q) }
-            }
-            return shown.isEmpty ? nil : (section.database, shown)
-        }
-    }
-
-    /// The enums of a database that match the search, shown under its tables.
-    private func enums(of database: Database) -> [SchmEnum] {
-        let q = search.trimmingCharacters(in: .whitespaces).lowercased()
-        return model.schema.enums.filter { e in
-            model.schema.file.databases.indices.contains(e.database) && model.schema.file.databases[e.database].name == database.name
-                && (q.isEmpty || e.name.lowercased().contains(q) || e.values.contains { $0.name.lowercased().contains(q) })
-        }
-    }
-
-    private var sidebar: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Find table or column", text: $search)
-                    .textFieldStyle(.plain)
-                    .focused($searchFocused)
-                    .onSubmit {
-                        if let first = filteredSections.first?.tables.first { model.select(first.id, focus: true) }
-                    }
-                if !search.isEmpty {
-                    Button { search = "" } label: { Image(systemName: "xmark.circle.fill") }
-                        .buttonStyle(.plain).foregroundStyle(.secondary)
-                }
-            }
-            .padding(.horizontal, 10).padding(.vertical, 7)
-            .background(RoundedRectangle(cornerRadius: 8).fill(.quaternary.opacity(0.6)))
-            .padding(.horizontal, 10).padding(.vertical, 8)
-
-            // A lazy stack instead of List: stays smooth with thousands of tables.
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 1, pinnedViews: [.sectionHeaders]) {
-                        ForEach(filteredSections, id: \.database.name) { section in
-                            Section {
-                                ForEach(section.tables, id: \.id) { t in
-                                    SidebarRow(table: t, color: model.style?.headerColors[t.id] ?? Palette.neutral,
-                                               selected: model.selectedTables.contains(t.id)) {
-                                        // ⌘/⇧-click adds to the selection, like on the canvas.
-                                        if !NSEvent.modifierFlags.intersection([.command, .shift]).isEmpty { model.toggle(t.id) }
-                                        else { model.select(t.id, focus: true) }
-                                    }
-                                    .id(t.id)
-                                }
-                                ForEach(enums(of: section.database), id: \.id) { e in
-                                    EnumSidebarRow(item: e, selected: model.selectedEnum == e.id) { model.selectEnum(e.id) }
-                                }
-                            } header: {
-                                HStack(spacing: 6) {
-                                    EngineBadge(engine: section.database.engine)
-                                    Text(section.database.name).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                                    Spacer()
-                                    Text("\(section.tables.count)").font(.caption).monospacedDigit().foregroundStyle(.tertiary)
-                                }
-                                .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 4)
-                                .background(.bar)
-                            }
-                        }
-                    }
-                    .padding(.horizontal, 8).padding(.bottom, 8)
-                }
-                .onChange(of: model.selection) { _, id in
-                    if let id { withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .center) } }
-                }
-            }
-        }
     }
 
     // MARK: toolbar & banners
@@ -194,13 +123,8 @@ struct ContentView: View {
                 .help("Show a diagram or group (⌘[ and ⌘] switch)")
             }
         }
-        ToolbarItem(placement: .primaryAction) {
-            Toggle(isOn: Binding(get: { model.canEdit }, set: { model.isEditing = $0 })) {
-                Label("Edit", systemImage: "pencil").labelStyle(.titleAndIcon)
-            }
-            .toggleStyle(EditSwitchStyle())
-            .disabled(!model.isEditable)
-            .help(model.isEditable ? "Edit tables, fields and relationships on the diagram (⌘E)" : "Only a .schm file without syntax errors can be edited")
+        if !showInspector {
+            ToolbarItem(placement: .primaryAction) { editToggle }
         }
         ToolbarItemGroup(placement: .primaryAction) {
             Button { model.canvas?.zoom(by: 0.8, animated: true) } label: { Label("Zoom Out", systemImage: "minus.magnifyingglass") }
@@ -229,8 +153,21 @@ struct ContentView: View {
                 Button("Export Visible Area as PNG…") { model.exportPNG(visibleOnly: true) }
                 Button("Export Mongoose Schemas…") { model.isExportingSchemas = true }.disabled(!model.hasCollections)
             } label: { Label("More", systemImage: "ellipsis.circle") }
-            Button { showInspector.toggle() } label: { Label("Inspector", systemImage: "sidebar.right") }
+            if !showInspector { inspectorButton }
         }
+    }
+
+    private var inspectorButton: some View {
+        Button { showInspector.toggle() } label: { Label("Inspector", systemImage: "sidebar.right") }
+    }
+
+    private var editToggle: some View {
+        Toggle(isOn: Binding(get: { model.canEdit }, set: { model.isEditing = $0 })) {
+            Label("Edit", systemImage: "pencil").labelStyle(.titleAndIcon)
+        }
+        .toggleStyle(EditSwitchStyle())
+        .disabled(!model.isEditable)
+        .help(model.isEditable ? "Edit tables, fields and relationships on the diagram (⌘E)" : "Only a .schm file without syntax errors can be edited")
     }
 
     private var issuesButton: some View {
@@ -310,6 +247,91 @@ struct PasteWindowView: View {
     @State private var text = Opener.takePaste()
     var body: some View {
         ContentView(fileURL: $url, initialPaste: text)
+    }
+}
+
+/// The search field and the tables of the current view. A view of its own, so a new selection doesn't rebuild the window and its toolbar.
+private struct Sidebar: View {
+    let model: DocumentModel
+    var isSearchFocused: FocusState<Bool>.Binding
+    @State private var search = ""
+
+    /// The sidebar content: tables of the current view that match the search, grouped by database.
+    private var filteredSections: [(database: Database, tables: [SchmTable])] {
+        let q = search.trimmingCharacters(in: .whitespaces).lowercased()
+        return model.schema.tablesByDatabase.compactMap { section in
+            let shown = q.isEmpty ? section.tables : section.tables.filter { t in
+                t.displayName.lowercased().contains(q) || t.columns.contains { $0.name.lowercased().contains(q) }
+            }
+            return shown.isEmpty ? nil : (section.database, shown)
+        }
+    }
+
+    /// The enums of a database that match the search, shown under its tables.
+    private func enums(of database: Database) -> [SchmEnum] {
+        let q = search.trimmingCharacters(in: .whitespaces).lowercased()
+        return model.schema.enums.filter { e in
+            model.schema.file.databases.indices.contains(e.database) && model.schema.file.databases[e.database].name == database.name
+                && (q.isEmpty || e.name.lowercased().contains(q) || e.values.contains { $0.name.lowercased().contains(q) })
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("Find table or column", text: $search)
+                    .textFieldStyle(.plain)
+                    .focused(isSearchFocused)
+                    .onSubmit {
+                        if let first = filteredSections.first?.tables.first { model.select(first.id, focus: true) }
+                    }
+                if !search.isEmpty {
+                    Button { search = "" } label: { Image(systemName: "xmark.circle.fill") }
+                        .buttonStyle(.plain).foregroundStyle(.secondary)
+                }
+            }
+            .padding(.horizontal, 10).padding(.vertical, 7)
+            .background(RoundedRectangle(cornerRadius: 8).fill(.quaternary.opacity(0.6)))
+            .padding(.horizontal, 10).padding(.vertical, 8)
+
+            // A lazy stack instead of List: stays smooth with thousands of tables.
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 1, pinnedViews: [.sectionHeaders]) {
+                        ForEach(filteredSections, id: \.database.name) { section in
+                            Section {
+                                ForEach(section.tables, id: \.id) { t in
+                                    SidebarRow(table: t, color: model.style?.headerColors[t.id] ?? Palette.neutral,
+                                               selected: model.selectedTables.contains(t.id)) {
+                                        // ⌘/⇧-click adds to the selection, like on the canvas.
+                                        if !NSEvent.modifierFlags.intersection([.command, .shift]).isEmpty { model.toggle(t.id) }
+                                        else { model.select(t.id, focus: true) }
+                                    }
+                                    .id(t.id)
+                                }
+                                ForEach(enums(of: section.database), id: \.id) { e in
+                                    EnumSidebarRow(item: e, selected: model.selectedEnum == e.id) { model.selectEnum(e.id) }
+                                }
+                            } header: {
+                                HStack(spacing: 6) {
+                                    EngineBadge(engine: section.database.engine)
+                                    Text(section.database.name).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                                    Spacer()
+                                    Text("\(section.tables.count)").font(.caption).monospacedDigit().foregroundStyle(.tertiary)
+                                }
+                                .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 4)
+                                .background(.bar)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 8).padding(.bottom, 8)
+                }
+                .onChange(of: model.selection) { _, id in
+                    if let id { withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .center) } }
+                }
+            }
+        }
     }
 }
 
@@ -683,7 +705,7 @@ private struct TableInspector: View {
                     }
                 }
                 if let groups = model.style?.groupsOf[table.id] {
-                    Label(groups.joined(separator: ", "), systemImage: "square.dashed").font(.callout).foregroundStyle(.secondary)
+                    Label((groups.count == 1 ? "Group: " : "Groups: ") + groups.joined(separator: ", "), systemImage: "folder").font(.callout).foregroundStyle(.secondary)
                 }
                 if let note = table.note, !model.canEdit {
                     Text(note).font(.callout).textSelection(.enabled)
