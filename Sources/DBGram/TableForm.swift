@@ -15,17 +15,22 @@ struct CommitField: View {
     var check: (String) -> String? = { _ in nil }
     /// Gets the reason when a commit is refused, and nil once the text changes again.
     var onProblem: (String?) -> Void = { _ in }
+    /// Drawn as text until it is clicked: a lazy list makes and drops its rows while the window is resized,
+    /// and a text field per row makes that slow.
+    var isDrawn = false
     /// False when nothing was written.
     let onCommit: (String) -> Bool
     @State private var text: String
     /// Why the last commit was refused; cleared by typing.
     @State private var refused: String?
+    @State private var isTyping = false
     @FocusState private var focused: Bool
+    @Environment(\.isEnabled) private var isEnabled
 
     init(
         _ title: String, value: String, axis: Axis = .horizontal, onFocus: @escaping () -> Void = {}, isName: Bool = false,
         check: @escaping (String) -> String? = { _ in nil }, onProblem: @escaping (String?) -> Void = { _ in },
-        onCommit: @escaping (String) -> Bool
+        isDrawn: Bool = false, onCommit: @escaping (String) -> Bool
     ) {
         self.title = title
         self.value = value
@@ -34,19 +39,45 @@ struct CommitField: View {
         self.isName = isName
         self.check = check
         self.onProblem = onProblem
+        self.isDrawn = isDrawn
         self.onCommit = onCommit
         _text = State(initialValue: value)
     }
 
     var body: some View {
-        field
-            .focused($focused)
-            .onSubmit(commit)
-            .onExitCommand { text = value; clearProblem(); focused = false }
-            .onChange(of: focused) { _, isFocused in if isFocused { onFocus() } else { commit() } }
-            .onChange(of: value) { _, new in text = new }
-            .onChange(of: text) { clearProblem() }
-            .onDisappear { commit(); clearProblem() }
+        if isDrawn, !isTyping, refused == nil {
+            drawnField
+        } else {
+            field
+                .focused($focused)
+                .onSubmit(commit)
+                .onExitCommand { text = value; clearProblem(); focused = false }
+                .onChange(of: focused) { _, isFocused in
+                    if isFocused { isTyping = true; onFocus() } else { commit(); isTyping = false }
+                }
+                .onChange(of: value) { _, new in text = new }
+                .onChange(of: text) { clearProblem() }
+                .onAppear { if isTyping { focused = true } }
+                .onDisappear { if isTyping || !isDrawn { commit() }; clearProblem() }
+        }
+    }
+
+    private var drawnField: some View {
+        let problem = self.problem
+        return Text(value.isEmpty ? title : value)
+            .foregroundStyle(value.isEmpty ? .tertiary : .primary)
+            .lineLimit(1).truncationMode(.tail)
+            .padding(.horizontal, 4)
+            .frame(maxWidth: .infinity, minHeight: 19, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 5).fill(Color(nsColor: .textBackgroundColor)))
+            .overlay {
+                RoundedRectangle(cornerRadius: 5)
+                    .strokeBorder(problem == nil ? Color(nsColor: .separatorColor) : .red, lineWidth: problem == nil ? 1 : 1.5)
+            }
+            .opacity(isEnabled ? 1 : 0.5)
+            .contentShape(Rectangle())
+            .onTapGesture { if isEnabled { text = value; isTyping = true } }
+            .help(problem ?? "")
     }
 
     private func clearProblem() {
@@ -142,7 +173,7 @@ struct FieldList: View {
     @State private var draft: String?
 
     fileprivate enum Width {
-        static let type: CGFloat = 112
+        static let type: CGFloat = 92
         static let check: CGFloat = 26
         static let icon: CGFloat = 18
     }
@@ -389,7 +420,7 @@ private struct FieldLine: View {
             HStack(spacing: 6) {
                 HStack(spacing: 4) {
                     ZStack { Color.clear; leading }.frame(width: 16)
-                    CommitField("Name", value: column.name, onFocus: select, isName: true, check: { [file, id] in file.fieldNameProblem($0, in: id.table, renaming: id.column) }, onProblem: model.showProblem) { [model, id] name in
+                    CommitField("Name", value: column.name, onFocus: select, isName: true, check: { [file, id] in file.fieldNameProblem($0, in: id.table, renaming: id.column) }, onProblem: model.showProblem, isDrawn: true) { [model, id] name in
                         model.file.column(id) != nil && model.renameColumn(id.column, of: id.table, to: name)
                     }
                     .disabled(isFixed)
