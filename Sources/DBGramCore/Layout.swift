@@ -778,6 +778,15 @@ public enum SchemaLayout {
         }
     }
 
+    /// Where a new card of `size` can go: at `point` when that is free, else the nearest free place below it.
+    public static func freeOrigin(near point: CGPoint, size: CGSize, positions: [String: CGPoint], sizes: [String: CGSize]) -> CGPoint {
+        var occupied = Occupancy()
+        for (id, p) in positions { if let s = sizes[id] { occupied.insert(CGRect(origin: p, size: s)) } }
+        var candidate = CGRect(origin: point, size: size)
+        for _ in 0..<400 where !occupied.isFree(candidate) { candidate.origin.y += 20 }
+        return candidate.origin
+    }
+
     /// Moves down what a card covers after it grew, and what those cards then cover. Cards above it and beside it stay.
     public static func makeRoom(for ids: [String], positions: [String: CGPoint], sizes: [String: CGSize], gap: CGFloat = 40) -> [String: CGPoint] {
         var result = positions, queue = ids

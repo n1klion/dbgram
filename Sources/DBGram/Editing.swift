@@ -21,6 +21,12 @@ extension SchmKit.Schema {
 
     func engine(ofTable id: String) -> Engine { table(id).map { databases[$0.database].engine } ?? .postgres }
 
+    /// Why a table can't get a name: an inline document is named like a field.
+    func nameProblem(_ name: String, of table: SchmTable) -> String? {
+        let engine = databases[table.database].engine
+        return table.isInlineEmbed ? NameStyles.problem(name, engine: engine) : tableNameProblem(name, engine: engine)
+    }
+
     /// The type of a column as the editor names it: a field with an inline document is an `Object`.
     func elementType(of column: SchmColumn, engine: Engine) -> ElementType {
         if inlineDocument(of: column) != nil { return ElementType(name: "Object", isArray: column.ty.arrayDims > 0) }
@@ -179,6 +185,12 @@ struct NewTableForm: View {
         _database = State(initialValue: selected)
     }
 
+    private var problem: String? {
+        let new = name.trimmingCharacters(in: .whitespaces)
+        guard !new.isEmpty, let engine = databases.first(where: { $0.name == database })?.engine else { return nil }
+        return tableNameProblem(new, engine: engine)
+    }
+
     var body: some View {
         let isMongo = databases.first { $0.name == database }?.engine == .mongoDb
         VStack(alignment: .leading, spacing: 8) {
@@ -186,11 +198,12 @@ struct NewTableForm: View {
             if databases.count > 1 {
                 Picker("In", selection: $database) { ForEach(databases, id: \.name) { Text($0.name).tag($0.name) } }
             }
-            TextField("Name", text: $name).textFieldStyle(.roundedBorder).focused($focused).onSubmit { onAdd(database, name) }
+            TextField("Name", text: $name).textFieldStyle(.roundedBorder).focused($focused).onSubmit { if problem == nil { onAdd(database, name) } }
+            if let problem { Text(problem).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
             HStack {
                 Spacer()
                 Button("Add") { onAdd(database, name) }.buttonStyle(.borderedProminent)
-                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || problem != nil)
             }
         }
         .padding(12)

@@ -131,8 +131,8 @@ public func fieldNameProblem(_ name: String, engine: Engine, style: NameStyle = 
     guard bytes.allSatisfy({ isWord($0) || $0 == underscore || (style == .kebabCase && $0 == dash) }),
           let first = bytes.first(where: { $0 != underscore }), !isDigit(first) else {
         return style == .kebabCase
-            ? "A field name can only have Latin letters, digits and `-`, and can't start with a digit."
-            : "A field name can only have Latin letters, digits and `_`, and can't start with a digit."
+            ? "A name can only have Latin letters, digits and `-`, and can't start with a digit."
+            : "A name can only have Latin letters, digits and `_`, and can't start with a digit."
     }
     let body = Array(bytes.drop { $0 == underscore })
     func joined(by separator: UInt8) -> Bool {
@@ -150,6 +150,15 @@ public func fieldNameProblem(_ name: String, engine: Engine, style: NameStyle = 
     }
     if engine == .postgres, bytes.count > 63 { return "A PostgreSQL name can have at most 63 characters." }
     return nil
+}
+
+/// Why a new table or collection name is not allowed in a database of `engine`, or nil when it is. PostgreSQL takes
+/// `table` or `schema.table`; each part follows the rule of field names.
+public func tableNameProblem(_ name: String, engine: Engine) -> String? {
+    guard engine == .postgres, name.utf8.contains(UInt8(ascii: ".")) else { return fieldNameProblem(name, engine: engine) }
+    let parts = name.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
+    if parts.count > 2 { return "Write the name as `table` or `schema.table`: only one `.` is allowed." }
+    return parts.lazy.compactMap { fieldNameProblem($0, engine: engine) }.first
 }
 
 /// `nameStyles` says how new field names are written in each kind of database; `any` where it has none.
@@ -365,13 +374,6 @@ struct References {
         EditResult(source: String(decoding: source, as: UTF8.self), edits: [], renamedTables: [:])
     }
 
-    func checkName(_ name: String) throws(EditError) {
-        if name.isEmpty { throw EditError("The name can't be empty.") }
-        if name.unicodeScalars.contains(where: { $0 == "\"" || $0 == "\\" || $0.properties.generalCategory == .control }) {
-            throw EditError("A name can't contain quotes, backslashes or line breaks.")
-        }
-    }
-
     func checkColumnName(_ name: String, _ table: Table) throws(EditError) {
         let engine = schema.databases[table.database].engine
         if let problem = fieldNameProblem(name, engine: engine, style: nameStyles[engine] ?? .any) { throw EditError(problem) }
@@ -385,11 +387,11 @@ struct References {
     }
 
     private func checkTableName(_ name: String, _ table: Table) throws(EditError) {
-        try checkName(name)
         let database = schema.databases[table.database]
         if database.engine == .postgres, name.utf8.contains(UInt8(ascii: ".")) {
             throw EditError("A table name can't contain `.`. Type the name without its schema.")
         }
+        if let problem = tableNameProblem(name, engine: database.engine) { throw EditError(problem) }
         if table.kind == .embed {
             if !isBareName(name) { throw EditError("The name of an embed can only have letters, digits and `_`: fields use it as their type.") }
             if isMongoType(name) { throw EditError("`\(name)` is the name of a built-in type.") }

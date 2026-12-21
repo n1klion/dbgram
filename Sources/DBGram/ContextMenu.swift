@@ -63,7 +63,7 @@ extension DocumentModel {
             menu.addItem(.separator())
             menu.addItem(ActionItem("Rename…", form(rect) { [weak self] close in
                 let name = self?.schema.editableName(of: table) ?? ""
-                RenameForm(title: "Rename \(name)", name: name) { new in close(); self?.renameTable(id, to: new) }
+                RenameForm(title: "Rename \(name)", name: name, check: { [file = self?.file] in file?.nameProblem($0, of: table) }) { new in close(); self?.renameTable(id, to: new) }
             }))
             if !table.isInlineEmbed {
                 menu.addItem(ActionItem("Header Color…", form(rect) { [weak self] close in
@@ -153,7 +153,10 @@ extension DocumentModel {
     private func addBackgroundItems(to menu: NSMenu, _ rect: CGRect) {
         if canEdit, let first = file.databases.first {
             menu.addItem(ActionItem("Add Table…", form(rect) { [weak self] close in
-                if let self { NewTableForm(databases: self.file.databases, selected: first.name) { database, name in close(); self.addTable(name, to: database) } }
+                if let self {
+                    let point = self.canvas?.toWorld(CGPoint(x: rect.midX, y: rect.midY))
+                    NewTableForm(databases: self.file.databases, selected: first.name) { database, name in close(); self.addTable(name, to: database, at: point) }
+                }
             }))
             menu.addItem(.separator())
         }

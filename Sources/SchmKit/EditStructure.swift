@@ -156,7 +156,7 @@ extension References {
             parts = parts[0].split(separator: ".", omittingEmptySubsequences: false).map { String($0).trimmingSpaces() }
             if parts.count > 2 { throw EditError("Write the name as `table` or `schema.table`: only one `.` is allowed.") }
         }
-        for part in parts { try checkName(part) }
+        for part in parts { if let problem = fieldNameProblem(part, engine: database.engine) { throw EditError(problem) } }
         let local = parts.count == 2 && parts[0] == "public" ? parts[1] : parts.joined(separator: ".")
         let id = "\(database.name).\(local)"
         if schema.table(id) != nil { throw EditError("`\(id)` already exists.") }

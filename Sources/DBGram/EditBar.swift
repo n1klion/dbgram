@@ -103,7 +103,7 @@ struct EditBar: View {
             if model.selectedTables.count == 1, let table = model.selection.flatMap(model.file.table) {
                 BarButton("Rename", "pencil", help: "Rename the table") { close in
                     let name = model.schema.editableName(of: table)
-                    RenameForm(title: "Rename \(name)", name: name) { new in close(); model.renameTable(table.id, to: new) }
+                    RenameForm(title: "Rename \(name)", name: name, check: { [file = model.file] in file.nameProblem($0, of: table) }) { new in close(); model.renameTable(table.id, to: new) }
                 }
                 if !table.isInlineEmbed {
                     BarButton("Color", "paintpalette", help: "Change the header color") { close in

@@ -651,7 +651,7 @@ final class DiagramCanvas: NSView {
         onClear?()
     }
 
-    private func toWorld(_ p: CGPoint) -> CGPoint {
+    func toWorld(_ p: CGPoint) -> CGPoint {
         CGPoint(x: (p.x - offset.x) / zoom, y: (p.y - offset.y) / zoom)
     }
 

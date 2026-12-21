@@ -81,9 +81,7 @@ final class EditTests: XCTestCase {
     func testRenameQuotesOnlyWhenNeeded() {
         let src = "postgres m {\n  table \"order items\" { id int [pk] }\n  table b { a int [ref: > \"order items\".id] }\n}\n"
         expect(.renameTable(id: "m.order items", to: "lines"), in: src, changes: [(2, "\"order items\"", "lines"), (3, "\"order items\"", "lines")])
-        expect(.renameTable(id: "m.b", to: "my b"), in: src, changes: [(3, "table b", "table \"my b\"")])
-        expect(.renameTable(id: "m.b", to: "2024"), in: src, changes: [(3, "table b", "table \"2024\"")])
-        expect(.renameTable(id: "m.b", to: "заявки"), in: src, changes: [(3, "table b", "table заявки")])
+        for name in ["my b", "2024", "заявки"] { expectRefused(.renameTable(id: "m.b", to: name), in: src, "Latin") }
     }
 
     func testPathsQuotedDifferentlyFromTheNameFollowARename() {
@@ -260,6 +258,14 @@ final class EditTests: XCTestCase {
                 XCTAssertNoThrow(try applyEdit(.renameColumn(table: table, column: column, to: name), to: src), "\(table) \(name)")
             }
         }
+    }
+
+    func testCyrillicLettersThatLookLatinAreRefused() {
+        for name in ["\u{0441}ity", "\u{0456}d", "c\u{043E}de", "d\u{0430}ta"] {
+            for style in NameStyle.allCases { XCTAssertNotNil(fieldNameProblem(name, engine: .mongoDb, style: style), name) }
+            XCTAssertNotNil(tableNameProblem(name, engine: .postgres), name)
+        }
+        XCTAssertNil(fieldNameProblem("city", engine: .mongoDb))
     }
 
     func testPostgresFieldNamesFitItsLimit() {

@@ -9,7 +9,9 @@ struct CommitField: View {
     let value: String
     var axis: Axis = .horizontal
     var onFocus: () -> Void = {}
-    /// Why a typed text can't be written, shown while it is typed.
+    /// A name can't be empty: clearing it brings the old one back.
+    var isName = false
+    /// Why the text can't be written, shown while it is typed and for an old name that breaks the rules.
     var check: (String) -> String? = { _ in nil }
     /// False when nothing was written.
     let onCommit: (String) -> Bool
@@ -17,13 +19,14 @@ struct CommitField: View {
     @FocusState private var focused: Bool
 
     init(
-        _ title: String, value: String, axis: Axis = .horizontal, onFocus: @escaping () -> Void = {},
+        _ title: String, value: String, axis: Axis = .horizontal, onFocus: @escaping () -> Void = {}, isName: Bool = false,
         check: @escaping (String) -> String? = { _ in nil }, onCommit: @escaping (String) -> Bool
     ) {
         self.title = title
         self.value = value
         self.axis = axis
         self.onFocus = onFocus
+        self.isName = isName
         self.check = check
         self.onCommit = onCommit
         _text = State(initialValue: value)
@@ -55,11 +58,12 @@ struct CommitField: View {
 
     private var problem: String? {
         let new = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return new == value ? nil : check(new)
+        return new.isEmpty ? nil : check(new)
     }
 
     private func commit() {
         let new = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if isName, new.isEmpty { text = value; return }
         guard new != value else { return }
         // The edit reloads the diagram, which must not happen while the window is still switching focus.
         DispatchQueue.main.async { if !onCommit(new) { text = value } }
@@ -78,7 +82,7 @@ struct TableHeaderForm: View {
             GridRow {
                 Text("Name").foregroundStyle(.secondary)
                 HStack(spacing: 8) {
-                    CommitField("Name", value: model.schema.editableName(of: table)) { [model] name in
+                    CommitField("Name", value: model.schema.editableName(of: table), isName: true, check: { [file = model.file, table] in file.nameProblem($0, of: table) }) { [model] name in
                         model.file.table(id) != nil && model.renameTable(id, to: name)
                     }
                     if !table.isInlineEmbed {
@@ -116,6 +120,8 @@ struct FieldList: View {
     let table: SchmTable
     @State private var openNotes: Set<FieldID> = []
     @State private var drag = FieldDrag()
+    /// The object that has a new, still unnamed field.
+    @State private var draft: String?
 
     fileprivate enum Width {
         static let type: CGFloat = 112
@@ -133,11 +139,16 @@ struct FieldList: View {
             VStack(alignment: .leading, spacing: 0) {
                 FieldListHeader(leading: 22).padding(.bottom, 4)
                 LazyVStack(spacing: 0) {
+                    let lines = self.lines, draftAfter = draftAnchor(in: lines)
                     ForEach(lines) { line in
                         FieldLine(model: model, line: line, engine: engine, choices: choices, isOpen: openNotes.contains(line.id),
                                   onToggleNote: { openNotes.formSymmetricDifference([line.id]) },
+                                  onAddField: { addDraft(in: $0, from: line) },
                                   onDrag: { move(line.row, by: $0) }, onDrop: drop, onCancel: cancelDrag)
                             .modifier(MovingRow(row: line.row, drag: drag))
+                        if let draft, line.id == draftAfter?.id {
+                            DraftFieldLine(model: model, place: draft, depth: draftAfter!.depth, engine: engine, choices: choices) { self.draft = nil }
+                        }
                     }
                 }
                 .coordinateSpace(name: FieldLine.space)
@@ -157,6 +168,18 @@ struct FieldList: View {
             while !seen.insert(id).inserted { id.column += "\u{200B}" }
             return FieldRow(id: id, row: i, column: column, field: field)
         }
+    }
+
+    private func addDraft(in document: String, from line: FieldRow) {
+        if !line.field.isOpen { model.toggleDocument(document) }
+        draft = document
+    }
+
+    /// The row the new field follows: the last row inside its object, or the object itself.
+    private func draftAnchor(in lines: [FieldRow]) -> (id: FieldID, depth: Int)? {
+        guard let draft, let object = lines.first(where: { $0.field.document == draft }) else { return nil }
+        let inside = lines.last { $0.field.table == draft || $0.field.table.hasPrefix(draft + ".") }
+        return ((inside ?? object).id, object.field.depth + 1)
     }
 
     private func move(_ row: Int, by distance: CGFloat) {
@@ -297,7 +320,6 @@ private struct NewFieldLine: View {
         .background(RoundedRectangle(cornerRadius: 8).fill(.quaternary.opacity(0.4)))
         // A field chosen on the diagram or in the list says where the next one goes.
         .onChange(of: model.editedTable) { _, new in place = new }
-        .onChange(of: model.newFieldRequest) { _, new in place = new?.place; focused = true }
     }
 
     private func add() {
@@ -322,6 +344,7 @@ private struct FieldLine: View {
     let choices: [String]
     let isOpen: Bool
     let onToggleNote: () -> Void
+    let onAddField: (_ document: String) -> Void
     let onDrag: (CGFloat) -> Void
     let onDrop: () -> Void
     let onCancel: () -> Void
@@ -340,12 +363,12 @@ private struct FieldLine: View {
             HStack(spacing: 6) {
                 HStack(spacing: 4) {
                     ZStack { Color.clear; leading }.frame(width: 16)
-                    CommitField("Name", value: column.name, onFocus: select, check: { [engine] in NameStyles.problem($0, engine: engine) }) { [model, id] name in
+                    CommitField("Name", value: column.name, onFocus: select, isName: true, check: { [engine] in NameStyles.problem($0, engine: engine) }) { [model, id] name in
                         model.file.column(id) != nil && model.renameColumn(id.column, of: id.table, to: name)
                     }
                     .disabled(isFixed)
                     if let document {
-                        icon("plus.circle", "Add a field to \(column.name)") { select(); model.requestNewField(in: document) }
+                        icon("plus.circle", "Add a field to \(column.name)") { select(); onAddField(document) }
                     }
                 }
                 .padding(.leading, CGFloat(field.depth) * 14)
@@ -401,6 +424,60 @@ private struct FieldLine: View {
     }
 
     private func select() { model.canvas?.selectField(id) }
+}
+
+/// A new field in an object, shown where it will go. Return or leaving it adds it; leaving it without a name, or Esc, drops it.
+private struct DraftFieldLine: View {
+    let model: DocumentModel
+    let place: String
+    let depth: Int
+    let engine: Engine
+    let choices: [String]
+    let onClose: () -> Void
+    @State private var name = ""
+    @State private var type = ""
+    @State private var isArray = false
+    @State private var isRequired = false
+    @FocusState private var focused: Bool
+
+    private var trimmed: String { name.trimmingCharacters(in: .whitespaces) }
+    private var problem: String? { trimmed.isEmpty ? nil : NameStyles.problem(trimmed, engine: engine) }
+    private var shownType: String { type.isEmpty ? choices.first { $0.lowercased() == "string" } ?? choices.first ?? "" : type }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            HStack(spacing: 4) {
+                Color.clear.frame(width: 16)
+                TextField("New field", text: $name).textFieldStyle(.roundedBorder).focused($focused)
+                    .overlay { if problem != nil { RoundedRectangle(cornerRadius: 5).stroke(.red, lineWidth: 1.5) } }
+                    .help(problem ?? "Return adds the field; Esc drops it")
+                    .onSubmit(add)
+                    .onExitCommand(perform: onClose)
+            }
+            .padding(.leading, CGFloat(depth) * 14)
+            TypeButton(text: shownType, choices: choices) { type = $0 }.frame(width: FieldList.Width.type)
+            CheckBox("Array", isOn: $isArray)
+            CheckBox("Required", isOn: $isRequired)
+            Spacer(minLength: 0)
+            Button(action: onClose) { Image(systemName: "xmark").frame(width: FieldList.Width.icon, height: 20).contentShape(Rectangle()) }
+                .buttonStyle(.plain).foregroundStyle(.secondary).help("Drop the new field")
+        }
+        .frame(height: FieldList.rowHeight)
+        .font(.callout)
+        .controlSize(.small)
+        .background(RoundedRectangle(cornerRadius: 6).fill(Color.accentColor.opacity(0.12)).padding(.horizontal, -4))
+        .onAppear { focused = true }
+        .onChange(of: focused) { _, isFocused in
+            guard !isFocused else { return }
+            if trimmed.isEmpty { onClose() } else { add() }
+        }
+    }
+
+    private func add() {
+        guard !trimmed.isEmpty, problem == nil else { return }
+        let text = ElementType(name: shownType, isArray: isArray).text(engine: engine)
+        if model.addColumn(trimmed, type: text, required: isRequired, to: place) { onClose() }
+    }
 }
 
 private struct CheckBox: View {

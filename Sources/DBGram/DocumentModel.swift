@@ -534,11 +534,20 @@ final class DocumentModel {
 
     func setColor(_ color: String?, of table: String) { edit(.setColor(table: table, to: color), name: "Change Color") }
 
-    /// A new table is in no diagram yet, so it is shown among all tables.
-    func addTable(_ name: String, to database: String) {
+    /// A new table is in no diagram yet, so it is shown among all tables. Its corner goes to `point` in the diagram,
+    /// or it is centered in what is on screen, moved down while that place is taken.
+    func addTable(_ name: String, to database: String, at point: CGPoint? = nil) {
+        let view = self.view
         guard let id = edit(.addTable(database: database, name: name), name: "Add Table")?.newTable else { return }
         if schema.table(id: id) == nil { selectView(.main) }
-        select(id, focus: true)
+        if let canvas, let size = fileSizes[id] {
+            let visible = canvas.visibleWorldRect
+            let corner = (self.view == view ? point : nil)
+                ?? CGPoint(x: (visible.midX - size.width / 2).rounded(), y: (visible.midY - size.height / 2).rounded())
+            let others = (rememberedPositions[self.view.layoutKey] ?? [:]).filter { $0.key != id }
+            setPositions([id: SchemaLayout.freeOrigin(near: corner, size: size, positions: others, sizes: fileSizes)], animated: false)
+        }
+        select(id, focus: false)
     }
 
     func removeTables(_ ids: Set<String>) {
@@ -700,17 +709,6 @@ final class DocumentModel {
 
     func placeName(_ id: String) -> String {
         file.table(id)?.displayName ?? file.databases.first { id.hasPrefix($0.name + ".") }.map { String(id.dropFirst($0.name.count + 1)) } ?? id
-    }
-
-    /// Asks the list of fields for a new one in this place.
-    struct NewFieldRequest: Equatable {
-        var place: String
-        var serial: Int
-    }
-    private(set) var newFieldRequest: NewFieldRequest?
-
-    func requestNewField(in place: String) {
-        newFieldRequest = NewFieldRequest(place: place, serial: (newFieldRequest?.serial ?? 0) + 1)
     }
 
     func selectRef(_ i: Int?, reveal: Bool) {

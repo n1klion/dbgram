@@ -175,8 +175,8 @@ final class EditStructureTests: XCTestCase {
             of: "    orders.id > users.id\n  }\n", with: "    orders.id > users.id\n  }\n\n  table tags {\n    id bigint [pk]\n  }\n"))
         XCTAssertTrue(apply(.addTable(database: "app", name: "tags"), app).contains("\n\n  collection tags {\n    _id ObjectId [pk]\n  }\n}"))
         XCTAssertEqual(
-            apply(.addTable(database: "c", name: "my events"), "clickhouse c {}"),
-            "clickhouse c {\n  table \"my events\" [engine: MergeTree, order_by: `id`] {\n    id UInt64\n  }\n}")
+            apply(.addTable(database: "c", name: "my_events"), "clickhouse c {}"),
+            "clickhouse c {\n  table my_events [engine: MergeTree, order_by: `id`] {\n    id UInt64\n  }\n}")
         XCTAssertEqual(
             apply(.addTable(database: "p", name: "billing.invoices"), "postgres p { table a { x int } }"),
             "postgres p { table a { x int }\n\n  table billing.invoices {\n    id bigint [pk]\n  }\n}")
@@ -187,6 +187,22 @@ final class EditStructureTests: XCTestCase {
         expectRefused(.addTable(database: "main", name: " "), in: shop, "empty")
         expectRefused(.addTable(database: "main", name: "a.b.c"), in: shop, "`.`")
         expectRefused(.addTable(database: "nope", name: "x"), in: shop, "nope")
+    }
+
+    func testTableNamesAreLatinLettersDigitsAndUnderscores() {
+        for name in ["користувачі", "my table", "my-table", "1st", "a$b"] {
+            expectRefused(.addTable(database: "main", name: name), in: shop, "Latin")
+            expectRefused(.addTable(database: "app", name: name), in: app, "Latin")
+            expectRefused(.renameTable(id: "main.orders", to: name), in: shop, "Latin")
+            expectRefused(.renameTable(id: "app.orders", to: name), in: app, "Latin")
+        }
+        expectRefused(.addTable(database: "main", name: "billing.платежі"), in: shop, "Latin")
+        expectRefused(.addTable(database: "main", name: String(repeating: "t", count: 64)), in: shop, "63")
+        XCTAssertTrue(apply(.addTable(database: "main", name: "billing.order_items"), shop).contains("table billing.order_items"))
+        XCTAssertTrue(apply(.addTable(database: "app", name: "orderItems"), app).contains("collection orderItems"))
+        XCTAssertNil(tableNameProblem("billing.order_items", engine: .postgres))
+        XCTAssertNotNil(tableNameProblem("billing.order items", engine: .postgres))
+        XCTAssertNotNil(tableNameProblem("a.b", engine: .mongoDb))
     }
 
     /// A short path that pointed at another database keeps its meaning.
