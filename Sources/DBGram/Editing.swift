@@ -54,7 +54,7 @@ extension SchmKit.Schema {
         return ElementType(column.ty.text, engine: engine)
     }
 
-    private func inlineDocument(of column: SchmColumn) -> SchmTable? {
+    func inlineDocument(of column: SchmColumn) -> SchmTable? {
         column.embed.flatMap { tables[$0].owner != nil ? tables[$0] : nil }
     }
 
@@ -74,7 +74,6 @@ extension SchmKit.Schema {
 struct TypePicker: View {
     let engine: Engine
     let choices: [String]
-    let isFilled: Bool
     let onPick: (String) -> Void
     private let isArray: Bool
     private let current: String
@@ -84,7 +83,6 @@ struct TypePicker: View {
         let engine = file.engine(ofTable: field.table), element = file.column(field).map { file.elementType(of: $0, engine: engine) }
         self.engine = engine
         choices = file.typeChoices(forTable: field.table, types: TypeMenus.menu(engine).shown)
-        isFilled = file.column(field).map(file.isFilledDocument) ?? false
         isArray = element?.isArray ?? false
         current = element?.name ?? ""
         self.onPick = onPick
@@ -93,11 +91,7 @@ struct TypePicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if isFilled {
-                Text("This is an object with fields. Delete its fields to give it another type.").font(.callout).fixedSize(horizontal: false, vertical: true)
-            } else {
-                SearchList(title: "Type, like varchar(50)", text: $name, current: current, choices: choices, height: 220, takesFocus: true, onPick: pick, onSubmit: { pick(name) })
-            }
+            SearchList(title: "Type, like varchar(50)", text: $name, current: current, choices: choices, height: 220, takesFocus: true, onPick: pick, onSubmit: { pick(name) })
         }
         .padding(12)
         .frame(width: 240)

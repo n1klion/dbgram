@@ -398,8 +398,7 @@ private struct FieldLine: View {
                     }
                 }
                 .padding(.leading, CGFloat(field.depth) * 14)
-                TypeButton(text: element.name, choices: file.isFilledDocument(column) ? ["Object"] : choices,
-                           note: file.isFilledDocument(column) ? "Delete its fields to change the type" : nil) { name in
+                TypeButton(text: element.name, choices: choices) { name in
                     model.changeType(of: id.column, in: id.table, to: ElementType(name: name, isArray: element.isArray).text(engine: engine))
                 }
                 .frame(width: FieldList.Width.type)
@@ -547,7 +546,6 @@ private struct CheckBox: View {
 private struct TypeButton: View {
     let text: String
     let choices: [String]
-    var note: String?
     let onPick: (String) -> Void
     @State private var isTyping = false
     @State private var typed = ""
@@ -580,11 +578,7 @@ private struct TypeButton: View {
         menu.autoenablesItems = false
         for type in choices { menu.addItem(ActionItem(type, isOn: type.lowercased() == text.lowercased()) { onPick(type) }) }
         menu.addItem(.separator())
-        if let note {
-            menu.addItem(ActionItem(note, isEnabled: false) {})
-        } else {
-            menu.addItem(ActionItem("Other…") { typed = text; isTyping = true })
-        }
+        menu.addItem(ActionItem("Other…") { typed = text; isTyping = true })
         menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
     }
 }

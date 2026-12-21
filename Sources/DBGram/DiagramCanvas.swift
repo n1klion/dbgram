@@ -567,6 +567,14 @@ final class DiagramCanvas: NSView {
         setViewport(zoom: z, offset: CGPoint(x: bounds.midX - r.midX * z, y: bounds.midY - r.midY * z), animated: true)
     }
 
+    /// Scrolls a table into the middle of the view at the same zoom, unless it is already in full view.
+    func reveal(_ id: String) {
+        guard let scene, scene.schema.table(id: id) != nil else { return }
+        let r = scene.rect(id)
+        guard !visibleWorldRect.insetBy(dx: 20, dy: 20).contains(r) else { return }
+        setViewport(zoom: zoom, offset: CGPoint(x: bounds.midX - r.midX * zoom, y: bounds.midY - r.midY * zoom), animated: true)
+    }
+
     func select(_ id: String?) {
         setSelection(id.map { [$0] } ?? [], primary: id)
     }

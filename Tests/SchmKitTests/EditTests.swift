@@ -204,10 +204,10 @@ final class EditTests: XCTestCase {
         }
     }
 
-    func testTypeOfAnInlineDocumentStays() {
+    func testAnInlineDocumentGivesUpItsFieldsForAnotherType() {
         let src = "mongodb app {\n  collection c {\n    ship { city String }\n    old object[] { a Int }\n  }\n}\n"
-        expectRefused(.changeType(table: "app.c", column: "ship", to: "String"), in: src, "document")
-        expectRefused(.changeType(table: "app.c", column: "old", to: "String"), in: src, "document")
+        expect(.changeType(table: "app.c", column: "ship", to: "String"), in: src, changes: [(3, "ship { city String }", "ship String")])
+        expect(.changeType(table: "app.c", column: "old", to: "String[]"), in: src, changes: [(4, "old object[] { a Int }", "old String[]")])
     }
 
     func testMissingTypeIsAdded() throws {

@@ -9,6 +9,8 @@ final class TypeMenuTests: XCTestCase {
         XCTAssertEqual(Array(mongo.shown.prefix(6)), ["ObjectId", "String", "Number", "Boolean", "Date", "Object"])
         XCTAssertFalse(mongo.shown.contains("MinKey"))
         XCTAssertTrue(mongo.items.contains(.init(name: "MinKey", isShown: false)))
+        XCTAssertFalse(mongo.shown.contains("Decimal128"))
+        XCTAssertTrue(mongo.items.contains(.init(name: "Decimal128", isShown: false)))
         for engine in [Engine.mongoDb, .postgres, .clickHouse] {
             let names = TypeMenu(engine: engine).items.map(\.name)
             XCTAssertEqual(Set(names).count, names.count)

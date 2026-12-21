@@ -119,11 +119,6 @@ extension DocumentModel {
         types.autoenablesItems = false
         item.isEnabled = isEnabled
         item.submenu = types
-        if file.isFilledDocument(column) {
-            types.addItem(ActionItem("Object", isOn: true) {})
-            types.addItem(ActionItem("Delete its fields to change the type", isEnabled: false) {})
-            return item
-        }
         for name in file.typeChoices(forTable: id.table, types: TypeMenus.menu(engine).shown) {
             types.addItem(ActionItem(name, isOn: name.lowercased() == element.name.lowercased()) { [weak self] in
                 self?.changeType(of: id.column, in: id.table, to: ElementType(name: name, isArray: element.isArray).text(engine: engine))

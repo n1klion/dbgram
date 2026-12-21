@@ -136,7 +136,9 @@ final class EditStructureTests: XCTestCase {
     func testObjectIsOnlyADocumentInMongoDB() throws {
         let src = "clickhouse c { table t { x Object } }"
         XCTAssertNil(try? applyEdit(.addColumn(table: "c.t", name: "y", type: "Object"), to: src).newTable)
-        expectRefused(.changeType(table: "app.orders", column: "shipping", to: "String"), in: app, "inline")
+        let shipping = apply(.changeType(table: "app.orders", column: "shipping", to: "String"), app)
+        XCTAssertFalse(shipping.contains("shipping {"), shipping)
+        XCTAssertFalse(shipping.contains("orders.shipping.city"), shipping)
         XCTAssertEqual(apply(.changeType(table: "app.orders", column: "address", to: "Object"), app), app.replacingOccurrences(of: "address Address", with: "address {}"))
         expectRefused(.addColumn(table: "m.people", name: "name", type: "Object"), in: people, "already")
     }

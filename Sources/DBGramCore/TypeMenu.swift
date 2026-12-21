@@ -36,7 +36,7 @@ public struct TypeMenu: Codable, Equatable, Sendable {
     private static func common(_ engine: Engine) -> [String] {
         switch engine {
         case .mongoDb:
-            ["ObjectId", "String", "Number", "Boolean", "Date", "Object", "Int", "Long", "Double", "Decimal128", "Mixed"]
+            ["ObjectId", "String", "Number", "Boolean", "Date", "Object", "Int", "Long", "Double", "Mixed"]
         case .postgres:
             ["text", "varchar", "integer", "bigint", "boolean", "timestamptz", "uuid", "numeric", "date", "jsonb", "timestamp", "bigserial"]
         case .clickHouse:

@@ -249,20 +249,25 @@ extension References {
     func removeDocument(_ t: Int, _ c: Int, _ type: String) throws(EditError) -> EditResult {
         let table = schema.tables[t], column = table.columns[c]
         guard let stmt = statement(column.span), let body = stmt.body else { throw conflict }
-        guard source[body.span.range].dropFirst().dropLast().allSatisfy({ isBlank($0) || $0 == 0x0A }) else {
-            throw EditError("`\(column.name)` holds an inline document with fields. Delete its fields to give it another type.")
-        }
         try checkTypeText(type)
+        var gone = Set(column.embed.map { [$0] } ?? [])
+        for (i, nested) in schema.tables.enumerated() where nested.owner.map({ gone.contains($0.table) }) == true { gone.insert(i) }
+        try checkUnused(gone, [ColumnKey(table: t, column: c)])
+        let refs = schema.refs.filter { gone.contains($0.from.table) || gone.contains($0.to.table) }
+        let ids = Set(gone.map { schema.tables[$0].id })
         let end = stmt.settings?.span.end ?? stmt.terms.last?.span.end ?? column.nameSpan.end
+        let outside = refs.filter { $0.kind == .reference && !(body.span.start <= $0.span.start && $0.span.end <= body.span.end) }
         let edits = [
             TextEdit(span: Span(start: column.nameSpan.end, end: max(column.nameSpan.end, column.ty.span.end)), text: " " + type),
             TextEdit(span: Span(start: end, end: body.span.end), text: ""),
-        ]
-        let id = "\(table.id).\(column.name)"
-        return try finishAdding(edits) { contents in
-            contents.removeDocument(column.name, isArray: column.ty.arrayDims > 0, id, in: table.id)
-            contents.tables.removeAll { $0 == "\(id) ()" }
-        }
+        ] + cuts(Set(outside.map(\.span)))
+        let after = splice(edits)
+        try checkDiagnostics(after.schema)
+        var expected = Contents(schema)
+        for r in refs { expected.remove(r, schema) }
+        expected.tables.removeAll { t in ids.contains { t.hasPrefix("\($0) (") } }
+        if Contents(after.schema) != expected { throw conflict }
+        return result(edits, after)
     }
 
     /// Gives a field an empty document in place of its type.

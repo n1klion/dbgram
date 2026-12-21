@@ -153,6 +153,14 @@ final class EditColumnTests: XCTestCase {
 
     func testAnEmptyDocumentCanGetAnotherType() {
         XCTAssertEqual(apply(.changeType(table: "shop.orders", column: "meta", to: "String[]"), shop), replacing("meta [not null] {}", "meta String[] [not null]"))
-        expectRefused(.changeType(table: "shop.orders", column: "items", to: "String"), in: shop, "Delete its fields")
+    }
+
+    func testADocumentWithFieldsLosesThemWithAnotherType() {
+        let items = "items object[] {\n      sku String\n      geo { x Int, y Int, z Int }\n    }"
+        XCTAssertEqual(apply(.changeType(table: "shop.orders", column: "items", to: "String[]"), shop), replacing(items, "items String[]"))
+        let linked = replacing("sku String", "sku String\n      buyer ObjectId [ref: > users._id]")
+        let changed = apply(.changeType(table: "shop.orders", column: "items", to: "String[]"), linked)
+        XCTAssertFalse(changed.contains("buyer"), changed)
+        XCTAssertEqual(parse(changed).refs.filter { $0.kind == .reference }.count, 1)
     }
 }

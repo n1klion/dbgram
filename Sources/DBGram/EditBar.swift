@@ -42,12 +42,6 @@ struct EditBar: View {
             }
         }
         .disabled(file.databases.isEmpty)
-        BarButton("Field", "plus", help: "Add a field to the selected table or object") { close in
-            if let place = model.editedTable, let card = model.selection {
-                NewColumnForm(model: model, places: model.places(in: card), selected: place, onClose: close)
-            }
-        }
-        .disabled(model.editedTable == nil || model.selectedTables.count != 1)
         Button { model.toggleConnecting() } label: { Label("Relationship", systemImage: "arrow.triangle.branch").contentShape(Rectangle()) }
             .buttonStyle(.plain)
             .foregroundStyle(model.isConnecting ? Color.accentColor : .primary)

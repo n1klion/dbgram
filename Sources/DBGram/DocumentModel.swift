@@ -543,8 +543,16 @@ final class DocumentModel {
         return table.columns.indices.contains(i + step) && !file.isFixed(table.columns[i + step], in: table)
     }
 
+    /// An object that gives up its fields for another type asks first.
     func changeType(of column: String, in table: String, to type: String) {
-        edit(.changeType(table: table, column: column, to: type), name: "Change Type")
+        let change = { [weak self] in _ = self?.edit(.changeType(table: table, column: column, to: type), name: "Change Type") }
+        let isObject = ["object", "object[]"].contains(type.trimmingCharacters(in: .whitespaces).lowercased())
+        guard !isObject, let document = file.column(FieldID(table: table, column: column)).flatMap({ file.inlineDocument(of: $0) }),
+              !document.columns.isEmpty else { return change() }
+        let loss = file.removalLoss(of: [document.id])
+        let parts = [Self.count(loss.fields, "field"), Self.count(loss.refs, "relationship")].compactMap { $0 }
+        confirm("Change \(column) to \(type)?", parts.joined(separator: " and ") + " inside it will be removed from the file. ⌘Z brings them back.",
+                action: "Change", perform: change)
     }
 
     func setColor(_ color: String?, of table: String) { edit(.setColor(table: table, to: color), name: "Change Color") }
@@ -563,6 +571,7 @@ final class DocumentModel {
             setPositions([id: SchemaLayout.freeOrigin(near: corner, size: size, positions: others, sizes: fileSizes)], animated: false)
         }
         select(id, focus: false)
+        DispatchQueue.main.async { [weak self] in self?.canvas?.reveal(id) }
     }
 
     /// Asks first when the tables take fields or relationships with them.
@@ -573,14 +582,21 @@ final class DocumentModel {
         let loss = file.removalLoss(of: ids)
         guard !loss.isNothing, let window = canvas?.window else { return remove() }
         let names = ids.sorted().compactMap { id in file.tables.first { $0.id == id }?.name }
+        let parts = [Self.count(loss.fields, "field"), Self.count(loss.refs, "relationship")].compactMap { $0 }
+        confirm(names.count == 1 ? "Delete \(names[0])?" : "Delete \(names.count) tables?",
+                parts.joined(separator: " and ") + " will be removed from the file. ⌘Z brings them back.", action: "Delete", in: window, perform: remove)
+    }
+
+    /// A warning sheet with a destructive button and Cancel; without a window the change is made at once.
+    private func confirm(_ title: String, _ text: String, action: String, in window: NSWindow? = nil, perform: @escaping () -> Void) {
+        guard let window = window ?? canvas?.window else { return perform() }
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = names.count == 1 ? "Delete \(names[0])?" : "Delete \(names.count) tables?"
-        let parts = [Self.count(loss.fields, "field"), Self.count(loss.refs, "relationship")].compactMap { $0 }
-        alert.informativeText = parts.joined(separator: " and ") + " will be removed from the file. ⌘Z brings them back."
-        alert.addButton(withTitle: "Delete").hasDestructiveAction = true
+        alert.messageText = title
+        alert.informativeText = text
+        alert.addButton(withTitle: action).hasDestructiveAction = true
         alert.addButton(withTitle: "Cancel")
-        alert.beginSheetModal(for: window) { if $0 == .alertFirstButtonReturn { remove() } }
+        alert.beginSheetModal(for: window) { if $0 == .alertFirstButtonReturn { perform() } }
     }
 
     private static func count(_ n: Int, _ noun: String) -> String? {

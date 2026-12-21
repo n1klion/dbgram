@@ -149,16 +149,16 @@ over go to standard error, and the exit status is 1 when the result has errors.
 | Rename a table, collection or field | edit its name in the inspector (Return or leaving the field saves, Esc cancels), or right-click it ▸ *Rename…* |
 | Name a field, table or collection | Latin letters, digits and `_`, not starting with a digit; at most 63 characters in PostgreSQL; not the name of another field of the same table or object, or of another table. The *New field*, *New table* and *Rename* windows say what is wrong as you type. In the inspector a name is checked when you press Return or leave it: a refused one is outlined in red and the reason shows at the bottom of the window until you change it. A name already in the file that breaks the rules is outlined in red too. Letters from another alphabet that look Latin are named in the message. Clearing a name brings the old one back |
 | Lock field names to a style | **Settings** (⌘,) ▸ **Types** ▸ *Field names*: snake_case, camelCase or kebab-case for each kind of database; names already in the file stay |
-| Change a field's type | pick it in the inspector |
+| Change a field's type | pick it in the inspector (*Settings ▸ Types* chooses which types the menu shows). An object with fields can get another type too: it asks first, since its fields go with it |
 | Make a field an array or required | the *ARR* and *REQ* boxes in the inspector |
 | Change the order of fields | drag the ✥ handle in the inspector (an object moves with its fields, open or closed), or select the field and press ⌥↑ / ⌥↓ |
 | Edit a note | the *Note* field of a table, or the bubble next to a field, in the inspector |
 | Choose and order the types in the menus | **Settings** (⌘,) ▸ **Types** |
 | All actions for a table, field or relationship | right-click it |
-| Add a table or collection | *Table* in the edit bar (it goes to the middle of what is on screen), or right-click the background ▸ *Add Table…* (it goes where you clicked) |
-| Add a field | select a table, an object or a field next to it, then *Field* in the edit bar; or fill in the *New field* line in the inspector |
+| Add a table or collection | *Table* in the edit bar (it goes to the middle of what is on screen, and the view scrolls to it when that place is taken), or right-click the background ▸ *Add Table…* (it goes where you clicked) |
+| Add a field | fill in the *New field* line in the inspector, or right-click a table ▸ *Add Field to …* |
 | Change a table's header color | the color square next to its name in the inspector, or right-click it ▸ *Header Color…*; the title turns white or dark, whichever reads better on that color |
-| Add fields to a MongoDB object | give a field the type `Object`, then click *+* next to it in the inspector: a new line opens inside the object (Return adds the field, Esc or leaving it empty drops it); or select it and click *Field* in the edit bar |
+| Add fields to a MongoDB object | give a field the type `Object`, then click *+* next to it in the inspector: a new line opens inside the object (Return adds the field, Esc or leaving it empty drops it) |
 | Fold or unfold an object | click the arrow in front of it |
 | Show objects beside their collection, as separate cards | View ▸ *Show Objects Inside Cards or Beside Them* |
 | Add a relationship | *Relationship* in the edit bar, then click one field or table header and the other (a header stands for the key; Esc cancels), or right-click a field to start from it or to pick from a list |
