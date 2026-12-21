@@ -640,10 +640,10 @@ final class DocumentModel {
         edit(.removeRef(i), name: "Delete Relationship")
     }
 
-    /// The Delete key: the selected relationship or tables.
+    /// The Delete key: the selected relationship, field or tables. The `_id` of a collection stays.
     func removeSelection() {
         if let i = selectedRef, schema.refs.indices.contains(i) { removeRef(schema.refs[i]) }
-        else if let f = selectedField { removeColumn(f.column, of: f.table) }
+        else if let f = selectedField { if !file.isFixed(f) { removeColumn(f.column, of: f.table) } }
         else if !selectedTables.isEmpty { removeTables(selectedTables) }
     }
 

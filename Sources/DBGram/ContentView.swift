@@ -44,7 +44,7 @@ struct ContentView: View {
         }
         .inspector(isPresented: $showInspector) {
             InspectorView(model: model)
-                .inspectorColumnWidth(min: model.canEdit ? 420 : 240, ideal: model.canEdit ? 470 : 290, max: model.canEdit ? 760 : 420)
+                .inspectorColumnWidth(min: model.canEdit ? 400 : 240, ideal: model.canEdit ? 440 : 290, max: model.canEdit ? 760 : 420)
                 // Above the inspector, where the toolbar has room: the toolbar above the canvas hides what doesn't fit.
                 .toolbar {
                     ToolbarItemGroup {

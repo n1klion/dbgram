@@ -322,7 +322,7 @@ private struct FieldListHeader: View {
             Text("TYPE").frame(width: FieldList.Width.type, alignment: .leading)
             Text("ARR").frame(width: FieldList.Width.check).help("Array: many values in one field")
             Text("REQ").frame(width: FieldList.Width.check).help("Required: the field always has a value")
-            Color.clear.frame(width: FieldList.Width.icon * 3 + FieldList.Width.gap * 2, height: 1)
+            Color.clear.frame(width: FieldList.Width.icon * 2 + FieldList.Width.gap, height: 1)
         }
         .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
     }
@@ -363,7 +363,7 @@ private struct NewFieldLine: View {
                 TypeButton(text: shownType, choices: choices) { type = $0 }.frame(width: FieldList.Width.type)
                 CheckBox("Array", isOn: $isArray)
                 CheckBox("Required", isOn: $isRequired)
-                Button("Add", action: add).controlSize(.small).disabled(!isComplete).frame(width: FieldList.Width.icon * 3 + FieldList.Width.gap * 2)
+                Button("Add", action: add).controlSize(.small).disabled(!isComplete).frame(width: FieldList.Width.icon * 2 + FieldList.Width.gap)
             }
         }
         .font(.callout)
@@ -447,7 +447,6 @@ private struct FieldLine: View {
                         .onEnded { _ in onDrop() }, including: isFixed ? .none : .all)
                     // Ends without a drop, as when another window comes to the front.
                     .onChange(of: isDragging) { _, isDragging in if !isDragging { DispatchQueue.main.async(execute: onCancel) } }
-                icon("trash", isFixed ? "The _id of a collection is fixed" : "Delete \(column.name)") { model.removeColumn(id.column, of: id.table) }.disabled(isFixed)
             }
             .frame(height: FieldList.rowHeight)
             if isOpen {
@@ -462,7 +461,7 @@ private struct FieldLine: View {
         .controlSize(.small)
         .background(RoundedRectangle(cornerRadius: 6).fill(Color.accentColor.opacity(model.selectedField == id ? 0.18 : 0)).padding(.horizontal, -4))
         .contentShape(Rectangle())
-        .onTapGesture(perform: select)
+        .onTapGesture(perform: pick)
     }
 
     @ViewBuilder private var leading: some View {
@@ -481,6 +480,12 @@ private struct FieldLine: View {
     }
 
     private func select() { model.canvas?.selectField(id) }
+
+    /// A click on the row, not in its name: the diagram takes the keys, so ⌫ deletes the field and ⌥↑ / ⌥↓ move it.
+    private func pick() {
+        select()
+        if let canvas = model.canvas { canvas.window?.makeFirstResponder(canvas) }
+    }
 }
 
 /// A new field in an object, shown where it will go. Return or leaving it adds it; leaving it without a name, or Esc, drops it.
