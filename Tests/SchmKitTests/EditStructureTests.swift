@@ -191,10 +191,11 @@ final class EditStructureTests: XCTestCase {
 
     func testTableNamesAreLatinLettersDigitsAndUnderscores() {
         for name in ["користувачі", "my table", "my-table", "1st", "a$b"] {
-            expectRefused(.addTable(database: "main", name: name), in: shop, "Latin")
-            expectRefused(.addTable(database: "app", name: name), in: app, "Latin")
-            expectRefused(.renameTable(id: "main.orders", to: name), in: shop, "Latin")
-            expectRefused(.renameTable(id: "app.orders", to: name), in: app, "Latin")
+            let reason = name == "1st" ? "digit" : "Latin"
+            expectRefused(.addTable(database: "main", name: name), in: shop, reason)
+            expectRefused(.addTable(database: "app", name: name), in: app, reason)
+            expectRefused(.renameTable(id: "main.orders", to: name), in: shop, reason)
+            expectRefused(.renameTable(id: "app.orders", to: name), in: app, reason)
         }
         expectRefused(.addTable(database: "main", name: "billing.платежі"), in: shop, "Latin")
         expectRefused(.addTable(database: "main", name: String(repeating: "t", count: 64)), in: shop, "63")

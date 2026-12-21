@@ -128,12 +128,20 @@ public func fieldNameProblem(_ name: String, engine: Engine, style: NameStyle = 
     let isDigit = { (c: UInt8) in c >= 0x30 && c <= 0x39 }
     let underscore = UInt8(ascii: "_"), dash = UInt8(ascii: "-")
     let isWord = { (c: UInt8) in isLower(c) || isUpper(c) || isDigit(c) }
-    guard bytes.allSatisfy({ isWord($0) || $0 == underscore || (style == .kebabCase && $0 == dash) }),
-          let first = bytes.first(where: { $0 != underscore }), !isDigit(first) else {
-        return style == .kebabCase
-            ? "A name can only have Latin letters, digits and `-`, and can't start with a digit."
-            : "A name can only have Latin letters, digits and `_`, and can't start with a digit."
+    let separator = style == .kebabCase ? "-" : "_"
+    var wrong: [Character] = []
+    for c in name where !(c.isASCII && (c.isLetter || c.isNumber || String(c) == separator || c == "_")) && !wrong.contains(c) {
+        wrong.append(c)
     }
+    if !wrong.isEmpty {
+        let list = wrong.map { $0 == " " ? "a space" : "`\($0)`" }.joined(separator: ", ")
+        if wrong.allSatisfy(\.isLetter) {
+            return "\(list) \(wrong.count == 1 ? "isn't a Latin letter" : "aren't Latin letters"): switch the keyboard to English."
+        }
+        return "A name can only have Latin letters, digits and `\(separator)`, not \(list)."
+    }
+    guard let first = bytes.first(where: { $0 != underscore }) else { return "A name needs a letter or a digit." }
+    if isDigit(first) { return "A name can't start with a digit." }
     let body = Array(bytes.drop { $0 == underscore })
     func joined(by separator: UInt8) -> Bool {
         isLower(body[0]) && body.last != separator && body.allSatisfy { isLower($0) || isDigit($0) || $0 == separator }

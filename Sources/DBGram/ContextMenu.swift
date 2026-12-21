@@ -91,7 +91,7 @@ extension DocumentModel {
             addRefItems(to: menu, from: table, id.column, rect)
             menu.addItem(.separator())
             menu.addItem(ActionItem("Rename…", isEnabled: !isFixed, form(rect) { [weak self] close in
-                RenameForm(title: "Rename \(id.column)", name: id.column, check: { [engine] in NameStyles.problem($0, engine: engine) }) { name in close(); self?.renameColumn(id.column, of: id.table, to: name) }
+                RenameForm(title: "Rename \(id.column)", name: id.column, check: { [file = self?.file] in file?.fieldNameProblem($0, in: id.table, renaming: id.column) }) { name in close(); self?.renameColumn(id.column, of: id.table, to: name) }
             }))
             menu.addItem(typeItem(id, column, element, engine, rect, isEnabled: !isFixed))
             menu.addItem(ActionItem("Array", isOn: element.isArray, isEnabled: !isFixed) { [weak self] in self?.setArray(!element.isArray, of: id) })
@@ -156,7 +156,7 @@ extension DocumentModel {
             menu.addItem(ActionItem("Add Table…", form(rect) { [weak self] close in
                 if let self {
                     let point = self.canvas?.toWorld(CGPoint(x: rect.midX, y: rect.midY))
-                    NewTableForm(databases: self.file.databases, selected: first.name) { database, name in close(); self.addTable(name, to: database, at: point) }
+                    NewTableForm(file: self.file, selected: first.name) { database, name in close(); self.addTable(name, to: database, at: point) }
                 }
             }))
             menu.addItem(.separator())

@@ -35,6 +35,13 @@ struct ContentView: View {
                 }
             }
             .overlay(alignment: .top) { if model.canEdit { EditBar(model: model) } }
+            .overlay(alignment: .bottom) {
+                if let toast = model.toast {
+                    banner(toast, systemImage: "exclamationmark.circle.fill", color: .red)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .animation(.easeOut(duration: 0.2), value: model.toast)
         }
         .inspector(isPresented: $showInspector) {
             InspectorView(model: model)

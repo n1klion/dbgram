@@ -81,7 +81,7 @@ final class EditTests: XCTestCase {
     func testRenameQuotesOnlyWhenNeeded() {
         let src = "postgres m {\n  table \"order items\" { id int [pk] }\n  table b { a int [ref: > \"order items\".id] }\n}\n"
         expect(.renameTable(id: "m.order items", to: "lines"), in: src, changes: [(2, "\"order items\"", "lines"), (3, "\"order items\"", "lines")])
-        for name in ["my b", "2024", "заявки"] { expectRefused(.renameTable(id: "m.b", to: name), in: src, "Latin") }
+        for name in ["my b", "2024", "заявки"] { expectRefused(.renameTable(id: "m.b", to: name), in: src, name == "2024" ? "digit" : "Latin") }
     }
 
     func testPathsQuotedDifferentlyFromTheNameFollowARename() {
@@ -251,13 +251,30 @@ final class EditTests: XCTestCase {
         let sources = [("main.users", "id", shop), ("app.c", "a", mongo), ("app.c.ship", "zip", mongo), ("ev.t", "a", clickHouse)]
         for (table, column, src) in sources {
             for name in ["назва", "first name", "first-name", "a.b", "a$b", "1st", "ü", "a😀"] {
-                expectRefused(.renameColumn(table: table, column: column, to: name), in: src, "Latin")
-                expectRefused(.addColumn(table: table, name: name, type: src == shop ? "int" : src == mongo ? "String" : "UInt64"), in: src, "Latin")
+                let reason = name == "1st" ? "digit" : "Latin"
+                expectRefused(.renameColumn(table: table, column: column, to: name), in: src, reason)
+                expectRefused(.addColumn(table: table, name: name, type: src == shop ? "int" : src == mongo ? "String" : "UInt64"), in: src, reason)
             }
             for name in ["created_at", "createdAt", "_private", "v2", "__v", "A"] {
                 XCTAssertNoThrow(try applyEdit(.renameColumn(table: table, column: column, to: name), to: src), "\(table) \(name)")
             }
         }
+    }
+
+    func testANameProblemSaysWhichCharactersAreWrong() {
+        XCTAssertEqual(fieldNameProblem("\u{0435}y\u{0456}\u{0435}2", engine: .mongoDb),
+                       "`\u{0435}`, `\u{0456}` aren't Latin letters: switch the keyboard to English.")
+        XCTAssertEqual(fieldNameProblem("ів", engine: .mongoDb, style: .snakeCase), "`і`, `в` aren't Latin letters: switch the keyboard to English.")
+        XCTAssertEqual(fieldNameProblem("a\u{0441}", engine: .mongoDb), "`\u{0441}` isn't a Latin letter: switch the keyboard to English.")
+        XCTAssertEqual(fieldNameProblem("my name.x", engine: .mongoDb), "A name can only have Latin letters, digits and `_`, not a space, `.`.")
+        XCTAssertEqual(fieldNameProblem("2024", engine: .mongoDb), "A name can't start with a digit.")
+    }
+
+    func testAFieldWithABadNameCanBeRenamedToAGoodOne() {
+        let src = "mongodb m {\n  collection users {\n    _id ObjectId [pk]\n    language_options {\n      test Date\n      ів String\n    }\n  }\n}"
+        expect(.renameColumn(table: "m.users.language_options", column: "ів", to: "language"), in: src, changes: [(6, "ів", "language")])
+        expect(.renameColumn(table: "m.users.language_options", column: "ів", to: "language"), in: src.replacingOccurrences(of: "ів String", with: "\"ів\" String"),
+               changes: [(6, "\"ів\"", "language")])
     }
 
     func testCyrillicLettersThatLookLatinAreRefused() {

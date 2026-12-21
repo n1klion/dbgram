@@ -470,6 +470,20 @@ final class DocumentModel {
     }
     var editProblem: EditProblem?
 
+    /// A short message at the bottom of the window, such as why a name was refused. Goes away by itself.
+    private(set) var toast: String?
+    private var toastSerial = 0
+
+    func showProblem(_ message: String?) {
+        toast = message
+        toastSerial += 1
+        guard message != nil else { return }
+        let serial = toastSerial
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+            if self?.toastSerial == serial { self?.toast = nil }
+        }
+    }
+
     /// Off in a new window, so that looking at a diagram never changes its file.
     var isEditing = false { didSet { if !isEditing { canvas?.stopEditing(); canvas?.selectField(nil) } } }
     /// Edits need a file to write to, and one that could be read in full.

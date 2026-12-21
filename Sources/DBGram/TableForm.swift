@@ -11,8 +11,10 @@ struct CommitField: View {
     var onFocus: () -> Void = {}
     /// A name can't be empty: clearing it brings the old one back.
     var isName = false
-    /// Why the text can't be written: shown once it is committed, and for an old name that breaks the rules.
+    /// Why the text can't be written: checked when it is committed. An old name that breaks the rules is outlined too.
     var check: (String) -> String? = { _ in nil }
+    /// Gets the reason when a commit is refused, and nil once the text changes again.
+    var onProblem: (String?) -> Void = { _ in }
     /// False when nothing was written.
     let onCommit: (String) -> Bool
     @State private var text: String
@@ -22,7 +24,8 @@ struct CommitField: View {
 
     init(
         _ title: String, value: String, axis: Axis = .horizontal, onFocus: @escaping () -> Void = {}, isName: Bool = false,
-        check: @escaping (String) -> String? = { _ in nil }, onCommit: @escaping (String) -> Bool
+        check: @escaping (String) -> String? = { _ in nil }, onProblem: @escaping (String?) -> Void = { _ in },
+        onCommit: @escaping (String) -> Bool
     ) {
         self.title = title
         self.value = value
@@ -30,6 +33,7 @@ struct CommitField: View {
         self.onFocus = onFocus
         self.isName = isName
         self.check = check
+        self.onProblem = onProblem
         self.onCommit = onCommit
         _text = State(initialValue: value)
     }
@@ -38,11 +42,17 @@ struct CommitField: View {
         field
             .focused($focused)
             .onSubmit(commit)
-            .onExitCommand { text = value; focused = false }
+            .onExitCommand { text = value; clearProblem(); focused = false }
             .onChange(of: focused) { _, isFocused in if isFocused { onFocus() } else { commit() } }
             .onChange(of: value) { _, new in text = new }
-            .onChange(of: text) { refused = nil }
-            .onDisappear(perform: commit)
+            .onChange(of: text) { clearProblem() }
+            .onDisappear { commit(); clearProblem() }
+    }
+
+    private func clearProblem() {
+        guard refused != nil else { return }
+        refused = nil
+        onProblem(nil)
     }
 
     /// The bordered style keeps its text on one line.
@@ -53,12 +63,9 @@ struct CommitField: View {
                 .background(RoundedRectangle(cornerRadius: 5).fill(.quaternary.opacity(0.5)))
         } else {
             let problem = self.problem
-            VStack(alignment: .leading, spacing: 3) {
-                TextField(title, text: $text).textFieldStyle(.roundedBorder)
-                    .overlay { if problem != nil { RoundedRectangle(cornerRadius: 5).stroke(.red, lineWidth: 1.5) } }
-                    .help(problem ?? "")
-                if let refused { Text(refused).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
-            }
+            TextField(title, text: $text).textFieldStyle(.roundedBorder)
+                .overlay { if problem != nil { RoundedRectangle(cornerRadius: 5).stroke(.red, lineWidth: 1.5) } }
+                .help(problem ?? "")
         }
     }
 
@@ -68,7 +75,11 @@ struct CommitField: View {
         let new = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if isName, new.isEmpty { text = value; return }
         guard new != value else { return }
-        if let problem = check(new) { refused = problem; return }
+        if let problem = check(new) {
+            refused = problem
+            onProblem(problem)
+            return
+        }
         // The edit reloads the diagram, which must not happen while the window is still switching focus.
         DispatchQueue.main.async { if !onCommit(new) { text = value } }
     }
@@ -86,7 +97,7 @@ struct TableHeaderForm: View {
             GridRow {
                 Text("Name").foregroundStyle(.secondary)
                 HStack(spacing: 8) {
-                    CommitField("Name", value: model.schema.editableName(of: table), isName: true, check: { [file = model.file, table] in file.nameProblem($0, of: table) }) { [model] name in
+                    CommitField("Name", value: model.schema.editableName(of: table), isName: true, check: { [file = model.file, table] in file.nameProblem($0, of: table) }, onProblem: model.showProblem) { [model] name in
                         model.file.table(id) != nil && model.renameTable(id, to: name)
                     }
                     if !table.isInlineEmbed {
@@ -99,6 +110,9 @@ struct TableHeaderForm: View {
                         .popover(isPresented: $picksColor) {
                             ColorForm(current: table.color) { color in picksColor = false; model.setColor(color, of: id) }
                         }
+                        Button { model.removeTables([id]) } label: { Image(systemName: "trash").frame(width: 18, height: 18).contentShape(Rectangle()) }
+                            .buttonStyle(.plain).foregroundStyle(.secondary)
+                            .help("Delete \(table.displayName)")
                     }
                 }
             }
@@ -313,16 +327,16 @@ private struct NewFieldLine: View {
             FieldListHeader(leading: 2)
             HStack(spacing: 6) {
                 TextField("New field", text: $name).textFieldStyle(.roundedBorder).focused($focused).onSubmit(add)
+                    .overlay { if refused != nil { RoundedRectangle(cornerRadius: 5).stroke(.red, lineWidth: 1.5) } }
                 TypeButton(text: shownType, choices: choices) { type = $0 }.frame(width: FieldList.Width.type)
                 CheckBox("Array", isOn: $isArray)
                 CheckBox("Required", isOn: $isRequired)
                 Button("Add", action: add).controlSize(.small).disabled(!isComplete).frame(width: FieldList.Width.icon * 3 + 12)
             }
-            if let refused { Text(refused).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
         }
         .font(.callout)
         .padding(8)
-        .onChange(of: name) { refused = nil }
+        .onChange(of: name) { if refused != nil { refused = nil; model.showProblem(nil) } }
         .background(RoundedRectangle(cornerRadius: 8).fill(.quaternary.opacity(0.4)))
         // A field chosen on the diagram or in the list says where the next one goes.
         .onChange(of: model.editedTable) { _, new in place = new }
@@ -330,7 +344,12 @@ private struct NewFieldLine: View {
 
     private func add() {
         guard isComplete else { return }
-        if let problem = NameStyles.problem(trimmedName, engine: engine) { refused = problem; focused = true; return }
+        if let problem = model.file.fieldNameProblem(trimmedName, in: shownPlace) {
+            refused = problem
+            model.showProblem(problem)
+            focused = true
+            return
+        }
         let text = ElementType(name: shownType, isArray: isArray).text(engine: engine)
         if model.addColumn(name, type: text, required: isRequired, to: shownPlace) {
             name = ""
@@ -370,7 +389,7 @@ private struct FieldLine: View {
             HStack(spacing: 6) {
                 HStack(spacing: 4) {
                     ZStack { Color.clear; leading }.frame(width: 16)
-                    CommitField("Name", value: column.name, onFocus: select, isName: true, check: { [engine] in NameStyles.problem($0, engine: engine) }) { [model, id] name in
+                    CommitField("Name", value: column.name, onFocus: select, isName: true, check: { [file, id] in file.fieldNameProblem($0, in: id.table, renaming: id.column) }, onProblem: model.showProblem) { [model, id] name in
                         model.file.column(id) != nil && model.renameColumn(id.column, of: id.table, to: name)
                     }
                     .disabled(isFixed)
@@ -453,15 +472,10 @@ private struct DraftFieldLine: View {
     private var shownType: String { type.isEmpty ? choices.first { $0.lowercased() == "string" } ?? choices.first ?? "" : type }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            row
-            if let refused {
-                Text(refused).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
-                    .padding(.leading, CGFloat(depth) * 14 + 20)
-            }
-        }
+        row
         .onAppear { focused = true }
-        .onChange(of: name) { refused = nil }
+        .onChange(of: name) { if refused != nil { refused = nil; model.showProblem(nil) } }
+        .onExitCommand { if refused != nil { model.showProblem(nil) }; onClose() }
         .onChange(of: focused) { _, isFocused in
             guard !isFocused else { return }
             if trimmed.isEmpty { onClose() } else { add() }
@@ -476,7 +490,6 @@ private struct DraftFieldLine: View {
                     .overlay { if refused != nil { RoundedRectangle(cornerRadius: 5).stroke(.red, lineWidth: 1.5) } }
                     .help("Return adds the field; Esc drops it")
                     .onSubmit(add)
-                    .onExitCommand(perform: onClose)
             }
             .padding(.leading, CGFloat(depth) * 14)
             TypeButton(text: shownType, choices: choices) { type = $0 }.frame(width: FieldList.Width.type)
@@ -494,7 +507,11 @@ private struct DraftFieldLine: View {
 
     private func add() {
         guard !trimmed.isEmpty else { return }
-        if let problem = NameStyles.problem(trimmed, engine: engine) { refused = problem; return }
+        if let problem = model.file.fieldNameProblem(trimmed, in: place) {
+            refused = problem
+            model.showProblem(problem)
+            return
+        }
         let text = ElementType(name: shownType, isArray: isArray).text(engine: engine)
         if model.addColumn(trimmed, type: text, required: isRequired, to: place) { onClose() }
     }
