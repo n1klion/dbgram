@@ -69,7 +69,7 @@ The app binary is also the `dbgram` CLI (`dbgram help`). Use `dbgram check` to v
   pinned to a schematic commit and checked against it by golden tests; tested by `SchmKitTests`.
 - `Sources/DBGramCore`: app logic without UI (diagram model on SchmKit, auto layout, layout storage, diagnostics formatting, CLI arguments); tested by `DBGramCoreTests` (including `GuideTests` for the schema guide).
 - `Sources/DBMLKit`: DBML parser, model and auto layout (pure Swift). In 2.0 it is only used by `dbgram convert`; tested by `DBMLKitTests`.
-- `Sources/SchmConvert`: `dbgram convert` (DBML and Moon Modeler `.dmm` to `.schm`, with stored positions); tested by `SchmConvertTests`.
+- `Sources/SchmConvert`: `dbgram convert` (DBML and Moon Modeler `.dmm` to `.schm`, with stored positions) and the Mongoose export; tested by `SchmConvertTests`.
 - `Sources/UpdateKit`: update channel and feed rules, unit-tested without Sparkle or UI (`UpdateKitTests`).
 - `Sources/DBGram`: the app (AppKit canvas, SwiftUI window, Sparkle updater) and the CLI.
 - `samples/`: example `.schm` schemas (checked by the tests) and `samples/dbml/`, DBML inputs for `dbgram convert`.

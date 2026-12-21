@@ -59,7 +59,7 @@ extension DocumentModel {
         guard let table = file.table(id) else { return }
         if canEdit {
             menu.addItem(newFieldItem(in: id, rect))
-            menu.addItem(newRefItem(table, nil, rect))
+            addRefItems(to: menu, from: table, nil, rect)
             menu.addItem(.separator())
             menu.addItem(ActionItem("Rename…", form(rect) { [weak self] close in
                 let name = self?.schema.editableName(of: table) ?? ""
@@ -73,6 +73,7 @@ extension DocumentModel {
             menu.addItem(.separator())
         }
         menu.addItem(ActionItem("Zoom to \(table.displayName)") { [weak self] in self?.canvas?.focus(table: id) })
+        if table.kind == .collection { menu.addItem(ActionItem("Copy as Mongoose Schema") { [weak self] in self?.copyMongoose(of: id) }) }
         if canEdit {
             menu.addItem(.separator())
             menu.addItem(ActionItem("Delete \(table.displayName)") { [weak self] in self?.removeTables([id]) })
@@ -86,7 +87,7 @@ extension DocumentModel {
             let isFixed = file.isFixed(id), engine = file.engine(ofTable: id.table), element = file.elementType(of: column, engine: engine)
             if let document { menu.addItem(newFieldItem(in: document, rect)) }
             menu.addItem(newFieldItem(in: id.table, rect))
-            menu.addItem(newRefItem(table, id.column, rect))
+            addRefItems(to: menu, from: table, id.column, rect)
             menu.addItem(.separator())
             menu.addItem(ActionItem("Rename…", isEnabled: !isFixed, form(rect) { [weak self] close in
                 RenameForm(title: "Rename \(id.column)", name: id.column) { name in close(); self?.renameColumn(id.column, of: id.table, to: name) }
@@ -167,9 +168,13 @@ extension DocumentModel {
         })
     }
 
-    private func newRefItem(_ table: SchmTable, _ column: String?, _ rect: CGRect) -> NSMenuItem {
-        ActionItem("Add Relationship…", form(rect) { [weak self] close in
-            if let self { RefForm(file: self.file, table: table, column: column) { spec in close(); self.addRef(spec) } }
+    /// A relationship from here: to what is clicked next, or to a field from a list.
+    private func addRefItems(to menu: NSMenu, from table: SchmTable, _ column: String?, _ rect: CGRect) {
+        menu.addItem(ActionItem("Add Relationship") { [weak self] in
+            if let column { self?.canvas?.startConnecting(from: FieldID(table: table.id, column: column)) } else { self?.canvas?.startConnecting(table: table.id) }
         })
+        menu.addItem(ActionItem("Add Relationship from List…", form(rect) { [weak self] close in
+            if let self { RefForm(file: self.file, table: table, column: column) { spec in close(); self.addRef(spec) } }
+        }))
     }
 }

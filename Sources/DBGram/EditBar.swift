@@ -48,12 +48,14 @@ struct EditBar: View {
             }
         }
         .disabled(model.editedTable == nil || model.selectedTables.count != 1)
-        BarButton("Relationship", "arrow.triangle.branch", help: "Connect a field of the selected table; you can also drag the dot at the end of a field") { close in
-            if let table = (model.selectedField?.table ?? model.selection).flatMap(file.table) {
-                RefForm(file: file, table: table, column: model.selectedField?.column) { spec in close(); model.addRef(spec) }
-            }
-        }
-        .disabled(model.selectedTables.count != 1)
+        Button { model.toggleConnecting() } label: { Label("Relationship", systemImage: "arrow.triangle.branch").contentShape(Rectangle()) }
+            .buttonStyle(.plain)
+            .foregroundStyle(model.isConnecting ? Color.accentColor : .primary)
+            .padding(.horizontal, 5).padding(.vertical, 1)
+            .background(RoundedRectangle(cornerRadius: 5).fill(Color.accentColor.opacity(model.isConnecting ? 0.2 : 0)))
+            .padding(.horizontal, -5)
+            .help("Connect two fields: click one, then the other. The header of a table stands for its key.")
+            .disabled(model.schema.tables.isEmpty)
     }
 
     // MARK: the selection

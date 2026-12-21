@@ -125,6 +125,9 @@ enum TableRenderer {
         card.showsFieldFlags && c.notNull && !c.pk
     }
 
+    /// The length of the `[]` at the end of a type.
+    private static func arrayBrackets(_ type: String) -> Int { type.reversed().prefix { $0 == "[" || $0 == "]" }.count }
+
     /// The title. An inline embed shows its field path: the collection faded, the field in full, `[]` for an array.
     private static func attributedHeader(_ card: TableCard, color: NSColor) -> NSAttributedString {
         let s = NSMutableAttributedString()
@@ -216,12 +219,12 @@ enum TableRenderer {
             } else if c.fk {
                 drawSymbol("link", color: theme.fk, center: icon, pointSize: 9.5)
             } else if holdsEmbed {
-                drawSymbol(c.ty.arrayDims > 0 ? "square.stack.3d.up.fill" : "curlybraces", color: theme.embedded, center: icon, pointSize: 9)
-            } else if card.showsFieldFlags && c.ty.arrayDims > 0 {
-                drawSymbol("square.stack.3d.up", color: theme.secondaryText, center: icon, pointSize: 9)
+                drawSymbol("curlybraces", color: theme.embedded, center: icon, pointSize: 9)
             }
 
-            let type = NSAttributedString(string: card.fieldType(i), attributes: [.font: Metrics.typeFont, .foregroundColor: holdsEmbed ? theme.embedded : card.enumColumns.contains(i) ? theme.enumType : theme.secondaryText])
+            let type = NSMutableAttributedString(string: card.fieldType(i), attributes: [.font: Metrics.typeFont, .foregroundColor: holdsEmbed ? theme.embedded : card.enumColumns.contains(i) ? theme.enumType : theme.secondaryText])
+            let brackets = arrayBrackets(type.string)
+            if brackets > 0 { type.addAttribute(.foregroundColor, value: theme.array, range: NSRange(location: type.length - brackets, length: brackets)) }
             let typeRect = typeRect(i, textWidth: type.size().width, size: size)
             type.draw(with: typeRect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
 

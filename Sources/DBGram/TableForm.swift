@@ -101,14 +101,14 @@ struct FieldList: View {
     let model: DocumentModel
     let table: SchmTable
     @State private var openNotes: Set<FieldID> = []
-    @State private var dragged: (row: Int, place: DiagramModel.FieldPlace?)?
+    @State private var drag = FieldDrag()
 
     fileprivate enum Width {
-        static let type: CGFloat = 118
+        static let type: CGFloat = 112
         static let check: CGFloat = 26
         static let icon: CGFloat = 18
     }
-    fileprivate static let rowHeight: CGFloat = 30
+    fileprivate static let rowHeight: CGFloat = 24
 
     var body: some View {
         let file = model.file
@@ -119,42 +119,110 @@ struct FieldList: View {
             VStack(alignment: .leading, spacing: 0) {
                 FieldListHeader(leading: 22).padding(.bottom, 4)
                 LazyVStack(spacing: 0) {
-                    ForEach(Array(table.columns.enumerated()), id: \.offset) { i, column in
-                        let field = model.schema.field(i, of: table)
-                        let id = FieldID(table: field.table, column: column.name)
-                        FieldLine(model: model, id: id, column: column, field: field, engine: engine, choices: choices, isOpen: openNotes.contains(id),
-                                  onToggleNote: { openNotes.formSymmetricDifference([id]) },
-                                  onDrag: { drag(i, to: $0) }, onDrop: drop)
-                            .opacity(dragged?.row == i ? 0.4 : 1)
-                            .id(id)
+                    ForEach(lines) { line in
+                        FieldLine(model: model, line: line, engine: engine, choices: choices, isOpen: openNotes.contains(line.id),
+                                  onToggleNote: { openNotes.formSymmetricDifference([line.id]) },
+                                  onDrag: { move(line.row, by: $0) }, onDrop: drop, onCancel: cancelDrag)
+                            .modifier(MovingRow(row: line.row, drag: drag))
                     }
                 }
                 .coordinateSpace(name: FieldLine.space)
-                .overlay(alignment: .topLeading) {
-                    if let place = dragged?.place {
-                        Rectangle().fill(Color.accentColor).frame(height: 2).offset(y: top(of: place.row) - 1).allowsHitTesting(false)
-                    }
-                }
             }
+        }
+        // The rows are others now: after an edit of the file, or when an object opens or closes.
+        .onChange(of: lines.map(\.id)) { drag.stop() }
+    }
+
+    /// A row is known by its field, not by its number: otherwise it keeps showing the field that was there before.
+    private var lines: [FieldRow] {
+        var seen: Set<FieldID> = []
+        return table.columns.enumerated().map { i, column in
+            let field = model.schema.field(i, of: table)
+            var id = FieldID(table: field.table, column: column.name)
+            // Two fields with one name are a mistake in the file, but both are shown.
+            while !seen.insert(id).inserted { id.column += "\u{200B}" }
+            return FieldRow(id: id, row: i, column: column, field: field)
         }
     }
 
-    private func height(_ i: Int) -> CGFloat {
-        let field = model.schema.field(i, of: table)
-        return openNotes.contains(FieldID(table: field.table, column: table.columns[i].name)) ? Self.rowHeight * 2 : Self.rowHeight
-    }
-
-    private func top(of row: Int) -> CGFloat { (0..<min(row, table.columns.count)).reduce(0) { $0 + height($1) } }
-
-    private func drag(_ i: Int, to y: CGFloat) {
-        let place = model.schema.fieldPlaces(for: i, in: table).min { abs(top(of: $0.row) - y) < abs(top(of: $1.row) - y) }
-        if dragged?.row != i || dragged?.place != place { dragged = (i, place) }
+    private func move(_ row: Int, by distance: CGFloat) {
+        if drag.move == nil {
+            guard let move = model.schema.fieldMove(ofRow: row, in: table) else { return }
+            drag.start(move, heights: lines.map { openNotes.contains($0.id) ? Self.rowHeight * 2 : Self.rowHeight })
+        }
+        drag.update(distance)
     }
 
     private func drop() {
-        defer { dragged = nil }
-        guard let (row, place) = dragged, let place, table.columns.indices.contains(row) else { return }
-        model.moveColumn(FieldID(table: model.schema.field(row, of: table).table, column: table.columns[row].name), before: place.before)
+        guard let move = drag.move else { return }
+        let place = drag.place, id = lines.first { $0.row == move.blocks[move.moved].lowerBound }?.id
+        // The rows already stand where the file will put them, so nothing has to slide.
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) {
+            drag.stop()
+            if let id, place != move.moved { model.moveColumn(id, before: move.next(at: place)) }
+        }
+    }
+
+    private func cancelDrag() { if drag.move != nil { drag.stop() } }
+}
+
+private struct FieldRow: Identifiable {
+    var id: FieldID
+    var row: Int
+    var column: SchmColumn
+    var field: CardField
+}
+
+/// The field that is being dragged. Only the rows watch it, so the list is not made again on every step.
+@Observable
+private final class FieldDrag {
+    private(set) var move: FieldMove?
+    private(set) var place = 0
+    private var distance: CGFloat = 0
+    private var heights: [CGFloat] = []
+
+    func start(_ move: FieldMove, heights: [CGFloat]) {
+        self.heights = heights
+        place = move.moved
+        distance = 0
+        self.move = move
+    }
+
+    func update(_ distance: CGFloat) {
+        guard let move else { return }
+        let limits = move.limits(heights: heights)
+        self.distance = min(max(distance, limits.lowerBound), limits.upperBound)
+        let new = move.place(movedBy: self.distance, heights: heights)
+        if new != place { place = new }
+    }
+
+    func stop() { move = nil }
+
+    func isMoved(_ row: Int) -> Bool { move.map { $0.blocks[$0.moved].contains(row) } ?? false }
+    func offset(_ row: Int) -> CGFloat {
+        guard let move else { return 0 }
+        return isMoved(row) ? distance : move.offset(ofRow: row, at: place, movedBy: 0, heights: heights)
+    }
+}
+
+/// Lifts the rows of the dragged field and makes room for them between the others.
+private struct MovingRow: ViewModifier {
+    let row: Int
+    let drag: FieldDrag
+
+    func body(content: Content) -> some View {
+        let isMoved = drag.isMoved(row)
+        content
+            .background {
+                if isMoved {
+                    Rectangle().fill(Color(nsColor: .controlBackgroundColor)).overlay(Color.accentColor.opacity(0.25)).padding(.horizontal, -4)
+                }
+            }
+            .offset(y: drag.offset(row))
+            .zIndex(isMoved ? 1 : 0)
+            .animation(isMoved ? nil : .easeOut(duration: 0.15), value: drag.offset(row))
     }
 }
 
@@ -232,15 +300,19 @@ private struct FieldLine: View {
     static let space = "fields"
 
     let model: DocumentModel
-    let id: FieldID
-    let column: SchmColumn
-    let field: CardField
+    let line: FieldRow
     let engine: Engine
     let choices: [String]
     let isOpen: Bool
     let onToggleNote: () -> Void
     let onDrag: (CGFloat) -> Void
     let onDrop: () -> Void
+    let onCancel: () -> Void
+    @GestureState private var isDragging = false
+
+    private var id: FieldID { line.id }
+    private var column: SchmColumn { line.column }
+    private var field: CardField { line.field }
 
     var body: some View {
         let file = model.file
@@ -269,11 +341,15 @@ private struct FieldLine: View {
                 CheckBox("Array", isOn: Binding(get: { element.isArray }, set: { model.setArray($0, of: id) })).disabled(isFixed)
                 CheckBox("Required", isOn: Binding(get: { column.notNull || column.pk }, set: { model.setRequired($0, of: id) })).disabled(isFixed || column.pk)
                 icon(column.note == nil ? "text.bubble" : "text.bubble.fill", column.note ?? "Add a note", action: onToggleNote)
-                Image(systemName: "line.3.horizontal").foregroundStyle(isFixed ? .quaternary : .secondary)
-                    .frame(width: FieldList.Width.icon, height: 22).contentShape(Rectangle())
-                    .help(isFixed ? "The _id is always first" : "Drag to change the order")
-                    .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .named(Self.space)).onChanged { onDrag($0.location.y) }.onEnded { _ in onDrop() },
-                             including: isFixed ? .none : .all)
+                Image(systemName: "arrow.up.and.down.and.arrow.left.and.right").foregroundStyle(isFixed ? .quaternary : .secondary)
+                    .frame(width: FieldList.Width.icon, height: 20).contentShape(Rectangle())
+                    .help(isFixed ? "The _id is always first" : "Drag to move the field")
+                    .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .named(Self.space))
+                        .updating($isDragging) { _, isDragging, _ in isDragging = true }
+                        .onChanged { onDrag($0.translation.height) }
+                        .onEnded { _ in onDrop() }, including: isFixed ? .none : .all)
+                    // Ends without a drop, as when another window comes to the front.
+                    .onChange(of: isDragging) { _, isDragging in if !isDragging { DispatchQueue.main.async(execute: onCancel) } }
                 icon("trash", isFixed ? "The _id of a collection is fixed" : "Delete \(column.name)") { model.removeColumn(id.column, of: id.table) }.disabled(isFixed)
             }
             .frame(height: FieldList.rowHeight)
@@ -303,7 +379,7 @@ private struct FieldLine: View {
     }
 
     private func icon(_ symbol: String, _ help: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: symbol).frame(width: FieldList.Width.icon, height: 22).contentShape(Rectangle()) }
+        Button(action: action) { Image(systemName: symbol).frame(width: FieldList.Width.icon, height: 20).contentShape(Rectangle()) }
             .buttonStyle(.plain).foregroundStyle(.secondary).help(help)
     }
 
@@ -326,7 +402,7 @@ private struct CheckBox: View {
             RoundedRectangle(cornerRadius: 3.5).fill(isOn ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.quaternary))
                 .overlay { if isOn { Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)).foregroundStyle(.white) } }
                 .frame(width: 14, height: 14)
-                .frame(width: FieldList.Width.check, height: 22)
+                .frame(width: FieldList.Width.check, height: 20)
                 .opacity(isEnabled ? 1 : 0.5)
                 .contentShape(Rectangle())
         }
@@ -354,7 +430,7 @@ private struct TypeButton: View {
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.up.chevron.down").font(.system(size: 8, weight: .semibold)).foregroundStyle(.secondary)
             }
-            .padding(.horizontal, 7).frame(height: 21)
+            .padding(.horizontal, 7).frame(height: 19)
             .background(RoundedRectangle(cornerRadius: 5).fill(.quaternary.opacity(isEnabled ? 0.9 : 0.4)))
             .opacity(isEnabled ? 1 : 0.5)
             .contentShape(Rectangle())

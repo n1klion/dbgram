@@ -188,7 +188,7 @@ struct ContentView: View {
             Toggle(isOn: Binding(get: { model.canEdit }, set: { model.isEditing = $0 })) {
                 Label("Edit", systemImage: "pencil").labelStyle(.titleAndIcon)
             }
-            .toggleStyle(.button)
+            .toggleStyle(EditSwitchStyle())
             .disabled(!model.isEditable)
             .help(model.isEditable ? "Edit tables, fields and relationships on the diagram (⌘E)" : "Only a .schm file without syntax errors can be edited")
         }
@@ -217,6 +217,7 @@ struct ContentView: View {
                 Divider()
                 Button("Export PNG…") { model.exportPNG() }
                 Button("Export Visible Area as PNG…") { model.exportPNG(visibleOnly: true) }
+                Button("Export Mongoose Schemas (JS)…") { model.exportMongoose() }.disabled(!model.hasCollections)
             } label: { Label("More", systemImage: "ellipsis.circle") }
             Button { showInspector.toggle() } label: { Label("Inspector", systemImage: "sidebar.right") }
         }
@@ -364,6 +365,19 @@ private struct SidebarRow: View {
     }
 }
 
+/// A switch that shows at a glance whether the diagram can be changed.
+private struct EditSwitchStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 6) {
+            configuration.label.foregroundStyle(configuration.isOn ? Color.accentColor : .primary)
+            Toggle("Edit", isOn: configuration.$isOn).labelsHidden().toggleStyle(.switch).controlSize(.mini)
+        }
+        .padding(.horizontal, 6)
+        .contentShape(Rectangle())
+        .onTapGesture { configuration.isOn.toggle() }
+    }
+}
+
 struct CanvasRepresentable: NSViewRepresentable {
     let model: DocumentModel
 
@@ -385,6 +399,7 @@ struct CanvasRepresentable: NSViewRepresentable {
         canvas.onRenameTable = { [weak model] table, name in model?.renameTable(table, to: name) }
         canvas.onRenameColumn = { [weak model] table, column, name in model?.renameColumn(column, of: table, to: name) }
         canvas.onConnect = { [weak model] spec in model?.addRef(spec) }
+        canvas.onConnecting = { [weak model] isOn in model?.connectingChanged(isOn) }
         canvas.onMoveField = { [weak model] field, step in model?.moveColumn(field, by: step) }
         canvas.contextMenu = { [weak model] target, rect in model?.contextMenu(for: target, at: rect) ?? NSMenu() }
         canvas.onRemoveSelection = { [weak model] in model?.removeSelection() }
@@ -545,7 +560,7 @@ struct InspectorView: View {
                         shortcut("Focus table", "double-click")
                         if model.canEdit {
                             shortcut("Edit", "click a table, field or line, then use the list here, the bar above or the right mouse button")
-                            shortcut("Connect", "drag a dot at the end of a field to another field")
+                            shortcut("Connect", "Relationship in the bar above, then click one field or header and the other")
                             shortcut("Delete", "⌫ deletes what is selected")
                         } else {
                             shortcut("Edit", "⌘E turns editing on and off")

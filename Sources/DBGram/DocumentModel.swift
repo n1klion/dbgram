@@ -1,6 +1,7 @@
 import AppKit
 import DBGramCore
 import Observation
+import SchmConvert
 import SchmKit
 
 /// State of one window: the open file, its parsed schema, the view on screen, table positions and selection.
@@ -23,6 +24,8 @@ final class DocumentModel {
     var selectedEnum: String?
     /// The field the edit bar works on; set only while editing.
     var selectedField: FieldID?
+    /// The next clicks on the diagram pick the ends of a new relationship.
+    private(set) var isConnecting = false
     var loadError: String?
     /// The auto-arrange style of the layout on screen (each diagram has its own): the last one used on it,
     /// else the last one used on this file, else the last one used anywhere.
@@ -559,6 +562,12 @@ final class DocumentModel {
         if edit(.addRef(spec), name: "Add Relationship") != nil { select(spec) }
     }
 
+    func connectingChanged(_ isOn: Bool) { if isConnecting != isOn { isConnecting = isOn } }
+
+    func toggleConnecting() {
+        if isConnecting { canvas?.cancelConnection() } else { canvas?.startConnecting() }
+    }
+
     func changeRef(_ ref: DiagramRef, to spec: RefSpec) {
         guard let i = fileIndex(of: ref), edit(.changeRef(i, to: spec), name: "Change Relationship") != nil else { return }
         select(spec)
@@ -735,9 +744,42 @@ final class DocumentModel {
 
     // MARK: export
 
+    /// The diagram with every object open: a picture can't be unfolded.
+    var exportScene: DiagramScene? {
+        guard let scene, let fileStyle, Self.nestsDocuments, !closedDocuments.isEmpty,
+              let whole = DiagramModel(file: file, view: .main, source: lastSource, nested: true, closed: []),
+              let shown = view == .main ? whole : DiagramModel(file: file, view: view, source: lastSource, nested: true, closed: []) else { return scene }
+        let sizes = DiagramScene(schema: whole, positions: [:]).sizes
+        let grown = sizes.filter { id, size in fileSizes[id].map { size.height > $0.height } ?? false }.keys.sorted()
+        guard !grown.isEmpty else { return scene }
+        let positions = SchemaLayout.makeRoom(for: grown, positions: layoutPositions, sizes: sizes).merging(scene.positions) { new, _ in new }
+        return DiagramScene(schema: shown, style: fileStyle, sizes: sizes, positions: positions)
+    }
+
+    var hasCollections: Bool { file.tables.contains { $0.kind == .collection } }
+
+    func copyMongoose(of collection: String) {
+        guard let text = MongooseExport.text(file, collections: [collection]) else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
+
+    /// Saves every collection as Mongoose schemas in one JavaScript file.
+    func exportMongoose() {
+        guard let window = canvas?.window, let text = MongooseExport.text(file) else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.javaScript]
+        panel.nameFieldStringValue = (url?.deletingPathExtension().lastPathComponent ?? "schema") + ".js"
+        panel.beginSheetModal(for: window) { [weak self] response in
+            guard response == .OK, let dest = panel.url else { return }
+            do { try text.write(to: dest, atomically: true, encoding: .utf8) }
+            catch { self?.editProblem = EditProblem(message: "Can't write \(dest.lastPathComponent): \(error.localizedDescription)") }
+        }
+    }
+
     /// Saves the whole diagram, or with `visibleOnly` just what the canvas shows, at screen resolution.
     func exportPNG(visibleOnly: Bool = false) {
-        guard let scene, let canvas, let window = canvas.window else { return }
+        guard let scene = exportScene, let canvas, let window = canvas.window else { return }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.png]
         let name = url?.deletingPathExtension().lastPathComponent ?? "schema"

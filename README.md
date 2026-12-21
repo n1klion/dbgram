@@ -12,7 +12,7 @@ the file, so it works well next to an editor or an AI agent.
 > **About Schematic.** `.schm` is the file format of [Schematic](https://github.com/n1klion/schematic), and
 > DBGram contains a Swift port of its parser (`SchmKit`), pinned to a Schematic commit and checked against it
 > by golden tests. Schematic also has a command line, a formatter, diff and SQL/Mongoose export; DBGram
-> views, checks and renders, and edits tables, fields and relationships.
+> views, checks and renders, edits tables, fields and relationships, and writes collections as Mongoose schemas.
 
 ## Features
 
@@ -30,7 +30,7 @@ the file, so it works well next to an editor or an AI agent.
   with editors that save by replacing the file, and with files that are deleted and recreated (e.g. by
   `git checkout`). Tables you dragged stay where you put them. Mistakes are listed with line numbers and the rest
   still renders.
-- **Edits on the diagram.** Windows open read-only; the **Edit** button in the toolbar turns editing on and shows a
+- **Edits on the diagram.** Windows open read-only; the **Edit** switch in the toolbar turns editing on and shows a
   bar above the diagram, and the inspector becomes a list of fields to edit in place: name, type, array, required,
   note and order. Add, rename and delete tables, collections and fields, change header colors, and add, change or
   delete relationships; the same actions are in the right-click menu. The `.schm` stays the source of truth: only
@@ -149,7 +149,7 @@ over go to standard error, and the exit status is 1 when the result has errors.
 | Rename a table, collection or field | double-click its name, or select it and click *Rename* in the edit bar (Return saves, Esc cancels) |
 | Change a field's type | double-click the type, or select the field and click *Type* in the edit bar; or pick it in the inspector |
 | Make a field an array or required | the *ARR* and *REQ* boxes in the inspector, or *Array* and *Required* in the edit bar |
-| Change the order of fields | drag the ≡ handle in the inspector, or select the field and press ⌥↑ / ⌥↓ |
+| Change the order of fields | drag the ✥ handle in the inspector (an object moves with its fields, open or closed), or select the field and press ⌥↑ / ⌥↓ |
 | Edit a note | the *Note* field of a table, or the bubble next to a field, in the inspector |
 | Choose and order the types in the menus | **Settings** (⌘,) ▸ **Types** |
 | All actions for a table, field or relationship | right-click it |
@@ -159,7 +159,7 @@ over go to standard error, and the exit status is 1 when the result has errors.
 | Add fields to a MongoDB object | give a field the type `Object`, then click *+* next to it in the inspector, or select it and click *Field* in the edit bar |
 | Fold or unfold an object | click the arrow in front of it |
 | Show objects beside their collection, as separate cards | View ▸ *Show Objects Inside Cards or Beside Them* |
-| Add a relationship | drag the dot at either end of a field to another field, or *Relationship* in the edit bar to pick both from lists |
+| Add a relationship | *Relationship* in the edit bar, then click one field or table header and the other (a header stands for the key; Esc cancels), or right-click a field to start from it or to pick from a list |
 | Change or delete a relationship | click its line, then *Change* or *Delete* in the edit bar |
 | Delete the selected field, tables or relationship | ⌫, or *Delete* in the edit bar |
 | Inspect a relationship | click its line; double-click to zoom to both tables |
@@ -170,7 +170,8 @@ over go to standard error, and the exit status is 1 when the result has errors.
 | Show a diagram or group | the picker in the toolbar, or ⌘[ / ⌘] |
 | Re-arrange everything | ⌘⇧L or the Arrange button (its arrow picks Left to Right, Pipeline or Compact) |
 | Paste a schema from the clipboard | ⌘⇧V |
-| Export PNG: whole diagram / visible area | ⌘⇧E / ⌥⌘⇧E |
+| Export PNG: whole diagram / visible area, with every object open | ⌘⇧E / ⌥⌘⇧E |
+| Export collections as Mongoose schemas (JS) | the ⋯ menu in the toolbar, or right-click a collection ▸ *Copy as Mongoose Schema* |
 | Clear the selection | Esc |
 
 ## For AI agents

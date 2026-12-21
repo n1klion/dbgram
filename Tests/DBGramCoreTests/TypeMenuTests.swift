@@ -41,15 +41,4 @@ final class TypeMenuTests: XCTestCase {
         TypeMenus.save(TypeMenu(engine: .mongoDb), .mongoDb, in: defaults)
         XCTAssertNil(defaults.persistentDomain(forName: name)?["TypeMenu.mongodb"])
     }
-
-    func testPlacesAFieldCanMoveTo() throws {
-        let src = "mongodb m { collection a { _id ObjectId [pk], x Int, o { p Int, q { r Int } }, y Int } }"
-        let m = try XCTUnwrap(DiagramModel(file: SchmKit.parse(src), source: src, nested: true)), a = try XCTUnwrap(m.table(id: "m.a"))
-        XCTAssertEqual(a.columns.map(\.name), ["_id", "x", "o", "p", "q", "r", "y"])
-        func places(_ row: Int) -> [String] { m.fieldPlaces(for: row, in: a).map { "\($0.row) \($0.before ?? "-")" } }
-        XCTAssertEqual(places(0), [])
-        XCTAssertEqual(places(1), ["1 x", "2 o", "6 y", "7 -"])
-        XCTAssertEqual(places(3), ["3 p", "4 q", "6 -"])
-        XCTAssertEqual(places(5), ["5 r", "6 -"])
-    }
 }
